@@ -6,6 +6,7 @@ import { describeLog, LEVELS, SUBTYPES } from "@/lib/daycare/log";
 import { addLogAction, endNapAction, startNapAction } from "@/actions/teacherboard";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ErrorBanner } from "@/components/dashboard/banner";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const tm = (d: Date) => d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
@@ -98,7 +99,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               </div>
               <form action={addLogAction} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="childId" value={p.childId} /><input type="hidden" name="kind" value="NOTE" />
-                <input name="notes" required minLength={2} maxLength={500} placeholder="Observación" className="min-h-12 flex-1 rounded-xl border border-input bg-transparent px-3 text-base" />
+                <Field label="Observación"><input name="notes" required minLength={2} maxLength={500} className="min-h-12 flex-1 rounded-xl border border-input bg-transparent px-3 text-base" /></Field>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" defaultChecked className="size-5" /> Visible a padres</label>
                 <button className={BTN + " flex-none"}>Guardar</button>
               </form>

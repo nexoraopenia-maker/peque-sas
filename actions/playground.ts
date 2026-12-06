@@ -11,7 +11,11 @@ import { BillingError, addConsumption, checkoutPlayground } from "@/lib/billing/
 import { voucherFromForm, toSale } from "@/lib/sunat/form";
 import { issueAfterSale } from "@/lib/sunat/service";
 import { parsePayment, promoFromForm } from "@/lib/billing/form";
-import { done } from "@/lib/utils/flow";
+import { done, doneOk } from "@/lib/utils/flow";
+import { searchChildIds } from "@/lib/search/children";
+import { isSearchable, nextBracelet } from "@/lib/search/pure";
+import { extendSession } from "@/lib/playground/extend";
+import { formatSoles } from "@/lib/billing/money";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -55,6 +59,7 @@ export async function checkInAction(_p: State, form: FormData): Promise<State> {
     return { error: "No se pudo registrar el ingreso" };
   }
   revalidatePath("/playground/live");
+  revalidatePath("/dashboard");
   return { ok: true };
 }
 
@@ -119,4 +124,51 @@ export async function createIncidentAction(_p: State, form: FormData): Promise<S
   revalidatePath("/playground/live");
   revalidatePath("/playground/history");
   return { ok: true };
+}
+
+export type ChildHit = { id: string; name: string; guardians: string; alerts: string | null; inPlayground: boolean; lastRateId: string | null };
+export type ChildSearch = { hits: ChildHit[]; total: number; tooShort: boolean; bracelet: string };
+
+/**
+ * Buscador del ingreso: devuelve como máximo 8 menores del establecimiento de la sesión que coinciden con el texto (menor, apoderado, DNI o
+ * teléfono), con lo necesario para registrar el ingreso: alertas médicas, si ya está dentro, su última tarifa y la siguiente pulsera libre.
+ */
+export async function searchChildrenAction(q: string): Promise<ChildSearch> {
+  await requireModule("PLAYGROUND");
+  const { tenantId } = await requirePermission("playground:use");
+  const tdb = tenantDb(tenantId);
+  const text = String(q ?? "").slice(0, 80);
+  const open = await tdb.playgroundSession.findMany({ where: { status: "OPEN" }, select: { childId: true, braceletCode: true } });
+  const bracelet = nextBracelet(open.map((o) => o.braceletCode));
+  if (!isSearchable(text)) return { hits: [], total: 0, tooShort: true, bracelet };
+  const found = await searchChildIds(tenantId, text, { limit: 8 });
+  if (!found || found.ids.length === 0) return { hits: [], total: 0, tooShort: false, bracelet };
+  const [children, last] = await Promise.all([
+    tdb.child.findMany({ where: { id: { in: found.ids } }, select: { id: true, fullName: true, allergies: true, medicalAlerts: true, guardians: { select: { guardian: { select: { fullName: true } } }, take: 2 } } }),
+    tdb.playgroundSession.findMany({ where: { childId: { in: found.ids } }, orderBy: { checkInAt: "desc" }, take: 60, select: { childId: true, rateId: true } }),
+  ]);
+  const byId = new Map(children.map((c) => [c.id, c]));
+  const inside = new Set(open.map((o) => o.childId));
+  const lastRate = new Map<string, string>();
+  for (const l of last) if (!lastRate.has(l.childId)) lastRate.set(l.childId, l.rateId);
+  const hits = found.ids.flatMap((id) => {
+    const c = byId.get(id);
+    return c ? [{ id, name: c.fullName, guardians: c.guardians.map((g) => g.guardian.fullName).join(", "), alerts: [c.allergies, c.medicalAlerts].filter(Boolean).join(" · ") || null, inPlayground: inside.has(id), lastRateId: lastRate.get(id) ?? null }] : [];
+  });
+  return { hits, total: found.total, tooShort: false, bracelet };
+}
+
+/** Amplía el tiempo de una sesión abierta con una tarifa (el cobro de salida se recalcula solo). Idempotente por `key`. */
+export async function extendSessionAction(form: FormData) {
+  await requireModule("PLAYGROUND");
+  const { user, tenantId } = await requirePermission("playground:use");
+  const live = "/playground/live";
+  try {
+    const r = await extendSession({ tenantId, userId: user.id, sessionId: String(form.get("sessionId") ?? "").replace(/[^\w-]/g, ""), rateId: String(form.get("rateId") ?? "").replace(/[^\w-]/g, ""), idempotencyKey: String(form.get("key") ?? "") });
+    revalidatePath(live); revalidatePath("/dashboard");
+    doneOk(live, r.duplicate ? "Esa ampliación ya estaba aplicada" : `Tiempo ampliado: +${r.minutes} min (${formatSoles(r.priceCents)}). Contratado: ${r.contractedMinutes} min`);
+  } catch (e) {
+    if (e instanceof BillingError) done(live, e.message);
+    throw e;
+  }
 }

@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { saveProfileAction } from "@/actions/daycare";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +35,14 @@ export default async function ChildProfilePage({ params, searchParams }: { param
       </section>
       <form action={saveProfileAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
         <input type="hidden" name="childId" value={childId} />
-        <Input name="bloodType" placeholder="Grupo sanguíneo" defaultValue={v(profile?.bloodType)} disabled={!canEdit} />
-        <Input name="insurance" placeholder="Seguro" defaultValue={v(profile?.insurance)} disabled={!canEdit} />
-        <Input name="pediatrician" placeholder="Pediatra" defaultValue={v(profile?.pediatrician)} disabled={!canEdit} />
-        <Input name="pediatricianPhone" placeholder="Teléfono del pediatra" defaultValue={v(profile?.pediatricianPhone)} disabled={!canEdit} />
-        <Input name="emergencyContactName" placeholder="Contacto de emergencia" defaultValue={v(profile?.emergencyContactName)} disabled={!canEdit} />
-        <Input name="emergencyContactPhone" placeholder="Teléfono de emergencia" defaultValue={v(profile?.emergencyContactPhone)} disabled={!canEdit} />
-        <Input name="medications" placeholder="Medicamentos" defaultValue={v(profile?.medications)} disabled={!canEdit} className="sm:col-span-2" />
-        <Input name="dietaryNotes" placeholder="Indicaciones de alimentación" defaultValue={v(profile?.dietaryNotes)} disabled={!canEdit} className="sm:col-span-2" />
+        <Field label="Grupo sanguíneo"><Input name="bloodType" defaultValue={v(profile?.bloodType)} disabled={!canEdit} /></Field>
+        <Field label="Seguro"><Input name="insurance" defaultValue={v(profile?.insurance)} disabled={!canEdit} /></Field>
+        <Field label="Pediatra"><Input name="pediatrician" defaultValue={v(profile?.pediatrician)} disabled={!canEdit} /></Field>
+        <Field label="Teléfono del pediatra"><Input name="pediatricianPhone" defaultValue={v(profile?.pediatricianPhone)} disabled={!canEdit} /></Field>
+        <Field label="Contacto de emergencia"><Input name="emergencyContactName" defaultValue={v(profile?.emergencyContactName)} disabled={!canEdit} /></Field>
+        <Field label="Teléfono de emergencia"><Input name="emergencyContactPhone" defaultValue={v(profile?.emergencyContactPhone)} disabled={!canEdit} /></Field>
+        <Field label="Medicamentos"><Input name="medications" defaultValue={v(profile?.medications)} disabled={!canEdit} className="sm:col-span-2" /></Field>
+        <Field label="Indicaciones de alimentación"><Input name="dietaryNotes" defaultValue={v(profile?.dietaryNotes)} disabled={!canEdit} className="sm:col-span-2" /></Field>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="photoConsent" defaultChecked={profile?.photoConsent} disabled={!canEdit} /> Autorización para fotografías</label>
         {canEdit && <Button className="sm:col-span-2">Guardar ficha</Button>}
       </form>

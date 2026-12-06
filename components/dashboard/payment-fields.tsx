@@ -1,5 +1,6 @@
 import { VoucherFields } from "./voucher-fields";
 import { METHODS, METHOD_LABEL } from "@/lib/billing/money";
+import { Field } from "@/components/ui/field";
 
 const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
@@ -7,14 +8,14 @@ const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 export function PaymentFields() {
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <select name="method" required defaultValue="EFECTIVO" className={sel} aria-label="Método de pago">
+      <Field label="Método de pago"><select name="method" required defaultValue="EFECTIVO" className={sel}>
         {METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
-      </select>
-      <input name="amount" inputMode="decimal" placeholder="Monto (vacío = todo)" className={sel + " w-36"} aria-label="Monto con este método" />
-      <select name="method2" defaultValue="" className={sel} aria-label="Método para el resto">
+      </select></Field>
+      <Field label="Monto con este método"><input name="amount" inputMode="decimal" className={sel + " w-36"} /></Field>
+      <Field label="Método para el resto"><select name="method2" defaultValue="" className={sel}>
         <option value="">Resto con…</option>
         {METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
-      </select>
+      </select></Field>
       <VoucherFields />
     </span>
   );

@@ -8,6 +8,7 @@ import { creditNoteAction, retryDocumentAction } from "@/actions/sunat";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const ST = { PENDING: "Pendiente", ACCEPTED: "Aceptado", REJECTED: "Rechazado", FAILED: "Falló" } as const;
@@ -62,10 +63,10 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
           <h2 className="font-semibold">{d.status === "REJECTED" ? "Corregir y reenviar" : "Reintentar envío"}</h2>
           {d.kind !== "CREDIT_NOTE" && d.status === "REJECTED" && (
             <div className="flex flex-wrap gap-2">
-              <input name="vDoc" placeholder={d.kind === "FACTURA" ? "RUC" : "DNI"} defaultValue={d.customerDocNumber ?? ""} className={input + " w-32"} />
-              <input name="vName" placeholder="Nombre / razón social" defaultValue={d.customerName} className={input + " w-56"} />
-              <input name="vAddress" placeholder="Dirección" defaultValue={d.customerAddress ?? ""} className={input + " w-56"} />
-              <input name="vEmail" placeholder="Correo" defaultValue={d.customerEmail ?? ""} className={input + " w-48"} />
+              <Field label="Documento (RUC o DNI)"><input name="vDoc" placeholder={d.kind === "FACTURA" ? "RUC" : "DNI"} defaultValue={d.customerDocNumber ?? ""} className={input + " w-32"} /></Field>
+              <Field label="Nombre / razón social"><input name="vName" defaultValue={d.customerName} className={input + " w-56"} /></Field>
+              <Field label="Dirección"><input name="vAddress" defaultValue={d.customerAddress ?? ""} className={input + " w-56"} /></Field>
+              <Field label="Correo"><input name="vEmail" defaultValue={d.customerEmail ?? ""} className={input + " w-48"} /></Field>
             </div>
           )}
           <Button size="sm">{d.status === "REJECTED" ? "Reenviar con el mismo número" : "Reintentar ahora"}</Button>
@@ -76,10 +77,10 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
           <input type="hidden" name="id" value={d.id} />
           <h2 className="font-semibold">Anular con nota de crédito (por el total)</h2>
           <div className="flex flex-wrap gap-2">
-            <select name="reason" required className={input}>
+            <Field label="Motivo"><select name="reason" required className={input}>
               {Object.entries(CREDIT_REASON_LABEL).filter(([k]) => k !== "02" || d.kind === "FACTURA").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <Input name="reasonText" required minLength={3} maxLength={250} placeholder="Motivo detallado" className="w-72" />
+            </select></Field>
+            <Field label="Motivo detallado"><Input name="reasonText" required minLength={3} maxLength={250} className="w-72" /></Field>
             <Button size="sm" variant="destructive">Emitir nota de crédito</Button>
           </div>
           <p className="text-xs text-muted-foreground">La nota de crédito anula el comprobante ante SUNAT. No revierte stock, saldo de cuponera, puntos ni dinero de la caja: eso se gestiona aparte.</p>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AlertTriangle, Baby, Blocks, CakeSlice, CalendarClock, CalendarDays, PartyPopper, Plus, TrendingUp, Wallet, Package } from "lucide-react";
 import { requirePermission } from "@/lib/rbac";
+import { tenantDb } from "@/lib/db/tenant";
+import { QuickCheckIn } from "@/components/playground/quick-checkin";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { getDashboard } from "@/lib/dashboard/service";
 import { dashboardPlan, whenLabel } from "@/lib/dashboard/pure";
@@ -23,6 +25,7 @@ export default async function DashboardPage() {
   const plan = dashboardPlan(user.role, user.tenant?.modules);
   const d = await getDashboard(tenantId, plan.widgets);
   const canBook = hasPermission(user.role, "reservations:write");
+  const rates = plan.widgets.has("playgroundPresent") ? await tenantDb(tenantId).playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }) : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -41,6 +44,12 @@ export default async function DashboardPage() {
             </Link>
           ))}
         </nav>
+      )}
+
+      {rates && (
+        <Panel title="Registrar ingreso a la ludoteca">
+          <QuickCheckIn canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+        </Panel>
       )}
 
       <section aria-label="Indicadores" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

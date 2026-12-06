@@ -11,6 +11,7 @@ import { addFaqAction, addServiceAction, deleteFaqAction, deleteServiceAction, s
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -68,8 +69,8 @@ export default async function BotSettingsPage({ searchParams }: { searchParams: 
           <div className="mt-2 grid gap-1 sm:grid-cols-2">
             {DAYS.map((n, d) => (
               <div key={d} className="flex items-center gap-2 text-sm"><span className="w-24">{n}</span>
-                <input type="time" name={`open_${d}`} defaultValue={day(d)?.open ?? ""} className="h-8 rounded-md border border-input bg-background px-2" aria-label={`${n} apertura`} />
-                <span>a</span><input type="time" name={`close_${d}`} defaultValue={day(d)?.close ?? ""} className="h-8 rounded-md border border-input bg-background px-2" aria-label={`${n} cierre`} /></div>
+                <label className="flex items-center gap-1">Abre <input type="time" name={`open_${d}`} defaultValue={day(d)?.open ?? ""} className="h-9 rounded-md border border-input bg-card px-2" aria-label={`${n}: hora de apertura`} /></label>
+                <label className="flex items-center gap-1">Cierra <input type="time" name={`close_${d}`} defaultValue={day(d)?.close ?? ""} className="h-9 rounded-md border border-input bg-card px-2" aria-label={`${n}: hora de cierre`} /></label></div>
             ))}
           </div>
         </fieldset>
@@ -81,7 +82,7 @@ export default async function BotSettingsPage({ searchParams }: { searchParams: 
       <section className="space-y-2">
         <h2 className="font-semibold">Preguntas frecuentes</h2>
         <form action={addFaqAction} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_1fr_auto]">
-          <Input name="question" placeholder="Pregunta" required maxLength={300} /><Input name="answer" placeholder="Respuesta oficial" required maxLength={1000} /><Button size="sm">Agregar</Button>
+          <Field label="Pregunta"><Input name="question" required maxLength={300} /></Field><Field label="Respuesta oficial"><Input name="answer" required maxLength={1000} /></Field><Button size="sm">Agregar</Button>
         </form>
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
           {faqs.map((f) => <li key={f.id} className="flex items-start justify-between gap-2 p-2"><span><b>{f.question}</b><br />{f.answer}</span>
@@ -93,7 +94,7 @@ export default async function BotSettingsPage({ searchParams }: { searchParams: 
       <section className="space-y-2">
         <h2 className="font-semibold">Servicios y precios adicionales (cumpleaños, eventos…)</h2>
         <form action={addServiceAction} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_1.5fr_8rem_auto]">
-          <Input name="name" placeholder="Nombre" required maxLength={100} /><Input name="description" placeholder="Descripción" maxLength={300} /><Input name="price" placeholder="Precio S/ (opcional)" inputMode="decimal" /><Button size="sm">Agregar</Button>
+          <Field label="Nombre"><Input name="name" required maxLength={100} /></Field><Field label="Descripción"><Input name="description" maxLength={300} /></Field><Field label="Precio S/"><Input name="price" placeholder="opcional" inputMode="decimal" /></Field><Button size="sm">Agregar</Button>
         </form>
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
           {services.map((s) => <li key={s.id} className="flex items-start justify-between gap-2 p-2"><span><b>{s.name}</b> · {s.priceCents != null ? formatSoles(s.priceCents) : "consultar"}{s.description ? <><br />{s.description}</> : null}</span>

@@ -6,6 +6,7 @@ import { limaDate } from "@/lib/utils/date";
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { Button } from "@/components/ui/button";
 import { checkInAction, checkOutAction, markAbsentAction } from "@/actions/daycare";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const time = (d: Date | null) => (d ? d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }) : "—");
@@ -85,10 +86,10 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
                 {a?.status === "PRESENT" && !a.checkOutAt && (
                   <form action={checkOutAction} className="flex items-center gap-2">
                     <input type="hidden" name="attendanceId" value={a.id} />
-                    <select name="pickup" required defaultValue="" className={sel}>
+                    <Field label="¿Quién retira?"><select name="pickup" required defaultValue="" className={sel}>
                       <option value="" disabled>¿Quién retira?</option>
                       {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-                    </select>
+                    </select></Field>
                     <Button size="sm" variant="outline" disabled={options.length === 0}>Salida</Button>
                   </form>
                 )}

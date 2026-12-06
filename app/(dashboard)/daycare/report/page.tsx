@@ -3,6 +3,7 @@ import { requireModule, requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { describeLog } from "@/lib/daycare/log";
 import { isDateString, limaDate } from "@/lib/utils/date";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const t = (d: Date) => d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
@@ -27,8 +28,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Reporte diario</h1><Link href="/daycare" className="underline">← Guardería</Link></div>
       <form method="GET" className="flex flex-wrap items-end gap-2">
-        <select name="childId" defaultValue={childId} className={input}>{enrolled.map((e) => <option key={e.childId} value={e.childId}>{e.child.fullName}</option>)}</select>
-        <input type="date" name="date" defaultValue={date} className={input} />
+        <Field label="Menor"><select name="childId" defaultValue={childId} className={input}>{enrolled.map((e) => <option key={e.childId} value={e.childId}>{e.child.fullName}</option>)}</select></Field>
+        <Field label="Fecha"><input type="date" name="date" defaultValue={date} className={input} /></Field>
         <button className="h-9 rounded-md border border-input px-3 text-sm">Ver</button>
       </form>
       <section className="rounded-lg border border-border p-4 text-sm">

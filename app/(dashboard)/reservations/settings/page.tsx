@@ -6,6 +6,7 @@ import { createBlockAction, createSpaceAction, deleteBlockAction } from "@/actio
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 
@@ -26,16 +27,16 @@ export default async function ReservationSettingsPage({ searchParams }: { search
       <section className="space-y-2">
         <h2 className="font-semibold">Espacios (salas de cumpleaños, salones de eventos)</h2>
         <form action={createSpaceAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
-          <Input name="name" placeholder="Nombre" required className="w-48" /><Input name="capacity" type="number" min="1" placeholder="Capacidad" required className="w-28" /><Button>Crear espacio</Button>
+          <Field label="Nombre"><Input name="name" required className="w-48" /></Field><Field label="Capacidad"><Input name="capacity" type="number" min="1" required className="w-28" /></Field><Button>Crear espacio</Button>
         </form>
         <ul className="text-sm text-muted-foreground">{spaces.map((s) => <li key={s.id}>{s.name} · hasta {s.capacity} personas</li>)}</ul>
       </section>
       <section className="space-y-2">
         <h2 className="font-semibold">Bloquear horarios</h2>
         <form action={createBlockAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
-          <Input name="date" type="date" min={limaDate()} required className="w-40" /><Input name="startTime" type="time" required className="w-28" /><Input name="endTime" type="time" required className="w-28" />
-          <select name="spaceId" className={sel}><option value="">Todo el local</option>{spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <Input name="reason" placeholder="Motivo" required className="w-48" /><Button>Bloquear</Button>
+          <Field label="Fecha"><Input name="date" type="date" min={limaDate()} required className="w-40" /></Field><Field label="Desde"><Input name="startTime" type="time" required className="w-28" /></Field><Field label="Hasta"><Input name="endTime" type="time" required className="w-28" /></Field>
+          <Field label="Espacio"><select name="spaceId" className={sel}><option value="">Todo el local</option>{spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field label="Motivo"><Input name="reason" required className="w-48" /></Field><Button>Bloquear</Button>
         </form>
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
           {blocks.map((b) => (

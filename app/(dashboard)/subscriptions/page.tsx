@@ -8,6 +8,7 @@ import { generateInvoicesAction, payInvoiceAction } from "@/actions/invoices";
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const STATUS = { PENDING: "Pendiente", PAID: "Pagada", VOID: "Anulada" } as const;
@@ -29,7 +30,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
       <h1 className="text-2xl font-bold">Mensualidades de guardería</h1>
       <ErrorBanner message={q.e} />
       <div className="flex flex-wrap items-end gap-3">
-        <form method="GET" className="flex items-end gap-2"><input type="month" name="month" defaultValue={month} className={input} /><button className="h-9 rounded-md border border-input px-3 text-sm">Ver</button></form>
+        <form method="GET" className="flex items-end gap-2"><Field label="Mes"><input type="month" name="month" defaultValue={month} className={input} /></Field><button className="h-9 rounded-md border border-input px-3 text-sm">Ver</button></form>
         {hasPermission(user.role, "daycare:manage") && (
           <form action={generateInvoicesAction}><input type="hidden" name="period" value={month} /><Button variant="outline">Generar mensualidades de {month}</Button></form>
         )}

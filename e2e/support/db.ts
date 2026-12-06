@@ -35,6 +35,29 @@ export async function seed(tag: string): Promise<Seed> {
   return s;
 }
 
+/** Siembra tarifas y `n` familias (apoderado + menor) para el establecimiento de prueba, para medir y probar flujos con volumen realista. */
+export async function seedPlayground(tag: string, n = 300) {
+  const c = client();
+  const t = (await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Centro`] })).rows[0];
+  if (!t) throw new Error("establecimiento de prueba no encontrado");
+  const tenantId = String(t.id), at = now();
+  const rates = [["30 minutos", 30, 1000, 40], ["1 hora", 60, 1800, 35], ["2 horas", 120, 3000, 30]] as const;
+  await c.batch(rates.map(([name, minutes, price, extra]) => ({ sql: `INSERT INTO "PlaygroundRate" ("id","tenantId","name","minutes","priceCents","extraMinuteCents") VALUES (?,?,?,?,?,?)`, args: [randomUUID(), tenantId, name, minutes, price, extra] })), "write");
+  const first = ["Mateo", "Valentina", "Thiago", "Camila", "Sebastián", "Isabella", "Daniel", "Emma", "Lucas", "Sofía", "Benjamín", "Mía"], last = ["Quispe", "Ramos", "Huamán", "Castillo", "Flores", "Torres", "Mendoza", "Vargas", "Rojas", "Chávez"];
+  for (let i = 0; i < n; i += 100) {
+    const stmts = [];
+    for (let j = i; j < Math.min(n, i + 100); j++) {
+      const g = randomUUID(), ch = randomUUID(), child = `${first[j % first.length]} ${last[Math.floor(j / first.length) % last.length]} k${String(j).padStart(3, "0")}`; // «k000»: código único que no se confunde con DNI ni teléfonos
+      const dni = String(10_000_000 + j), phone = `9${String(10_000_000 + j)}`;
+      stmts.push({ sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","dni","phone","phoneDigits","updatedAt") VALUES (?,?,?,?,?,?,?)`, args: [g, tenantId, `Apoderado ${last[j % last.length]} k${String(j).padStart(3, "0")}`, dni, phone, `51${phone}`, at] });
+      stmts.push({ sql: `INSERT INTO "Child" ("id","tenantId","fullName","allergies","updatedAt") VALUES (?,?,?,?,?)`, args: [ch, tenantId, child, j === 7 ? "Alergia severa al maní" : null, at] });
+      stmts.push({ sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,1)`, args: [tenantId, ch, g, "Apoderado"] });
+    }
+    await c.batch(stmts, "write");
+  }
+  c.close();
+}
+
 /**
  * Borra TODO lo creado por las pruebas (por prefijo `tag`), incluidos los clientes creados desde la interfaz.
  * Genérico: detecta las tablas con `tenantId` y reintenta en varias pasadas hasta resolver el orden de las claves foráneas.

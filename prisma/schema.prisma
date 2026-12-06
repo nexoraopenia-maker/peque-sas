@@ -274,6 +274,7 @@ model Tenant {
   subscription           Subscription?
   saasInvoices           SaasInvoice[]
   userInvites            UserInvite[]
+  playgroundExtensions   PlaygroundExtension[]
 }
 
 model User {
@@ -484,10 +485,29 @@ model PlaygroundSession {
   checkedInBy       User                    @relation("CheckedInBy", fields: [checkedInById], references: [id])
   checkedOutBy      User?                   @relation("CheckedOutBy", fields: [checkedOutById], references: [id])
   consumptions      PlaygroundConsumption[]
+  extensions        PlaygroundExtension[]
 
   @@unique([tenantId, id])
   @@index([tenantId, status])
   @@index([tenantId, checkInAt])
+}
+
+// Ampliación de tiempo de una sesión abierta (Fase 2b). Idempotente por (tenantId, idempotencyKey).
+model PlaygroundExtension {
+  id             String            @id @default(cuid())
+  tenantId       String
+  tenant         Tenant            @relation(fields: [tenantId], references: [id])
+  sessionId      String
+  session        PlaygroundSession @relation(fields: [tenantId, sessionId], references: [tenantId, id])
+  rateId         String
+  minutes        Int
+  priceCents     Int
+  idempotencyKey String
+  createdById    String
+  createdAt      DateTime          @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, sessionId])
 }
 
 // Lista blanca de personas autorizadas a recoger a un menor (además de apoderados con canPickup).

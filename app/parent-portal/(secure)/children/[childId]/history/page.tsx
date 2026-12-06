@@ -3,6 +3,7 @@ import { attendanceMonth, dayLog, incidents, playgroundHistory, requireMyChild }
 import { ChildNav } from "@/components/portal/child-nav";
 import { isDateString, isMonthString, limaDate } from "@/lib/utils/date";
 import { formatSoles } from "@/lib/billing/money";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const tm = (d: Date | null) => (d ? d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }) : "—");
@@ -23,7 +24,7 @@ export default async function HistoryPage({ params, searchParams }: { params: Pr
       <ChildNav childId={childId} name={mine.fullName} active="/history" />
       <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Asistencia a guardería</h2>
-        <form method="GET" className="flex items-end gap-2"><input type="month" name="month" defaultValue={month} className={input} /><button className="h-9 rounded-md border border-input px-3">Ver</button></form>
+        <form method="GET" className="flex items-end gap-2"><Field label="Mes"><input type="month" name="month" defaultValue={month} className={input} /></Field><button className="h-9 rounded-md border border-input px-3">Ver</button></form>
         <p className="text-muted-foreground">Presente {att.filter((a) => a.status === "PRESENT").length} · Tardanzas {att.filter((a) => a.lateMinutes > 0).length} · Ausencias registradas {att.filter((a) => a.status === "ABSENT").length}</p>
         <ul className="space-y-0.5">
           {att.map((a) => <li key={a.date}>{a.date} — {a.status === "ABSENT" ? "Ausente" : `Ingreso ${tm(a.checkInAt)}${a.lateMinutes ? ` (tardanza ${a.lateMinutes} min)` : ""} · Salida ${tm(a.checkOutAt)}`}</li>)}
@@ -32,7 +33,7 @@ export default async function HistoryPage({ params, searchParams }: { params: Pr
       </section>
       <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Bitácora de la pizarra</h2>
-        <form method="GET" className="flex items-end gap-2"><input type="date" name="date" defaultValue={date} className={input} /><button className="h-9 rounded-md border border-input px-3">Ver</button></form>
+        <form method="GET" className="flex items-end gap-2"><Field label="Fecha"><input type="date" name="date" defaultValue={date} className={input} /></Field><button className="h-9 rounded-md border border-input px-3">Ver</button></form>
         <ul className="space-y-0.5">
           {log.map((l) => <li key={l.id}>{tm(l.at)} — {l.text}</li>)}
           {log.length === 0 && <li className="text-muted-foreground">Sin registros ese día.</li>}

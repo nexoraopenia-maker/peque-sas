@@ -14,6 +14,7 @@ import { ErrorBanner } from "@/components/dashboard/banner";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -82,7 +83,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
           {!openCash && <p className="text-sm text-warning-fg">No hay turno de caja abierto: <Link href="/cash-register" className="underline">abrir turno</Link> para cobrar.</p>}
           <form action={payReservationAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
-            <input name="payAmount" inputMode="decimal" required defaultValue={(Math.max(0, Math.min(balance, r.advanceRequiredCents - r.advancePaidCents) || balance) / 100).toFixed(2)} className={sel + " w-28"} aria-label="Monto a cobrar (S/)" />
+            <Field label="Monto a cobrar (S/)"><input name="payAmount" inputMode="decimal" required defaultValue={(Math.max(0, Math.min(balance, r.advanceRequiredCents - r.advancePaidCents) || balance) / 100).toFixed(2)} className={sel + " w-28"} /></Field>
             <PaymentFields />
             <Button size="sm" disabled={!openCash}>Cobrar</Button>
           </form>
@@ -111,7 +112,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
           ))}
         </ul>
         {canWrite && active && (
-          <form action={addChecklistItemAction} className="flex gap-2"><input type="hidden" name="id" value={r.id} /><Input name="label" placeholder="Tarea (decoración, torta, sonido…)" required className="max-w-xs" /><Button size="sm" variant="outline">Agregar</Button></form>
+          <form action={addChecklistItemAction} className="flex gap-2"><input type="hidden" name="id" value={r.id} /><Field label="Tarea"><Input name="label" placeholder="decoración, torta, sonido…" required className="max-w-xs" /></Field><Button size="sm" variant="outline">Agregar</Button></form>
         )}
       </section>
     </div>

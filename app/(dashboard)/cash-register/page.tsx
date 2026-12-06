@@ -4,7 +4,8 @@ import { requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { expectedCash, formatSoles } from "@/lib/billing/money";
 import { getOpenSession, sessionTotals } from "@/lib/billing/service";
-import { closeCashAction, openCashAction, posSaleAction } from "@/actions/cash";
+import { openCashAction, posSaleAction } from "@/actions/cash";
+import { CloseCashForm } from "@/components/dashboard/close-cash-form";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ExpenseForm } from "@/components/dashboard/expense-form";
 import { hasPermission } from "@/lib/rbac/permissions";
@@ -14,6 +15,7 @@ import { PaymentFields } from "@/components/dashboard/payment-fields";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -77,8 +79,8 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
             <h2 className="font-semibold">Venta de productos</h2>
             <form action={posSaleAction} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
               <input type="hidden" name="key" value={randomUUID()} />
-              <select name="productId" required className={sel}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</select>
-              <input name="quantity" type="number" min="1" defaultValue={1} className={sel + " w-16"} aria-label="Cantidad" />
+              <Field label="Producto"><select name="productId" required className={sel}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</select></Field>
+              <Field label="Cantidad"><input name="quantity" type="number" min="1" defaultValue={1} className={sel + " w-16"} /></Field>
               <PromoFields />
               <PaymentFields />
               <Button disabled={products.length === 0}>Cobrar</Button>
@@ -102,11 +104,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
             </ul>
           </section>
 
-          <form action={closeCashAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-4">
-            <label className="text-sm">Efectivo contado en caja (S/) <Input name="declared" inputMode="decimal" required /></label>
-            <Button variant="destructive">Cerrar turno</Button>
-            <p className="w-full text-sm text-muted-foreground">Diferencia = efectivo contado − efectivo esperado. Los pagos electrónicos no suman al efectivo.</p>
-          </form>
+          <CloseCashForm s={{ openingCents: open.openingBalanceCents, cashSalesCents: totals.cash, refundsCents: open.cashRefundsCents, expensesCents: open.cashExpensesCents, expectedCents: expectedCash(open.openingBalanceCents, totals.cash, open.cashRefundsCents, open.cashExpensesCents), yapePlinCents: totals.yapePlin, cardCents: totals.card, transferCents: totals.transfer, salesCount: totals.count, totalCents: totals.total }} />
         </>
       )}
 

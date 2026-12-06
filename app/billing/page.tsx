@@ -9,6 +9,7 @@ import { reportPaymentAction, startCheckoutAction } from "@/actions/billing";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const day = (d: Date | null) => (d ? d.toLocaleDateString("es-PE", { timeZone: "America/Lima" }) : "—");
@@ -65,8 +66,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   {gw && <form action={startCheckoutAction}><input type="hidden" name="invoiceId" value={i.id} /><Button size="sm">Pagar en línea (tarjeta / Yape)</Button></form>}
                   <form action={reportPaymentAction} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="invoiceId" value={i.id} />
-                    <select name="method" className={sel} aria-label="Medio de pago"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="TRANSFER">Transferencia</option></select>
-                    <Input name="ref" required minLength={3} maxLength={80} placeholder="N.º de operación" className="w-44" />
+                    <Field label="Medio de pago"><select name="method" className={sel}><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="TRANSFER">Transferencia</option></select></Field>
+                    <Field label="N.º de operación"><Input name="ref" required minLength={3} maxLength={80} className="w-44" /></Field>
                     <Button size="sm" variant="outline">Reportar pago</Button>
                   </form>
                 </div>

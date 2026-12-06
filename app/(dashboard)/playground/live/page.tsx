@@ -6,12 +6,15 @@ import { elapsedMs, formatDuration, light, remainingMs } from "@/lib/playground/
 import { formatSoles } from "@/lib/billing/money";
 import { getOpenSession, quotePlayground, type PlaygroundQuote } from "@/lib/billing/service";
 import { PromoFields } from "@/components/dashboard/promo-fields";
-import { addConsumptionAction, checkOutAction } from "@/actions/playground";
+import { addConsumptionAction, checkOutAction, extendSessionAction } from "@/actions/playground";
+import { randomUUID } from "node:crypto";
+import { Modal } from "@/components/ui/modal";
 import { IncidentForm } from "../forms";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
-import { ErrorBanner } from "@/components/dashboard/banner";
+import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +22,18 @@ const COLORS = { green: "bg-green-500", yellow: "bg-yellow-400", red: "bg-red-50
 const LABEL = { green: "Con tiempo", yellow: "Por terminar", red: "Excedido" } as const;
 const sel = "h-8 rounded-md border border-input bg-background px-2 text-sm";
 
-export default async function LivePage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
+export default async function LivePage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
   const mu = await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("playground:use");
-  const { e } = await searchParams;
+  const { e, ok } = await searchParams;
   const canCharge = hasPermission(user.role, "cash:use");
   const tdb = tenantDb(tenantId);
+  const [rates, extRows] = await Promise.all([
+    tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
+    tdb.playgroundExtension.findMany({ where: { session: { status: "OPEN" } }, select: { sessionId: true, minutes: true } }),
+  ]);
+  const extended = new Map<string, number>();
+  for (const x of extRows) extended.set(x.sessionId, (extended.get(x.sessionId) ?? 0) + x.minutes);
   const [sessions, products, openCash] = await Promise.all([
     tdb.playgroundSession.findMany({
       where: { status: "OPEN" },
@@ -57,6 +66,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
         </p>
       </div>
       <ErrorBanner message={e} />
+      <OkBanner message={ok} />
       {canCharge && !openCash && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">No hay turno de caja abierto: no se puede cobrar la salida. <Link href="/cash-register" className="underline">Abrir turno</Link></p>}
       {sessions.length === 0 && <p className="text-sm text-muted-foreground">No hay menores presentes.</p>}
       <ul className="grid gap-3 md:grid-cols-2">
@@ -75,16 +85,30 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
               </div>
               <p className="text-sm text-muted-foreground">
                 Entrada {s.checkInAt.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })} · Transcurrido {formatDuration(elapsedMs(s, now))} ·
-                Contratado {s.contractedMinutes}m · {remainingMs(s, now) >= 0 ? "Restan" : "Excedido"} {formatDuration(Math.abs(remainingMs(s, now)))}
+                Contratado {s.contractedMinutes}m{extended.get(s.id) ? ` (+${extended.get(s.id)} ampliados)` : ""} · {remainingMs(s, now) >= 0 ? "Restan" : "Excedido"} {formatDuration(Math.abs(remainingMs(s, now)))}
               </p>
               {(s.child.allergies || s.child.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[s.child.allergies, s.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+              <Modal trigger="Extender tiempo" title={`Extender el tiempo de ${s.child.fullName}`} description="Elige cuánto tiempo agregar. Se suma al cobro de salida (los minutos y su precio pasan a formar parte de lo contratado).">
+                <ul className="space-y-2">
+                  {rates.map((r) => (
+                    <li key={r.id}>
+                      <form action={extendSessionAction} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+                        <input type="hidden" name="sessionId" value={s.id} /><input type="hidden" name="rateId" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
+                        <span><span className="font-medium">+{r.minutes} min</span> <span className="text-sm text-muted-foreground">· {r.name} · {formatSoles(r.priceCents)}</span></span>
+                        <Button size="sm">Extender</Button>
+                      </form>
+                    </li>
+                  ))}
+                  {rates.length === 0 && <li className="text-sm text-muted-foreground">No hay tarifas activas para ampliar.</li>}
+                </ul>
+              </Modal>
               <IncidentForm childId={s.childId} sessionId={s.id} />
 
               {canCharge && (
                 <form action={addConsumptionAction} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="sessionId" value={s.id} />
-                  <select name="productId" required className={sel}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</select>
-                  <input name="quantity" type="number" min="1" defaultValue={1} className={sel + " w-16"} aria-label="Cantidad" />
+                  <Field label="Producto"><select name="productId" required className={sel}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</select></Field>
+                  <Field label="Cantidad"><input name="quantity" type="number" min="1" defaultValue={1} className={sel + " w-16"} /></Field>
                   <Button size="sm" variant="outline" disabled={products.length === 0}>Agregar consumo</Button>
                 </form>
               )}
@@ -102,10 +126,10 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
               {canCharge && (
                 <form action={checkOutAction} className="space-y-2">
                   <input type="hidden" name="sessionId" value={s.id} />
-                  <select name="pickup" required defaultValue="" className={sel}>
+                  <Field label="¿Quién retira?"><select name="pickup" required defaultValue="" className={sel}>
                     <option value="" disabled>¿Quién retira?</option>
                     {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  </select></Field>
                   <PromoFields withGuardian={false} />
                   <PaymentFields />
                   <Button size="sm" disabled={options.length === 0 || !openCash}>Cobrar y dar salida</Button>

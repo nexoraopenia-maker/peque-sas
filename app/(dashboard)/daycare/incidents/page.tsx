@@ -5,6 +5,7 @@ import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { createIncidentAction } from "@/actions/daycare";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const TYPES = { FALL: "Caída", ALLERGY: "Alergia", BEHAVIOR: "Conducta", HEALTH: "Salud", OTHER: "Otro" } as const;
@@ -24,9 +25,9 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Incidencias de guardería</h1><Link href="/daycare" className="underline">← Guardería</Link></div>
       <ErrorBanner message={e} />
       <form action={createIncidentAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
-        <select name="childId" required className={sel}>{enrolled.map((en) => <option key={en.childId} value={en.childId}>{en.child.fullName}</option>)}</select>
-        <select name="type" className={sel}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <Input name="description" placeholder="Descripción" required className="sm:col-span-2" />
+        <Field label="Menor"><select name="childId" required className={sel}>{enrolled.map((en) => <option key={en.childId} value={en.childId}>{en.child.fullName}</option>)}</select></Field>
+        <Field label="Tipo"><select name="type" className={sel}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Descripción"><Input name="description" required className="sm:col-span-2" /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="parentNotified" /> Se avisó al apoderado</label>
         <Button className="sm:col-span-3">Registrar incidencia</Button>
       </form>

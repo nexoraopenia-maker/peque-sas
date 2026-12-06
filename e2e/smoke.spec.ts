@@ -55,14 +55,14 @@ test("propietario nuevo: cambio obligatorio de contraseña con el botón Guardar
   await login(page, s.owner.email, s.owner.password);
   await expect(page).toHaveURL(/\/change-password/);
   // validación visible: confirmación distinta
-  await page.getByPlaceholder("Contraseña actual").fill(s.owner.password);
-  await page.getByPlaceholder(/Nueva contraseña/).fill("Nueva-Segura-2026!");
-  await page.getByPlaceholder("Confirmar").fill("otra-cosa-distinta");
+  await page.getByLabel("Contraseña actual").fill(s.owner.password);
+  await page.getByLabel("Nueva contraseña").fill("Nueva-Segura-2026!");
+  await page.getByLabel("Confirmar contraseña").fill("otra-cosa-distinta");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(alertOf(page)).toContainText("no coinciden");
-  await page.getByPlaceholder("Contraseña actual").fill(s.owner.password);
-  await page.getByPlaceholder(/Nueva contraseña/).fill("Nueva-Segura-2026!");
-  await page.getByPlaceholder("Confirmar").fill("Nueva-Segura-2026!");
+  await page.getByLabel("Contraseña actual").fill(s.owner.password);
+  await page.getByLabel("Nueva contraseña").fill("Nueva-Segura-2026!");
+  await page.getByLabel("Confirmar contraseña").fill("Nueva-Segura-2026!");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByRole("heading", { name: "Resumen de hoy" })).toBeVisible();
@@ -74,31 +74,32 @@ test("ludoteca: familia → tarifa → turno de caja → ingreso → cobro y sal
   await expect(page).toHaveURL(/\/dashboard/);
 
   await page.goto("/families");
-  await page.getByPlaceholder("Apoderado (nombre completo)").fill("Lucía Prueba");
-  await page.getByPlaceholder("DNI").first().fill("45678912");
-  await page.getByPlaceholder("Menor (nombre completo)").fill("Mateo Prueba");
+  await page.getByLabel("Apoderado", { exact: true }).fill("Lucía Prueba");
+  await page.locator('input[name="guardianDni"]').fill("45678912");
+  await page.getByLabel("Menor", { exact: true }).fill("Mateo Prueba");
   await page.getByRole("button", { name: "Registrar familia" }).click();
   await expect(page.getByText("Familia registrada")).toBeVisible();
 
   await page.goto("/playground");
-  // Dos formularios (tarifa y paquete) comparten placeholders: se acota al de tarifas
+  // Dos formularios (tarifa y paquete) comparten etiquetas: se acota al de tarifas
   const rate = page.locator("form").filter({ has: page.getByRole("button", { name: "Crear tarifa" }) });
-  await rate.getByPlaceholder(/Nombre \(ej\. 1 hora\)/).fill("30 minutos");
-  await rate.getByPlaceholder("Minutos").fill("30");
-  await rate.getByPlaceholder("Precio S/").fill("10.00");
-  await rate.getByPlaceholder("S/ por minuto extra").fill("0.40");
+  await rate.getByLabel("Nombre").fill("Tarifa de prueba 45");
+  await rate.getByLabel("Minutos").fill("45");
+  await rate.getByLabel("Precio S/").fill("15.00");
+  await rate.getByLabel("S/ por minuto extra").fill("0.40");
   await rate.getByRole("button", { name: "Crear tarifa" }).click();
-  await expect(page.getByText(/30 minutos: 30 min/)).toBeVisible();
+  await expect(page.getByText(/Tarifa de prueba 45: 45 min/)).toBeVisible();
 
   await page.goto("/cash-register");
   await page.getByRole("button", { name: "Abrir turno" }).click();
   await expect(page.getByText("Turno abierto")).toBeVisible();
 
+  // Ingreso con el buscador (la tarifa por defecto es la más corta: 30 minutos, S/ 10.00)
   await page.goto("/playground");
-  await page.locator('select[name="childId"]').selectOption({ label: "Mateo Prueba" });
-  await page.getByPlaceholder("Pulsera").fill("B-01");
+  await page.getByLabel("Buscar menor, apoderado, DNI o teléfono").fill("mateo prueba");
+  await page.getByRole("button", { name: /Mateo Prueba/ }).click();
   await page.getByRole("button", { name: "Registrar ingreso" }).click();
-  await expect(page.getByText(/Ingreso registrado/)).toBeVisible(); // la acción terminó (antes no había ningún aviso de éxito)
+  await expect(page.getByText(/Mateo Prueba ingresó con la pulsera/)).toBeVisible(); // la acción terminó (antes no había aviso de éxito)
 
   await page.goto("/playground/live");
   const card = page.getByRole("listitem").filter({ hasText: "Mateo Prueba" });
@@ -109,10 +110,14 @@ test("ludoteca: familia → tarifa → turno de caja → ingreso → cobro y sal
   await expect(page.getByRole("heading", { name: "Comprobante interno" })).toBeVisible();
   await expect(page.getByText(/^Total\s*S\/\s*10\.00/)).toBeVisible();
 
+  // Cierre de caja con confirmación: «Revisar cierre» no cierra; solo «Confirmar cierre» lo hace
   await page.goto("/cash-register");
-  await expect(page.getByRole("link", { name: /Ludoteca/ }).first()).toBeVisible();
-  await page.locator('input[name="declared"]').fill("10.00");
-  await page.getByRole("button", { name: "Cerrar turno" }).click();
+  await page.getByLabel("Efectivo contado en caja (S/)").fill("10.00");
+  await page.getByRole("button", { name: "Revisar cierre" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByText("Confirmar cierre de caja")).toBeVisible();
+  await expect(dlg.getByTestId("close-diff")).toHaveText(/S\/\s*0\.00/);
+  await dlg.getByRole("button", { name: "Confirmar cierre" }).click();
   const closed = page.getByRole("row").filter({ hasText: "Dueña E2E" }).first();
   await expect(closed).toContainText(/S\/\s*10\.00/); // esperado = declarado
   await expect(closed).toContainText(/S\/\s*0\.00/);  // diferencia

@@ -5,6 +5,7 @@ import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { buildSplit, cashDifference, expectedCash, splitTotal, type Method, type Split } from "./money";
 import { settleTime } from "./money";
 import { extraMinutes } from "@/lib/playground/time";
+import { baseRateDescription } from "@/lib/playground/extend-pure";
 
 
 /**
@@ -275,7 +276,8 @@ async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
   const name = new Map(products.map((p) => [p.id, p.name]));
   const extra = extraMinutes(session, now);
   const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
-  const items: ItemInput[] = [{ kind: "BASE_RATE", description: `Tarifa ${session.contractedMinutes} min`, quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
+  const extended = (await tx.playgroundExtension.findMany({ where: { tenantId, sessionId }, select: { minutes: true } })).reduce((n, x) => n + x.minutes, 0);
+  const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
   if (extra > 0) items.push({ kind: "EXTRA_MINUTES", description: `Minutos excedidos`, quantity: extra, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
   if (t.prepaidCreditCents > 0) items.push({ kind: "PREPAID_CREDIT", description: `Cuponera: ${t.prepaidMinutesUsed} min`, quantity: t.prepaidMinutesUsed, unitPriceCents: 0, totalCents: -t.prepaidCreditCents });
   for (const c of consumptions) items.push({ kind: "PRODUCT", description: name.get(c.productId) ?? "Producto", quantity: c.quantity, unitPriceCents: c.unitPriceCents, totalCents: c.quantity * c.unitPriceCents, productId: c.productId });

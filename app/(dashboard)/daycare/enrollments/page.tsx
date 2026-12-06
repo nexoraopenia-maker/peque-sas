@@ -6,6 +6,7 @@ import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { closeEnrollmentAction, createEnrollmentAction } from "@/actions/daycare";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const STATUS = { ACTIVE: "Activa", ENDED: "Finalizada", CANCELLED: "Anulada" } as const;
@@ -25,10 +26,10 @@ export default async function EnrollmentsPage({ searchParams }: { searchParams: 
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Matrículas</h1><Link href="/daycare" className="underline">← Guardería</Link></div>
       <ErrorBanner message={e} />
       <form action={createEnrollmentAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
-        <select name="childId" required className={sel}>{children.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}</select>
-        <Input name="schoolYear" type="number" defaultValue={new Date().getFullYear()} required />
-        <Input name="startDate" type="date" defaultValue={limaDate()} required />
-        <Input name="monthlyFeeCents" type="number" step="0.01" min="0" placeholder="Mensualidad S/" required />
+        <Field label="Menor"><select name="childId" required className={sel}>{children.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}</select></Field>
+        <Field label="Año escolar"><Input name="schoolYear" type="number" defaultValue={new Date().getFullYear()} required /></Field>
+        <Field label="Inicio"><Input name="startDate" type="date" defaultValue={limaDate()} required /></Field>
+        <Field label="Mensualidad S/"><Input name="monthlyFeeCents" type="number" step="0.01" min="0" required /></Field>
         <label className="text-sm">Entrada <Input name="entryTime" type="time" defaultValue="08:00" required /></label>
         <label className="text-sm">Salida <Input name="exitTime" type="time" defaultValue="17:00" required /></label>
         <Button className="sm:col-span-2 self-end">Matricular</Button>

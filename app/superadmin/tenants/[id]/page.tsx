@@ -8,6 +8,7 @@ import { ResetOwnerForm } from "./reset-form";
 import { ReinviteForm } from "./reinvite-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -44,22 +45,22 @@ export default async function TenantDetail({ params, searchParams }: { params: P
         ) : (
           <form action={suspendTenantAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tenantId" value={t.id} />
-            <Input name="reason" required minLength={5} maxLength={300} placeholder="Motivo de la suspensión" className="w-72" />
+            <Field label="Motivo de la suspensión"><Input name="reason" required minLength={5} maxLength={300} className="w-72" /></Field>
             <Button size="sm" variant="destructive">Suspender acceso</Button>
           </form>
         )}
         <form action={changePlanAction} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="tenantId" value={t.id} />
-          <select name="planId" required defaultValue="" className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+          <Field label="Plan"><select name="planId" required defaultValue="" className="h-9 rounded-md border border-input bg-background px-2 text-sm">
             <option value="" disabled>Cambiar de plan…</option>
             {plans.filter((p) => p.id !== t.planId).map((p) => <option key={p.id} value={p.id}>{p.name}{p.isDemo ? " (demo)" : ""}</option>)}
-          </select>
+          </select></Field>
           <Button size="sm" variant="outline">Cambiar plan</Button>
         </form>
         {(t.plan.isDemo || t.demoExpiresAt) && (
           <form action={setDemoExpiryAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tenantId" value={t.id} />
-            <input type="date" name="day" required className="h-9 rounded-md border border-input bg-background px-2 text-sm" />
+            <Field label="Nuevo vencimiento"><input type="date" name="day" required className="h-9 rounded-md border border-input bg-background px-2 text-sm" /></Field>
             <Button size="sm" variant="outline">Cambiar vencimiento</Button>
           </form>
         )}
@@ -74,14 +75,14 @@ export default async function TenantDetail({ params, searchParams }: { params: P
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-warning-fg">Reportado: {i.reportedMethod} · ref. {i.reportedRef}</span>
                 <form action={confirmPaymentAction}><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} /><Button size="sm">Confirmar pago</Button></form>
-                <form action={rejectPaymentAction} className="flex items-center gap-1"><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} /><Input name="reason" required minLength={3} maxLength={200} placeholder="Motivo" className="w-48" /><Button size="sm" variant="destructive">Rechazar</Button></form>
+                <form action={rejectPaymentAction} className="flex items-center gap-1"><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} /><Field label="Motivo"><Input name="reason" required minLength={3} maxLength={200} className="w-48" /></Field><Button size="sm" variant="destructive">Rechazar</Button></form>
               </div>
             )}
             {i.status === "PENDING" && (
               <form action={registerPaymentAction} className="flex flex-wrap items-center gap-1">
                 <input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} />
-                <select name="method" className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="TRANSFER">Transferencia</option><option value="CARD">Tarjeta</option><option value="OTHER">Otro</option></select>
-                <Input name="ref" required minLength={3} maxLength={80} placeholder="Referencia" className="w-40" /><Button size="sm" variant="outline">Registrar pago recibido</Button>
+                <Field label="Método de pago"><select name="method" className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="TRANSFER">Transferencia</option><option value="CARD">Tarjeta</option><option value="OTHER">Otro</option></select></Field>
+                <Field label="Referencia"><Input name="ref" required minLength={3} maxLength={80} className="w-40" /></Field><Button size="sm" variant="outline">Registrar pago recibido</Button>
               </form>
             )}
           </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { daysInMonth, isMonthString, limaDate } from "@/lib/utils/date";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Asistencia {month}</h1><Link href="/daycare" className="underline">← Guardería</Link></div>
       <form method="GET" className="flex items-end gap-2">
-        <input type="month" name="month" defaultValue={month} className="h-9 rounded-md border border-input bg-background px-3 text-sm" />
+        <Field label="Mes"><input type="month" name="month" defaultValue={month} className="h-9 rounded-md border border-input bg-background px-3 text-sm" /></Field>
         <button className="h-9 rounded-md border border-input px-3 text-sm">Ver</button>
       </form>
       <p className="text-xs text-muted-foreground">P presente · T tardanza · A ausente (registrada) · — sin registro</p>

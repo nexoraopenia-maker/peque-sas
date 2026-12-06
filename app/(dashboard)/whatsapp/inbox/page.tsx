@@ -11,6 +11,7 @@ import { addNoteAction, conversationAction, sendFileAction, sendTextAction } fro
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const FILTERS = { open: "Abiertas", attention: "Necesitan atención", mine: "Mías", unassigned: "Sin asignar", closed: "Cerradas" } as const;
@@ -112,9 +113,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 {selected.status === "OPEN" ? op("Cerrar", "close") : op("Reabrir", "reopen")}
                 <form action={conversationAction} className="flex items-center gap-1">
                   {hidden("c", selected.id)}{hidden("f", filter)}{hidden("op", "assign")}
-                  <select name="assignee" defaultValue={selected.assignedToId ?? ""} className="h-8 rounded-md border border-input bg-background px-2 text-sm" aria-label="Asignar a">
+                  <Field label="Asignar a"><select name="assignee" defaultValue={selected.assignedToId ?? ""} className="h-8 rounded-md border border-input bg-background px-2 text-sm">
                     <option value="">Sin asignar</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                  </select>
+                  </select></Field>
                   <Button size="sm" variant="outline">Asignar</Button>
                 </form>
               </div>
@@ -144,21 +145,21 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               {open ? (
                 <form action={sendTextAction} className="flex gap-2">
                   {hidden("c", selected.id)}{hidden("f", filter)}
-                  <textarea name="text" required maxLength={4096} rows={2} placeholder="Escribe un mensaje (al enviar, el bot se apaga en este chat)" className="min-h-12 flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm" />
+                  <Field label="Escribe un mensaje"><textarea name="text" required maxLength={4096} rows={2} placeholder="al enviar, el bot se apaga en este chat" className="min-h-12 flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm" /></Field>
                   <Button>Enviar</Button>
                 </form>
               ) : <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-fg">Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite enviar plantillas aprobadas. Cuando el cliente escriba, podrás responder.</p>}
               {open && (
                 <form action={sendFileAction} encType="multipart/form-data" className="flex flex-wrap items-center gap-2 text-sm">
                   {hidden("c", selected.id)}{hidden("f", filter)}
-                  <input type="file" name="file" required accept="image/jpeg,image/png,application/pdf,audio/mpeg,audio/ogg,video/mp4" />
-                  <input name="caption" maxLength={1000} placeholder="Texto (opcional)" className="h-8 min-w-40 flex-1 rounded-md border border-input bg-transparent px-2" />
+                  <Field label="Archivo"><input type="file" name="file" required accept="image/jpeg,image/png,application/pdf,audio/mpeg,audio/ogg,video/mp4" /></Field>
+                  <Field label="Texto"><input name="caption" maxLength={1000} placeholder="opcional" className="h-8 min-w-40 flex-1 rounded-md border border-input bg-transparent px-2" /></Field>
                   <Button size="sm" variant="outline">Enviar archivo</Button>
                 </form>
               )}
               <form action={addNoteAction} className="flex gap-2">
                 {hidden("c", selected.id)}{hidden("f", filter)}
-                <input name="body" required minLength={2} maxLength={2000} placeholder="Nota interna para el equipo (el cliente NO la ve)" className="h-9 flex-1 rounded-md border border-dashed border-warning/50 bg-transparent px-3 text-sm" />
+                <Field label="Nota interna para el equipo"><input name="body" required minLength={2} maxLength={2000} placeholder="el cliente NO la ve" className="h-9 flex-1 rounded-md border border-dashed border-warning/50 bg-transparent px-3 text-sm" /></Field>
                 <Button size="sm" variant="outline">Guardar nota</Button>
               </form>
             </>

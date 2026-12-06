@@ -220,3 +220,41 @@ Un riesgo transversal para la Fase 2: **~130 clases de color fijas** (`text-ambe
 **Lo que NO cubre la Fase 2 (queda para las siguientes)**: el rediseño del resto de pantallas operativas (ludoteca en vivo, caja, familias, reservas, etc. conservan su maquetación, ahora con los nuevos tokens y tamaños), etiquetas visibles en todos los formularios, el flujo de ingreso en 3 acciones y «extender tiempo», paginación y búsqueda en familias. El dashboard no tiene gráficos ni comparativas históricas.
 
 **Línea base de ESLint (no se corrigió en masa): 37 problemas (23 errores y 14 advertencias)**, la misma cifra antes y después de la Fase 2: el código nuevo no añadió ninguno. TypeScript quedó fijado en 6.0.x porque `typescript-eslint` no soporta TypeScript 7.
+
+---
+
+## 11. Fase 2b (flujos de mostrador) — 06/12/2026, rama `fase-2-diseno`
+
+Alcance limitado acordado: (a) etiquetas visibles, (b) ingreso en ≤ 3 acciones con buscador, (c) extender tiempo con recálculo, (d) búsqueda en Familias, (e) confirmación al cerrar caja. **Sin dependencias nuevas.**
+
+### Medición del ingreso de un niño (Playwright, Chromium, 300 familias sembradas, desde el dashboard)
+Una «acción» es un gesto del usuario: pulsar, escribir o elegir.
+
+| | Antes | Después |
+|---|---|---|
+| Acciones | **4** (pulsar «Registrar ingreso» del dashboard → elegir al menor → escribir la pulsera → pulsar «Registrar ingreso»); **5** si la tarifa por defecto no es la correcta | **3** (escribir en el buscador → pulsar al menor → pulsar «Registrar ingreso»); **4** si hay que cambiar de tarifa |
+| Cómo se elige al menor | `<select>` con **300 nombres** (tope de 500: los demás no aparecían) | Buscador por menor, apoderado, DNI o teléfono, sin tildes ni mayúsculas; máximo 8 resultados |
+| Pulsera | Se escribe a mano | Sugerida (la siguiente libre); editable |
+| Tarifa | La primera de la lista | La última que usó ese menor si sigue activa; si no, la más corta |
+| Alertas médicas | No se veían al registrar | Se ven en el resultado y en un aviso destacado antes de confirmar |
+| Nombres cargados en la página | Los 300 | Ninguno hasta buscar (comprobado en el HTML) |
+
+Las cifras de acciones salen de contar los gestos del flujo en una prueba de navegador, no de usuarios reales; los tiempos (≈0,5 s en ambos casos) no dicen nada sobre la rapidez humana. Conviene observar a una recepcionista real.
+
+### Entregables
+| | Estado | Evidencia |
+|---|---|---|
+| (a) Etiquetas visibles | Hecho: 120 controles en 34 archivos | Prueba estática con el AST de TypeScript que falla si un `<input>`, `<select>` o `<textarea>` no tiene etiqueta visible (`label`, `Field` o `aria-labelledby`; `placeholder` y `aria-label` no bastan) |
+| (b) Ingreso en 3 acciones | Hecho | `components/playground/quick-checkin.tsx` (en el dashboard y en `/playground`); 2 pruebas en navegador (una cuenta las acciones y exige ≤ 3) |
+| (c) Extender tiempo | Hecho | Migración **0018** (`PlaygroundExtension`, historial e idempotencia); `lib/playground/extend.ts`; 13 pruebas unitarias y 13 contra la base (recálculo, comprobante, doble envío simultáneo, tope de 12 h, tarifa/sesión ajenas); 2 pruebas en navegador |
+| (d) Búsqueda en Familias | Hecho (con paginación de 20 en 20) | `lib/search/*`; 4 pruebas en navegador sobre 300 familias; pruebas contra la base de tildes, palabras, DNI, teléfono, aislamiento por establecimiento, comodines y texto malicioso |
+| (e) Confirmación al cerrar caja | Hecho | «Revisar cierre» muestra el desglose y la diferencia; solo «Confirmar cierre» envía; avisa si supera S/ 5.00; 1 prueba en navegador (texto inválido, contar de menos, volver, confirmar) |
+
+### Decisiones y límites a conocer
+- **Cómo se recalcula al extender:** la ampliación elige una **tarifa activa** (p. ej. «+60 min» al precio de la tarifa de 1 hora) y suma sus minutos y su precio al tiempo contratado y al precio base de la sesión. El exceso se cuenta desde el nuevo tiempo contratado y la cuponera se aplica como siempre. El comprobante muestra «Tarifa 90 min (incluye +60 min ampliados)». Tope: 12 horas contratadas.
+- **Quién puede extender:** cualquiera con acceso a la ludoteca (`playground:use`, incluye docentes), porque ocurre en la sala; queda auditado (`playground.extend`). Si prefieres limitarlo a quien cobra, es un cambio de una línea.
+- **Una ampliación no se deshace desde la pantalla** (corregirla exige que el administrador lo haga en la base); queda el historial.
+- **La migración 0018 debe aplicarse en cada base** antes de usar el código nuevo: `node --env-file=<archivo-de-esa-base> scripts/db-migrate.mjs`. En producción **no está aplicada**.
+- **Búsqueda:** hace un recorrido de los menores del establecimiento en la base de datos (sin índice por texto). Es adecuada hasta unos miles de familias por establecimiento; no se midió con más volumen.
+- La maquetación de las tarjetas de «Ludoteca en vivo» sigue siendo densa (varios formularios por tarjeta); con las etiquetas visibles ocupa más espacio. Es una mejora pendiente de diseño, fuera de esta fase.
+- Los textos de ayuda del buscador y los mensajes están en español (Perú); no se revisó el lector de pantalla con una herramienta real.

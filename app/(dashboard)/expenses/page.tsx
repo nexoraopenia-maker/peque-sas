@@ -10,6 +10,7 @@ import { setCashierLimitAction, voidExpenseAction } from "@/actions/expenses";
 import { ExpenseForm } from "@/components/dashboard/expense-form";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { limaDate } from "@/lib/utils/date";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const q = z.object({
@@ -63,7 +64,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <td>{SOURCE_LABEL[e.source]}</td><td className="text-right">{formatSoles(e.amountCents)}</td>
                 {canManage && <td>{!e.voidedAt && (
                   <form action={voidExpenseAction} className="flex gap-1"><input type="hidden" name="id" value={e.id} />
-                    <input name="reason" required minLength={3} maxLength={200} placeholder="Motivo" className="h-8 w-32 rounded-md border border-input bg-background px-2 text-xs" /><button className="text-xs underline">Anular</button></form>
+                    <Field label="Motivo"><input name="reason" required minLength={3} maxLength={200} className="h-8 w-32 rounded-md border border-input bg-background px-2 text-xs" /></Field><button className="text-xs underline">Anular</button></form>
                 )}</td>}
               </tr>
             ))}

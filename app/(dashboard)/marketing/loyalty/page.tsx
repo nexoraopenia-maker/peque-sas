@@ -8,6 +8,7 @@ import { formatSoles } from "@/lib/billing/money";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const TYPE = { EARN: "Acreditado", REDEEM: "Canjeado", EXPIRE: "Vencido", ADJUST: "Ajuste" } as const;
@@ -43,7 +44,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
       </section>
       <section className="space-y-2">
         <h2 className="font-semibold">Consultar saldo de un apoderado</h2>
-        <form method="GET" className="flex gap-2"><Input name="q" defaultValue={term} placeholder="DNI, teléfono o nombre" className="max-w-xs" /><Button variant="outline">Buscar</Button></form>
+        <form method="GET" className="flex gap-2"><Field label="DNI, teléfono o nombre"><Input name="q" defaultValue={term} className="max-w-xs" /></Field><Button variant="outline">Buscar</Button></form>
         {term && found.length === 0 && <p className="text-sm text-muted-foreground">Sin resultados.</p>}
         {found.length > 1 && <ul className="text-sm">{found.map((g) => <li key={g.id}><Link className="underline" href={`/marketing/loyalty?q=${g.dni ?? g.fullName}`}>{g.fullName}</Link></li>)}</ul>}
         {detail && found[0] && (

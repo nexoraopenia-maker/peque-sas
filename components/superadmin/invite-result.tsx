@@ -11,8 +11,8 @@ export function InviteResult({ r }: { r: R }) {
       {r.emailStatus === "SENT" && <Alert tone="success">Enviamos la invitación a {r.ownerEmail}.</Alert>}
       {r.emailStatus === "NOT_CONFIGURED" && <Alert tone="warning">El correo no está configurado (RESEND_API_KEY / EMAIL_FROM). Comparte el enlace manualmente.</Alert>}
       {r.emailStatus === "FAILED" && <Alert tone="warning">No se pudo enviar el correo{r.emailDetail ? ` (${r.emailDetail})` : ""}. Comparte el enlace manualmente.</Alert>}
-      <p className="font-medium">Enlace de activación (se muestra una sola vez; sirve una vez y vence el {exp}):</p>
-      <CopyLink value={r.inviteUrl} label="Enlace de activación" />
+      <p id="invite-link-label" className="font-medium">Enlace de activación (se muestra una sola vez; sirve una vez y vence el {exp}):</p>
+      <CopyLink value={r.inviteUrl} labelledBy="invite-link-label" />
       {r.whatsappUrl && <a href={r.whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-block underline">Abrir WhatsApp con el mensaje listo</a>}
     </div>
   );

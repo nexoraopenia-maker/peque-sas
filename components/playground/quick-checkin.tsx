@@ -1,0 +1,124 @@
+"use client";
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { checkInAction, searchChildrenAction, type ChildHit } from "@/actions/playground";
+import { isSearchable, pickDefaultRate } from "@/lib/search/pure";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+
+export type CheckInRate = { id: string; label: string; minutes: number };
+
+/**
+ * Registrar un ingreso en 3 acciones: (1) escribir para buscar (menor, apoderado, DNI o teléfono; sin listas de cientos de nombres),
+ * (2) pulsar al menor, (3) «Registrar ingreso» con la tarifa y la pulsera ya sugeridas (se pueden cambiar). El servidor vuelve a validar todo.
+ */
+export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false }: { rates: CheckInRate[]; autoFocus?: boolean; canManageRates?: boolean }) {
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<ChildHit[]>([]);
+  const [tooShort, setTooShort] = useState(true);
+  const [searched, setSearched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [bracelet, setBracelet] = useState("");
+  const [picked, setPicked] = useState<ChildHit | null>(null);
+  const [rateId, setRateId] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const [state, action, pending] = useActionState(checkInAction, undefined);
+  const seq = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const lastSubmit = useRef<{ name: string; bracelet: string } | null>(null);
+
+  // Búsqueda con retardo; las respuestas atrasadas se descartan
+  useEffect(() => {
+    if (picked) return;
+    if (!isSearchable(query)) { setHits([]); setTooShort(true); setSearched(false); return; }
+    const mine = ++seq.current;
+    setBusy(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await searchChildrenAction(query);
+        if (mine !== seq.current) return;
+        setHits(r.hits); setTooShort(r.tooShort); setBracelet(r.bracelet); setSearched(true);
+      } catch { if (mine === seq.current) { setHits([]); setSearched(true); } }
+      finally { if (mine === seq.current) setBusy(false); }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, picked]);
+
+  // Éxito: mensaje y listo para el siguiente niño
+  useEffect(() => {
+    if (!state?.ok) return;
+    setDone(lastSubmit.current ? `${lastSubmit.current.name} ingresó con la pulsera ${lastSubmit.current.bracelet}.` : "Ingreso registrado.");
+    setPicked(null); setQuery(""); setHits([]); setSearched(false);
+    input.current?.focus();
+  }, [state]);
+
+  const choose = (h: ChildHit) => { setPicked(h); setRateId(pickDefaultRate(rates, h.lastRateId) ?? ""); setDone(null); };
+
+  if (rates.length === 0) {
+    return (
+      <Alert tone="warning">
+        Aún no hay tarifas de ludoteca, así que no se pueden registrar ingresos.{" "}
+        {canManageRates ? <Link href="/playground" className="font-medium underline">Crear una tarifa</Link> : "Pide a un administrador que cree una."}
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {done && <Alert tone="success">✓ {done} Míralo en «Ver en vivo».</Alert>}
+
+      {!picked ? (
+        <>
+          <Field label="Buscar menor, apoderado, DNI o teléfono" hint="Escribe al menos 2 letras o números. No importan las tildes ni las mayúsculas.">
+            <Input ref={input} autoFocus={autoFocus} name="q" value={query} onChange={(e) => { setQuery(e.target.value); setDone(null); }} autoComplete="off" inputMode="search"
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const first = hits.find((h) => !h.inPlayground); if (first) choose(first); } }} />
+          </Field>
+          <div aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
+            {busy ? "Buscando…" : searched && hits.length === 0 && !tooShort ? "No hay coincidencias. Revisa la escritura o registra a la familia en «Familias»." : null}
+          </div>
+          {hits.length > 0 && (
+            <ul aria-label="Resultados de la búsqueda" className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              {hits.map((h) => (
+                <li key={h.id}>
+                  <button type="button" disabled={h.inPlayground} onClick={() => choose(h)} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{h.name}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{h.guardians || "Sin apoderado"}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {h.alerts && <Badge tone="warning">⚠ Alerta</Badge>}
+                      {h.inPlayground ? <Badge tone="info">Ya está dentro</Badge> : <Search aria-hidden className="size-4 text-muted-foreground" />}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <form action={action} onSubmit={() => { lastSubmit.current = { name: picked.name, bracelet }; }} className="space-y-3 rounded-lg border border-border bg-card p-4">
+          <input type="hidden" name="childId" value={picked.id} />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-lg font-semibold">{picked.name}</p>
+              <p className="text-sm text-muted-foreground">{picked.guardians || "Sin apoderado"}</p>
+            </div>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setPicked(null); setTimeout(() => input.current?.focus(), 0); }}>Cambiar menor</Button>
+          </div>
+          {picked.alerts && <Alert tone="warning"><strong>⚠ Alerta médica o alergia:</strong> {picked.alerts}</Alert>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Tarifa"><Select name="rateId" value={rateId} onChange={(e) => setRateId(e.target.value)} required>{rates.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</Select></Field>
+            <Field label="Pulsera" hint="Sugerida: la siguiente libre."><Input name="braceletCode" value={bracelet} onChange={(e) => setBracelet(e.target.value)} required maxLength={20} /></Field>
+          </div>
+          {state?.error && <Alert tone="danger">{state.error}</Alert>}
+          <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">{pending ? "Registrando…" : "Registrar ingreso"}</Button>
+        </form>
+      )}
+    </div>
+  );
+}

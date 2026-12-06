@@ -13,25 +13,58 @@ import { AccessCodeForm } from "@/components/portal/access-code-form";
 import { loadActive } from "@/lib/whatsapp/service";
 import { setConsentAction } from "@/actions/marketing";
 import { blockGuardianAction, revokeAccessAction } from "@/actions/portal-admin";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Alert } from "@/components/ui/alert";
+import { searchChildIds } from "@/lib/search/children";
+import { isSearchable } from "@/lib/search/pure";
+import Link from "next/link";
 
-export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
+const PAGE_SIZE = 20;
+
+export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ e?: string; q?: string; page?: string }> }) {
   const { user, tenantId } = await requirePermission("families:read");
-  const { e } = await searchParams;
+  const sp = await searchParams;
+  const e = sp.e;
+  const q = (sp.q ?? "").slice(0, 80).trim();
+  const page = Math.min(500, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const waActive = !!(await loadActive(tenantId));
   const sellPackages = hasPermission(user.role, "cash:use") && tenantHasModule(user.tenant?.modules, "PLAYGROUND");
   const packages = sellPackages ? await tenantDb(tenantId).prepaidPackage.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }) : [];
-  const children = await tenantDb(tenantId).child.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: { guardians: { include: { guardian: true } }, authorizedPickups: { where: { isActive: true } } },
-  });
+  const tdb = tenantDb(tenantId);
+  const include = { guardians: { include: { guardian: true } }, authorizedPickups: { where: { isActive: true } } } as const;
+  const searching = q.length > 0 && isSearchable(q);
+  let total = 0;
+  let children;
+  if (searching) {
+    // Búsqueda en la base de datos (menor, apoderado, DNI o teléfono; sin tildes ni mayúsculas); el orden de la búsqueda se conserva
+    const found = (await searchChildIds(tenantId, q, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }))!;
+    total = found.total;
+    const rows = await tdb.child.findMany({ where: { id: { in: found.ids } }, include });
+    const byId = new Map(rows.map((c) => [c.id, c]));
+    children = found.ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  } else {
+    total = await tdb.child.count();
+    children = await tdb.child.findMany({ orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, include });
+  }
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const link = (n: number) => `/families?${new URLSearchParams({ ...(q ? { q } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Familias</h1>
       <ErrorBanner message={e} />
+      <form method="GET" action="/families" role="search" className="flex flex-wrap items-end gap-2">
+        <Field label="Buscar familia" hint="Menor, apoderado, DNI o teléfono. No importan las tildes ni las mayúsculas." className="min-w-64 flex-1"><Input name="q" defaultValue={q} autoComplete="off" /></Field>
+        <Button type="submit">Buscar</Button>
+        {q && <Link href="/families" className="pb-3 text-sm underline">Quitar búsqueda</Link>}
+      </form>
+      {q && !searching && <Alert tone="info">Escribe al menos 2 letras o números para buscar.</Alert>}
+      <p aria-live="polite" className="text-sm text-muted-foreground">{searching ? `${total} ${total === 1 ? "resultado" : "resultados"} para «${q}»` : `${total} ${total === 1 ? "familia registrada" : "familias registradas"}`}{pages > 1 ? ` · página ${page} de ${pages}` : ""}</p>
       {hasPermission(user.role, "families:write") && <FamilyForm />}
       <ul className="divide-y divide-border rounded-lg border border-border">
-        {children.length === 0 && <li className="p-4 text-sm text-muted-foreground">Aún no hay familias registradas.</li>}
+        {children.length === 0 && <li className="p-2">{searching ? <EmptyState title="Sin resultados" description="Prueba con otra parte del nombre, con el DNI o con el teléfono." className="border-0" /> : <EmptyState title="Aún no hay familias registradas" description="Registra la primera con el formulario de arriba." className="border-0" />}</li>}
         {children.map((c) => (
           <li key={c.id} className="p-4">
             <p className="font-medium">{c.fullName}</p>
@@ -60,7 +93,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                     <input type="hidden" name="granted" value={g.guardian.marketingConsent ? "0" : "1"} />
                     <input type="hidden" name="source" value="FORM" />
                     <span>{g.guardian.fullName}: {g.guardian.marketingConsent ? `autorizó (${g.guardian.marketingConsentSource ?? ""}${g.guardian.marketingConsentAt ? ` · ${g.guardian.marketingConsentAt.toLocaleDateString("es-PE", { timeZone: "America/Lima" })}` : ""})` : g.guardian.marketingRevokedAt ? "revocó" : "sin autorización"}</span>
-                    {!g.guardian.marketingConsent && <input name="evidence" required minLength={3} maxLength={200} placeholder="Cómo lo autorizó (ej. formulario firmado)" className="h-8 w-64 rounded-md border border-input bg-background px-2 text-xs" />}
+                    {!g.guardian.marketingConsent && <Field label="Cómo lo autorizó"><input name="evidence" required minLength={3} maxLength={200} placeholder="ej. formulario firmado" className="h-8 w-64 rounded-md border border-input bg-background px-2 text-xs" /></Field>}
                     <button className="text-xs underline">{g.guardian.marketingConsent ? "Revocar" : "Registrar autorización"}</button>
                   </form>
                 ))}
@@ -83,9 +116,9 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                 {packages.length > 0 && (
                   <form action={sellPackageAction} className="mt-1 flex flex-wrap items-center gap-2">
                     <input type="hidden" name="childId" value={c.id} /><input type="hidden" name="key" value={randomUUID()} />
-                    <select name="packageId" required className="h-8 rounded-md border border-input bg-background px-2 text-sm">
+                    <Field label="Cuponera"><select name="packageId" required className="h-8 rounded-md border border-input bg-background px-2 text-sm">
                       {packages.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.minutes} min · {formatSoles(p.priceCents)}</option>)}
-                    </select>
+                    </select></Field>
                     <PaymentFields />
                     <button className="h-8 rounded-md border border-input px-3 text-sm">Vender cuponera</button>
                   </form>
@@ -98,6 +131,13 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
           </li>
         ))}
       </ul>
+      {pages > 1 && (
+        <nav aria-label="Paginación" className="flex items-center justify-between gap-3 text-sm">
+          {page > 1 ? <Link href={link(page - 1)} className="font-medium underline">← Anterior</Link> : <span />}
+          <span className="text-muted-foreground">Página {page} de {pages}</span>
+          {page < pages ? <Link href={link(page + 1)} className="font-medium underline">Siguiente →</Link> : <span />}
+        </nav>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { parentLoginAction, requestCodeAction } from "@/actions/portal";
+import { Field } from "@/components/ui/field";
 
 export function ParentLoginForm({ portalCode }: { portalCode: string }) {
   const [s, action, pending] = useActionState(parentLoginAction, undefined);
@@ -26,8 +27,8 @@ export function RequestCodeForm({ portalCode }: { portalCode: string }) {
     <details className="rounded-md border border-border p-3">
       <summary className="cursor-pointer text-sm">¿No tienes código? Recíbelo por WhatsApp</summary>
       <form action={action} className="mt-3 flex flex-col gap-3">
-        <input name="portalCode" defaultValue={portalCode} required autoCapitalize="characters" autoComplete="off" className={input + " font-mono uppercase"} aria-label="Código del establecimiento" />
-        <input name="identifier" required inputMode="numeric" autoComplete="off" placeholder="Tu DNI o celular registrado" className={input} aria-label="DNI o teléfono" />
+        <Field label="Código del establecimiento"><input name="portalCode" defaultValue={portalCode} required autoCapitalize="characters" autoComplete="off" className={input + " font-mono uppercase"} /></Field>
+        <Field label="DNI o teléfono"><input name="identifier" required inputMode="numeric" autoComplete="off" className={input} /></Field>
         {s?.message && <p role="status" className="text-sm text-muted-foreground">{s.message}</p>}
         <button disabled={pending} className="h-10 rounded-md border border-input text-sm disabled:opacity-50">{pending ? "Enviando…" : "Enviar código por WhatsApp"}</button>
       </form>

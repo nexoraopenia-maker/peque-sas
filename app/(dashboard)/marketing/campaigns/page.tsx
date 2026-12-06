@@ -6,6 +6,7 @@ import { createCampaignAction } from "@/actions/marketing";
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const STATUS = { DRAFT: "Borrador", SENDING: "Enviando", SENT: "Enviada", CANCELLED: "Cancelada" } as const;
@@ -27,7 +28,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       <section className="space-y-2">
         <h2 className="font-semibold">Vista previa de audiencia</h2>
         <form method="GET" className="flex flex-wrap gap-2">
-          <select name="seg" defaultValue={segment} className={sel}>{Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <Field label="Segmento"><select name="seg" defaultValue={segment} className={sel}>{Object.entries(SEGMENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Button variant="outline">Ver audiencia</Button>
         </form>
         <p className="text-sm">{preview.eligible.length} apoderados recibirían el mensaje · {preview.excludedNoConsent} excluidos por no tener consentimiento · {preview.excludedNoPhone} sin teléfono.</p>
