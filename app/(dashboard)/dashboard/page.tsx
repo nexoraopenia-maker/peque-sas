@@ -1,32 +1,130 @@
+import Link from "next/link";
+import { AlertTriangle, Baby, Blocks, CakeSlice, CalendarClock, CalendarDays, PartyPopper, Plus, TrendingUp, Wallet, Package } from "lucide-react";
 import { requirePermission } from "@/lib/rbac";
-import { tenantDb } from "@/lib/db/tenant";
+import { hasPermission } from "@/lib/rbac/permissions";
+import { getDashboard } from "@/lib/dashboard/service";
+import { dashboardPlan, whenLabel } from "@/lib/dashboard/pure";
+import { formatSoles } from "@/lib/billing/money";
+import { SERVICE_LABEL } from "@/lib/reservations/status";
+import { StatCard, Panel } from "@/components/dashboard/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+const ACCENT_BAR = { playground: "bg-mod-playground", daycare: "bg-mod-daycare", reservations: "bg-mod-reservations", cash: "bg-mod-cash", clients: "bg-mod-clients" } as const;
+const longDate = (day: string) => new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const time = (d: Date) => d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" });
+const svc = (s: string) => SERVICE_LABEL[s as keyof typeof SERVICE_LABEL] ?? s;
 
 export default async function DashboardPage() {
-  const { tenantId } = await requirePermission("dashboard:view");
-  const tdb = tenantDb(tenantId);
-  const [guardians, children, products] = await Promise.all([
-    tdb.guardian.count(),
-    tdb.child.count(),
-    tdb.product.findMany({ where: { isActive: true }, select: { stock: true, minStock: true } }),
-  ]);
-  const lowStock = products.filter((p) => p.stock <= p.minStock).length;
-  const cards = [
-    { label: "Apoderados", value: guardians },
-    { label: "Menores registrados", value: children },
-    { label: "Productos con stock bajo", value: lowStock },
-  ];
+  const { user, tenantId } = await requirePermission("dashboard:view");
+  const plan = dashboardPlan(user.role, user.tenant?.modules);
+  const d = await getDashboard(tenantId, plan.widgets);
+  const canBook = hasPermission(user.role, "reservations:write");
+
   return (
-    <>
-      <h1 className="text-2xl font-bold">Dashboard</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Ventas, caja y reservas se mostrarán al implementar sus módulos.</p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        {cards.map((c) => (
-          <div key={c.label} className="rounded-lg border border-border bg-card p-4">
-            <p className="text-sm text-muted-foreground">{c.label}</p>
-            <p className="text-3xl font-bold">{c.value}</p>
-          </div>
-        ))}
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold">Resumen de hoy</h1>
+        <p className="text-muted-foreground first-letter:uppercase">{longDate(d.today)} · {user.tenant?.name}</p>
+      </header>
+
+      {plan.actions.length > 0 && (
+        <nav aria-label="Acciones rápidas" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {plan.actions.map((a) => (
+            <Link key={a.href} href={a.href} className="group relative flex min-h-16 flex-col justify-center overflow-hidden rounded-xl border border-border bg-card px-4 py-3 pl-5 transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring">
+              <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1.5", ACCENT_BAR[a.accent])} />
+              <span className="flex items-start gap-1.5 font-semibold"><Plus aria-hidden className="mt-1 size-4 shrink-0" />{a.label}</span>
+              <span className="text-xs text-muted-foreground">{a.hint}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <section aria-label="Indicadores" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {d.playgroundPresent && <StatCard label="Niños en ludoteca" accent="playground" icon={<Blocks />} href="/playground/live" value={d.playgroundPresent.present} hint={`Aforo ${d.playgroundPresent.present}/${d.playgroundPresent.capacity}`} tone={d.playgroundPresent.capacity > 0 && d.playgroundPresent.present >= d.playgroundPresent.capacity ? "warning" : undefined} />}
+        {d.daycarePresent && <StatCard label="Niños en guardería" accent="daycare" icon={<Baby />} href="/daycare" value={d.daycarePresent.present} hint={`Capacidad ${d.daycarePresent.capacity}`} />}
+        {d.revenue && <StatCard label="Ventas de hoy" accent="cash" icon={<TrendingUp />} value={formatSoles(d.revenue.totalCents)} hint={`${d.revenue.sales} ${d.revenue.sales === 1 ? "venta cobrada" : "ventas cobradas"}`} />}
+        {d.cash && (
+          <StatCard label="Caja" accent="cash" icon={<Wallet />} href="/cash-register" tone={d.cash.open ? undefined : "warning"}
+            value={d.cash.open ? "Abierta" : "Cerrada"}
+            hint={d.cash.open ? `Desde las ${time(d.cash.openedAt!)} · ${formatSoles(d.cash.shiftSalesCents)} en el turno` : "Abre un turno para poder cobrar"} />
+        )}
+        {d.reservations && <StatCard label="Reservas de hoy" accent="reservations" icon={<CalendarDays />} href="/reservations" value={d.reservations.total} hint={d.reservations.total === 0 ? "Sin reservas hoy" : "Pendientes y confirmadas"} />}
+        {d.overdue && <StatCard label="Mensualidades vencidas" accent="daycare" icon={<CalendarClock />} href="/subscriptions" value={d.overdue.count} hint={d.overdue.count > 0 ? `${formatSoles(d.overdue.totalCents)} por cobrar` : "Todo al día"} tone={d.overdue.count > 0 ? "danger" : undefined} />}
+        {d.stock && <StatCard label="Stock bajo" accent="clients" icon={<Package />} href="/products" value={d.stock.low} hint={d.stock.low > 0 ? "Productos por reponer" : "Inventario en orden"} tone={d.stock.low > 0 ? "warning" : undefined} />}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {d.reservations && (
+          <Panel title="Reservas de hoy" action={<Link href="/reservations" className="text-sm font-medium underline">Ver calendario</Link>}>
+            {d.reservations.items.length === 0 ? (
+              <EmptyState icon={<CalendarDays />} title="No hay reservas para hoy" description="Cuando registres una reserva para hoy aparecerá aquí." action={canBook ? <Link href="/reservations/new" className={buttonVariants()}>Crear reserva</Link> : undefined} className="border-0 p-4" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {d.reservations.items.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <Link href={`/reservations/${r.id}`} className="font-medium underline-offset-2 hover:underline">{r.startTime}–{r.endTime} · {svc(r.serviceType)}</Link>
+                      <p className="truncate text-sm text-muted-foreground">{r.contactName} · {r.attendees} {r.attendees === 1 ? "asistente" : "asistentes"}</p>
+                    </div>
+                    <Badge tone={r.status === "CONFIRMED" ? "success" : "warning"}>{r.status === "CONFIRMED" ? "Confirmada" : "Pendiente"}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+
+        {d.events && (
+          <Panel title="Eventos de los próximos 7 días" action={<Link href="/reservations" className="text-sm font-medium underline">Ver agenda</Link>}>
+            {d.events.length === 0 ? (
+              <EmptyState icon={<PartyPopper />} title="Sin eventos próximos" description="Los cumpleaños y eventos de la semana se mostrarán aquí." action={canBook ? <Link href="/reservations/new" className={buttonVariants({ variant: "outline" })}>Programar un evento</Link> : undefined} className="border-0 p-4" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {d.events.map((e) => (
+                  <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <Link href={`/reservations/${e.id}`} className="font-medium underline-offset-2 hover:underline">{svc(e.serviceType)} · {e.contactName}</Link>
+                      <p className="text-sm text-muted-foreground first-letter:uppercase">{longDate(e.date)} · {e.startTime} · {e.attendees} {e.attendees === 1 ? "asistente" : "asistentes"}</p>
+                    </div>
+                    <Badge tone={e.status === "CONFIRMED" ? "success" : "warning"}>{e.status === "CONFIRMED" ? "Confirmado" : "Pendiente"}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+
+        {d.birthdays && (
+          <Panel title="Cumpleaños próximos (14 días)" action={<Link href="/families" className="text-sm font-medium underline">Ver familias</Link>}>
+            {d.birthdays.length === 0 ? (
+              <EmptyState icon={<CakeSlice />} title="Ningún cumpleaños cercano" description="Registra la fecha de nacimiento de los menores para ver aquí sus cumpleaños." action={hasPermission(user.role, "families:write") ? <Link href="/families" className={buttonVariants({ variant: "outline" })}>Ir a familias</Link> : undefined} className="border-0 p-4" />
+            ) : (
+              <ul className="divide-y divide-border">
+                {d.birthdays.map((b) => (
+                  <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="min-w-0 truncate font-medium">{b.name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">cumple {b.turns} {b.turns === 1 ? "año" : "años"} {whenLabel(b.inDays)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+
+        {(d.overdue && d.overdue.count > 0) || (d.cash && !d.cash.open) || (d.stock && d.stock.low > 0) ? (
+          <Panel title="Requiere atención">
+            <ul className="space-y-2 text-sm">
+              {d.cash && !d.cash.open && <li className="flex items-start gap-2"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning-fg" /><span>No hay turno de caja abierto: no se puede cobrar. <Link href="/cash-register" className="font-medium underline">Abrir turno</Link></span></li>}
+              {d.overdue && d.overdue.count > 0 && <li className="flex items-start gap-2"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger-fg" /><span>{d.overdue.count} {d.overdue.count === 1 ? "mensualidad vencida" : "mensualidades vencidas"} ({formatSoles(d.overdue.totalCents)}). <Link href="/subscriptions" className="font-medium underline">Ver mensualidades</Link></span></li>}
+              {d.stock && d.stock.low > 0 && <li className="flex items-start gap-2"><AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning-fg" /><span>{d.stock.low} {d.stock.low === 1 ? "producto con stock bajo" : "productos con stock bajo"}. <Link href="/products" className="font-medium underline">Ir a inventario</Link></span></li>}
+            </ul>
+          </Panel>
+        ) : null}
       </div>
-    </>
+    </div>
   );
 }

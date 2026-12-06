@@ -1,3 +1,4 @@
+import { expectDbRejection } from "./support/db-errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
@@ -48,8 +49,8 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     expect((await db.user.findFirstOrThrow({ where: { id: ownA } })).role).toBe("OWNER");
     expect((await db.user.findFirstOrThrow({ where: { id: SA } }))).toMatchObject({ role: "SUPERADMIN", tenantId: null });
     await db.user.update({ where: { id: ownA }, data: { name: "renombrado" } });                          // los cambios normales siguen permitidos
-    await expect(db.tenant.update({ where: { id: A }, data: { status: "SUSPENDED" } })).rejects.toThrow(/Suspension/);
-    await expect(db.tenant.update({ where: { id: A }, data: { suspendedAt: new Date() } })).rejects.toThrow(/Suspension/);
+    await expectDbRejection(db.tenant.update({ where: { id: A }, data: { status: "SUSPENDED" } }), /Suspension/);
+    await expectDbRejection(db.tenant.update({ where: { id: A }, data: { suspendedAt: new Date() } }), /Suspension/);
     expect((await db.tenant.findFirstOrThrow({ where: { id: A } })).status).toBe("ACTIVE");
   }, 120000);
 

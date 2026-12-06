@@ -65,7 +65,7 @@ test("propietario nuevo: cambio obligatorio de contraseña con el botón Guardar
   await page.getByPlaceholder("Confirmar").fill("Nueva-Segura-2026!");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resumen de hoy" })).toBeVisible();
 });
 
 test("ludoteca: familia → tarifa → turno de caja → ingreso → cobro y salida → cierre de caja", async ({ page }) => {

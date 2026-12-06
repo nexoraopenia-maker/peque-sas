@@ -187,7 +187,7 @@ Un riesgo transversal para la Fase 2: **~130 clases de color fijas** (`text-ambe
 |---|---|---|---|
 | 1 | Seguridad de login (S1–S3) | Hecho | Migración 0016; `lib/auth/throttle.ts`, `login-guard.ts`; 9 pruebas unitarias, 4 remotas y 2 en navegador (5 fallos limitan a esa IP y el dueño entra desde otra). Tiempo de respuesta uniforme **por construcción** (mismo bcrypt coste 12 para correos inexistentes), no medido |
 | 2 | Alta de clientes reales | Hecho (correo sin verificar con cuenta real) | Migración 0017; `/superadmin/clients/new`, `/activate/[token]`; 12 pruebas unitarias, 11 remotas y 1 en navegador. Resend implementado con `fetch` simulado, **no probado con una cuenta real** |
-| 3 | Carga / error / no encontrado, favicon, manifest | Hecho | `app/loading.tsx`, `error.tsx`, `not-found.tsx`, `global-error.tsx`, `icon.svg`, `manifest.ts`. La PWA instalable (service worker, íconos PNG) sigue en la Fase 6 |
+| 3 | Carga / error / no encontrado, favicon, manifest | Hecho (corregido en la Fase 2: se quitó `app/loading.tsx`, ver §10) | `error.tsx`, `not-found.tsx`, `global-error.tsx`, `icon.svg`, `manifest.ts`. La PWA instalable (service worker, íconos PNG) sigue en la Fase 6 |
 | 4 | Sistema de diseño base | Hecho (base; el rediseño visual es la Fase 2) | Tokens `success/warning/danger/info`; 0 colores fijos de estado en `app/` y `components/` (lo comprueba una prueba); componentes Field, Select, Card, Badge, Alert, Table, Modal, Toast, EmptyState, Skeleton, CopyLink. La paleta cálida y el modo claro por defecto **no se han tocado** (Fase 2) |
 | 5 | Pruebas en navegador | Hecho | Playwright + Chromium, 9 pruebas: login, límite de intentos, cambio obligatorio de contraseña, familia → tarifa → caja → ingreso → cobro → cierre, alta de cliente + activación, 404 de `/superadmin`, inactividad, página no encontrada |
 | 6 | Secretos e inactividad | Parcial: **la rotación la haces tú** | Historial de git sin secretos (verificado). Cierre por inactividad en navegador (15 min SuperAdmin, 30 min dueño/admin, 60 min recepción/docentes, aviso 60 s antes). Guía de rotación en `docs/DESPLIEGUE_VERCEL.md` §2b |
@@ -198,3 +198,25 @@ Un riesgo transversal para la Fase 2: **~130 clases de color fijas** (`text-ambe
 - `npm audit --omit=dev`: antes 0; ahora el registro de avisos (más reciente) marca 3 altas por `effect` (dependencia del CLI de Prisma, ReDoS en `Schema.TemplateLiteral`; no está en la ruta de las peticiones) y una crítica de `cross-spawn` que se resolvió actualizando dentro de su rango. Corregir `effect` exige bajar Prisma a 6 (cambio incompatible): **no aplicado**.
 - Limitación conocida del cierre por inactividad: es del lado del navegador; si se cierra la pestaña sin salir, la cookie sigue válida hasta su vencimiento (8 h; 2 h SuperAdmin).
 - No hay `lint` configurado en el proyecto (ni ESLint ni script): la comprobación estática es `tsc --noEmit`. Añadir ESLint sería una dependencia nueva; pendiente de tu OK.
+
+---
+
+## 10. Estado de la Fase 2 (diseño) — 06/12/2026, rama `fase-2-diseno`
+
+| Entregable | Estado | Evidencia |
+|---|---|---|
+| Paleta cálida con tokens, **modo claro por defecto** y oscuro opcional (interruptor, se recuerda, sin parpadeo) | Hecho | `app/globals.css`, `lib/theme.ts`, `ThemeToggle`; 83 pruebas de contraste WCAG AA (4,5:1 texto, 3:1 iconos) en ambos temas; 3 pruebas en navegador |
+| Barra lateral agrupada (Operación / Finanzas / Clientes / Configuración), con iconos, enlace activo, plegable (se recuerda en una cookie) y filtrada por rol, módulos y plan | Hecho | `lib/nav.ts` (lógica pura, 8 pruebas), `AppShell`; pruebas en navegador |
+| Navegación móvil: barra inferior (4 accesos + «Más») y menú completo | Hecho | prueba en navegador con pantalla táctil de 390 px |
+| Controles táctiles ≥ 44 px | Hecho | Botón, campo y selector crecen; además una regla `pointer: coarse` fuerza 44 px en pantallas táctiles; prueba en navegador comprueba login y barra inferior |
+| Dashboard real, por rol y módulos, con acciones rápidas, indicadores, estados vacíos y avisos | Hecho | `lib/dashboard/{pure,service}.ts`; 14 pruebas unitarias, 5 contra la base (aislamiento por establecimiento) y 1 en navegador |
+| Login y portada con la nueva identidad | Hecho | capturas revisadas a mano (claro, oscuro y móvil) |
+
+**Hallazgos y correcciones durante la Fase 2**
+- **Regresión del P0 corregida:** `app/loading.tsx` (P0.3) hacía que `forbidden()`/`notFound()` dentro de una página respondieran **200** en vez de 403/404 (el contenido seguía bloqueado, pero perdíamos el código HTTP real). Se detectó con la prueba de navegador del bloqueo por módulo. Se eliminó y se sustituyó por un indicador de navegación (`useLinkStatus`); una prueba impide volver a añadir `loading.tsx`.
+- La variante «contorno» del botón se veía apagada en modo oscuro; corregida y cubierta por la prueba de contraste.
+- Las pruebas remotas contra SQLite local mostraron que Prisma etiqueta como P2003 los errores de trigger y deja el texto original en `meta`; las aserciones ahora aceptan ambos sitios (`tests/support/db-errors.ts`). La base **sí** aplica los triggers (11 en local y en producción).
+
+**Lo que NO cubre la Fase 2 (queda para las siguientes)**: el rediseño del resto de pantallas operativas (ludoteca en vivo, caja, familias, reservas, etc. conservan su maquetación, ahora con los nuevos tokens y tamaños), etiquetas visibles en todos los formularios, el flujo de ingreso en 3 acciones y «extender tiempo», paginación y búsqueda en familias. El dashboard no tiene gráficos ni comparativas históricas.
+
+**Línea base de ESLint (no se corrigió en masa): 37 problemas (23 errores y 14 advertencias)**, la misma cifra antes y después de la Fase 2: el código nuevo no añadió ninguno. TypeScript quedó fijado en 6.0.x porque `typescript-eslint` no soporta TypeScript 7.

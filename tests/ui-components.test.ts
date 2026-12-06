@@ -38,14 +38,21 @@ describe("componentes base", () => {
   });
 });
 
+describe("regresión: los códigos HTTP de autorización no se pierden", () => {
+  it("no hay loading.tsx en rutas protegidas: con streaming, forbidden()/notFound() dentro de la página responderían 200 en vez de 403/404", () => {
+    const { execSync } = require("node:child_process") as typeof import("node:child_process");
+    expect(execSync("find app -name 'loading.tsx'", { encoding: "utf8" }).trim()).toBe("");
+  });
+});
+
 describe("regresión: sin colores fijos de estado en la UI", () => {
   it("los componentes de la app usan tokens semánticos en lugar de amber/red/green/sky/zinc-N", async () => {
     const { execSync } = await import("node:child_process");
     const out = execSync(`grep -rlE '(text|border)-(amber|red|green|sky|zinc|indigo)-[0-9]+|bg-(amber|red|green|sky|zinc|indigo)-[0-9]+/' app components || true`, { encoding: "utf8" }).trim();
     expect(out).toBe("");
   });
-  it("el layout raíz monta el Toaster y existen las pantallas de carga/error/no encontrado", () => {
+  it("el layout raíz monta el Toaster y existen las pantallas de error/no encontrado", () => {
     expect(readFileSync("app/layout.tsx", "utf8")).toContain("<Toaster />");
-    for (const f of ["loading", "error", "not-found", "global-error"]) expect(() => readFileSync(`app/${f}.tsx`, "utf8")).not.toThrow();
+    for (const f of ["error", "not-found", "global-error"]) expect(() => readFileSync(`app/${f}.tsx`, "utf8")).not.toThrow();
   });
 });

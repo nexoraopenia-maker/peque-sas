@@ -1,3 +1,4 @@
+import { expectDbRejection } from "./support/db-errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
@@ -75,7 +76,7 @@ run("Fase 8: caja, cuponeras y cobros (Turso remoto)", () => {
     await expect(sellPrepaidPackage({ tenantId: A, userId: uA, childId: child.id, packageId: pkg.id, pay: cash, idempotencyKey: k })).rejects.toThrow(/duplicada/);
     expect(await balanceMatchesLedger(A, child.id)).toBe(300);
     expect(await db.sale.count({ where: { tenantId: A, childId: child.id } })).toBe(1);
-    await expect(db.prepaidLedger.updateMany({ where: { childId: child.id }, data: { minutes: 9999 } })).rejects.toThrow(/inmutable/i);
+    await expectDbRejection(db.prepaidLedger.updateMany({ where: { childId: child.id }, data: { minutes: 9999 } }), /inmutable/i);
     // pago parcial sin segundo método es inválido y no deja rastro
     await expect(sellPrepaidPackage({ tenantId: A, userId: uA, childId: child.id, packageId: pkg.id, pay: { first: "EFECTIVO", firstAmountCents: 100, second: null }, idempotencyKey: key() })).rejects.toThrow(BillingError);
     expect(await balanceMatchesLedger(A, child.id)).toBe(300);

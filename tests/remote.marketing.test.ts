@@ -1,3 +1,4 @@
+import { expectDbRejection } from "./support/db-errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { BillingError, checkoutPlayground, closeCashSession, openCashSession, posSale, sellPrepaidPackage } from "@/lib/billing/service";
@@ -236,10 +237,10 @@ run("Fase 13: fidelización, cupones, consentimiento y campañas (Turso remoto)"
     const { g } = await family(A, "Madre BD", "71000009", "987100009", "Niño T");
     await expect(db.$executeRaw`UPDATE "Guardian" SET "loyaltyPoints" = -1 WHERE "id" = ${g.id}`).rejects.toThrow();
     const e = await db.loyaltyLedger.create({ data: { tenantId: A, guardianId: g.id, type: "ADJUST", points: 0, balanceAfter: 0 } });
-    await expect(db.loyaltyLedger.update({ where: { id: e.id }, data: { points: 999 } })).rejects.toThrow(/inmutable/i);
+    await expectDbRejection(db.loyaltyLedger.update({ where: { id: e.id }, data: { points: 999 } }), /inmutable/i);
     await expect(db.loyaltyLedger.create({ data: { tenantId: A, guardianId: g.id, type: "REDEEM", points: -5, balanceAfter: -5 } })).rejects.toThrow();
     const ev = await db.consentEvent.create({ data: { tenantId: A, guardianId: g.id, granted: true, source: "STAFF", evidence: "x" } });
-    await expect(db.consentEvent.update({ where: { id: ev.id }, data: { granted: false } })).rejects.toThrow(/inmutable/i);
+    await expectDbRejection(db.consentEvent.update({ where: { id: ev.id }, data: { granted: false } }), /inmutable/i);
   }, 240000);
 
   it("una venta acredita puntos una sola vez (índice único) y el libro de otro tenant no se mezcla", async () => {
