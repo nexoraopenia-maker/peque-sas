@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { getDashboard } from "@/lib/dashboard/service";
 import { dashboardPlan } from "@/lib/dashboard/pure";
+import { MODULE_KEYS } from "@/lib/plans/modules";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
 
@@ -12,10 +13,10 @@ const tag = `__dash_${Date.now()}`;
 const today = limaDate();
 let planId = "", A = "", B = "", uA = "", uB = "";
 const tenants: string[] = [];
-const ALL = new Set(dashboardPlan("OWNER", ["PLAYGROUND", "DAYCARE"]).widgets);
+const ALL = new Set(dashboardPlan("OWNER", MODULE_KEYS).widgets);
 
 async function seedTenant(label: string) {
-  const t = await db.tenant.create({ data: { name: `${tag}-${label}`, businessType: "t", planId, modules: ["PLAYGROUND", "DAYCARE"], playgroundCapacity: 12, daycareCapacity: 7 } });
+  const t = await db.tenant.create({ data: { name: `${tag}-${label}`, businessType: "t", planId, modules: [...MODULE_KEYS], playgroundCapacity: 12, daycareCapacity: 7 } });
   tenants.push(t.id);
   const u = await db.user.create({ data: { email: `${tag}-${label}@example.test`, name: label, role: "OWNER", tenantId: t.id, passwordHash: "x", mustChangePassword: false } });
   return { id: t.id, user: u.id };
@@ -75,7 +76,7 @@ run("dashboard: datos por establecimiento (aislamiento)", () => {
     expect(a.cash).toMatchObject({ open: true, shiftSales: 3, shiftSalesCents: 2200 });
   });
   it("solo calcula los widgets permitidos: un docente nunca consulta dinero", async () => {
-    const teacher = dashboardPlan("TEACHER", ["PLAYGROUND", "DAYCARE"]);
+    const teacher = dashboardPlan("TEACHER", MODULE_KEYS);
     const d = await getDashboard(A, teacher.widgets);
     expect(d.revenue).toBeUndefined(); expect(d.cash).toBeUndefined(); expect(d.overdue).toBeUndefined(); expect(d.stock).toBeUndefined();
     expect(d.reservations).toBeDefined();

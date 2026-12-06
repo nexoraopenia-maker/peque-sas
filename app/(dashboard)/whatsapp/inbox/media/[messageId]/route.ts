@@ -1,5 +1,4 @@
-import { getCurrentUser } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { getCurrentUser, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { downloadMedia } from "@/lib/whatsapp/graph";
 import { graphConfigFor } from "@/lib/whatsapp/service";
@@ -18,7 +17,7 @@ const KNOWN = new Set([...INLINE, "application/pdf", "audio/mpeg", "audio/ogg", 
 export async function GET(_req: Request, { params }: { params: Promise<{ messageId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return new Response("No autenticado", { status: 401 });
-  if (!user.tenantId || user.mustChangePassword || !hasPermission(user.role, "whatsapp:use")) return new Response("No autorizado", { status: 403 });
+  if (user.mustChangePassword || !userCan(user, "whatsapp:use")) return new Response("No autorizado", { status: 403 });
   const { messageId } = await params;
   const m = await db.whatsAppMessage.findFirst({ where: { id: messageId.slice(0, 64), tenantId: user.tenantId, mediaId: { not: null } } });
   const g = m ? await graphConfigFor(user.tenantId) : null;

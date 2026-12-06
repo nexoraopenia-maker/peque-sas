@@ -51,8 +51,8 @@ run("Fase 13: fidelización, cupones, consentimiento y campañas (Turso remoto)"
   beforeAll(async () => {
     process.env.AUTH_SECRET ??= "s".repeat(48);
     planId = (await db.plan.create({ data: { name: tag, modules: [] } })).id;
-    A = (await db.tenant.create({ data: { name: `${tag}-A`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP"], playgroundCapacity: 50 } })).id;
-    B = (await db.tenant.create({ data: { name: `${tag}-B`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP"] } })).id;
+    A = (await db.tenant.create({ data: { name: `${tag}-A`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP", "MARKETING"], playgroundCapacity: 50 } })).id;
+    B = (await db.tenant.create({ data: { name: `${tag}-B`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP", "MARKETING"] } })).id;
     uA = (await db.user.create({ data: { email: `${tag}-a@example.test`, name: "a", role: "ADMIN", tenantId: A, passwordHash: "x" } })).id;
     uB = (await db.user.create({ data: { email: `${tag}-b@example.test`, name: "b", role: "ADMIN", tenantId: B, passwordHash: "x" } })).id;
     await openCashSession(A, uA, 0); await openCashSession(B, uB, 0);

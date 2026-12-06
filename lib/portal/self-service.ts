@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { PortalError, issueAccessCode } from "./auth";
 import { FAIL_WINDOW_MS, MAX_REQUESTS_PER_IDENTIFIER, MAX_REQUESTS_PER_PORTAL, REQUEST_COOLDOWN_MS, normalizeIdentifier, normalizePortalCode, requestKeys } from "./identity";
 import { canDeliverPortalCode, notifyPortalCode } from "@/lib/whatsapp/notify";
@@ -26,7 +27,7 @@ export async function requestCodeViaWhatsApp(i: { portalCode: string; identifier
   if (!id || portalCode.length < 6) return { limited: false };
 
   const tenant = await db.tenant.findUnique({ where: { portalCode } });
-  if (!tenant || !tenant.portalEnabled || tenant.status === "SUSPENDED") return { limited: false };
+  if (!tenant || !tenant.portalEnabled || tenant.status === "SUSPENDED" || !tenantHasModule(tenant.modules, "PARENT_PORTAL")) return { limited: false };
   const wa = await db.whatsAppConfig.findUnique({ where: { tenantId: tenant.id }, select: { enabled: true } });
   if (!wa?.enabled) return { limited: false };
 

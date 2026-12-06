@@ -258,3 +258,46 @@ Las cifras de acciones salen de contar los gestos del flujo en una prueba de nav
 - **Búsqueda:** hace un recorrido de los menores del establecimiento en la base de datos (sin índice por texto). Es adecuada hasta unos miles de familias por establecimiento; no se midió con más volumen.
 - La maquetación de las tarjetas de «Ludoteca en vivo» sigue siendo densa (varios formularios por tarjeta); con las etiquetas visibles ocupa más espacio. Es una mejora pendiente de diseño, fuera de esta fase.
 - Los textos de ayuda del buscador y los mensajes están en español (Perú); no se revisó el lector de pantalla con una herramienta real.
+
+---
+
+## 12. Fase 3 (módulos habilitables por cliente) — 06/12/2026, rama `fase-2-diseno`
+
+Alcance: (a) 14 módulos, (b) panel de interruptores en el SuperAdmin con dependencias, (c) plantillas, (d) bloqueo en servidor con 403 real, (e) auditoría, (f) migración aditiva, (g) pruebas en navegador. Además: **«extender tiempo» solo para recepción, administrador y dueño** (permiso propio `playground:extend`; las docentes no lo ven y el servidor lo rechaza).
+
+### Los 14 módulos y sus dependencias
+Ludoteca · Guardería · **Pizarra** (requiere Guardería) · **Mensualidades** (requiere Guardería) · Reservas y eventos · Inventario y ventas · Gastos · Reportes · Comprobantes SUNAT · Marketing y fidelización · WhatsApp · **Automatizaciones** (requiere WhatsApp) · Portal de padres · Trabajadores. **Núcleo siempre activo** (no es módulo): dashboard, familias, caja y la suscripción propia.
+- Nota sobre «WhatsApp requiere…»: la frase del encargo quedó cortada; implementé la dependencia que ya existía en el producto («Automatizaciones requiere WhatsApp») como módulo propio. Las dependencias son una tabla (`lib/plans/modules.ts`): añadir otra es una línea.
+
+### Cómo se bloquea (servidor primero, menú después)
+- `requirePermission` ahora exige **el rol Y el módulo** del permiso (`PERMISSION_MODULE`): toda página, acción y ruta que ya autorizaba por permiso queda bloqueada con 403 real sin el módulo.
+- Permisos compartidos (caja, ajustes) llevan además `requireModule` explícito: mensualidades, reservas, portal de padres, venta de productos (Inventario), consumos, gastos del cajón.
+- Rutas (`reports/export`, descarga de comprobantes, medios de WhatsApp) usan `userCan` (rol + módulo); el portal de padres exige el módulo al entrar, al emitir códigos, al pedir códigos por WhatsApp y **en cada petición de una sesión ya abierta**.
+- Cupones y puntos: sin «Marketing» el servidor rechaza cualquier intento y no deja venta ni descuento de stock. El chatbot sin «Reservas» no ofrece disponibilidad ni solicitudes; los recordatorios y las campañas solo corren para clientes que conservan sus módulos.
+- Una prueba estática (AST) falla si se añade una acción sin guardia de módulo o una ruta que autorice solo por rol.
+
+### Plantillas
+Solo ludoteca · Solo guardería · Ludoteca + guardería · Ludoteca + eventos · Personalizado. Cada una cumple las dependencias (lo comprueba una prueba) y el panel indica cuál coincide con el estado actual.
+
+### Migración 0019 (aditiva, idempotente)
+Antes solo había 4 claves y el resto estaba disponible para todos. Para que **ningún cliente existente pierda acceso** se agregan las claves equivalentes a lo que ya podía usar: Reservas, Inventario, Gastos, Marketing, Portal y Trabajadores para todos; Pizarra y Mensualidades a quien tenía Guardería; Reportes y Automatizaciones según las banderas de su plan (esta última solo con WhatsApp). Probada con una base en memoria (4 casos, y aplicarla dos veces no cambia nada) y aplicada a la copia local de producción (la demo conserva todo lo que usaba).
+- **No está aplicada en producción.** Aplicar 0018 y 0019 **antes** de desplegar el código: `node --env-file=<base> scripts/db-migrate.mjs`.
+
+### Qué cambia para quien opera (decisiones a conocer)
+- **Las banderas del plan `reportsEnabled` y `automationsEnabled` dejan de decidir el acceso**: ahora son módulos del cliente. Quedan solo como valor inicial al crear un plan.
+- **Cambiar de plan reemplaza los módulos del cliente por los del plan nuevo** (como antes), pero ahora queda auditado módulo por módulo y el panel lo advierte. Los interruptores del cliente son la fuente de verdad; «Fuera del plan» marca un módulo activo que su plan no incluye.
+- Desactivar un módulo **no borra datos**: se conservan y reaparecen al reactivarlo (probado con reservas y productos).
+- El cambio rige desde la siguiente petición del cliente, sin que tenga que volver a entrar (probado en navegador con dos sesiones).
+- Los datos de ejemplo de una demo siguen a sus módulos (sin Inventario no se siembran productos).
+
+### Auditoría
+Cada módulo activado o desactivado deja **una fila** (`superadmin.module.enable|disable`) con quién, cuándo, de dónde vino (panel, plan, alta o demo) y la plantilla resultante. La ficha del cliente muestra el historial.
+
+### Evidencia
+Unitarias: registro, dependencias y mensajes, plantillas, mapa de permisos (todo permiso clasificado), matriz del permiso de extender, migración en memoria, herramientas del bot, análisis estático de guardias. Contra la base: 9 pruebas (solo SuperAdmin, dependencias, auditoría, historial, aislamiento, cambio de plan, cupones sin Marketing, portal sin módulo). Navegador: 5 pruebas de módulos + 1 del permiso de extender, incluido **(g)**: un cliente sin guardería no ve en el menú ni en el dashboard Guardería, Pizarra y Mensualidades, y sus 7 direcciones responden **403**; el SuperAdmin activa, el cliente lo ve en su siguiente petición y se desactiva con el bloqueo de vuelta.
+
+### Pendiente / límites
+- Los cambios de módulo no avisan al cliente (no hay notificación): la pantalla simplemente cambia en su siguiente carga.
+- El plan sigue permitiendo módulos «fuera del plan» (el SuperAdmin manda); no hay un tope comercial duro por plan.
+- Las notificaciones del cron de recordatorios y campañas se filtran por módulos, pero esa parte no tiene prueba contra la base (se verificó por lectura); las demás sí.
+- El análisis estático solo ve acciones con guardias directas o por funciones locales; una guardia construida de otra forma no se reconocería.

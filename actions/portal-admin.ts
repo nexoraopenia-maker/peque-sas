@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, requireModule } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PortalError, issueAccessCode, revokeGuardianAccess } from "@/lib/portal/auth";
 import { generatePortalCode } from "@/lib/portal/identity";
@@ -10,6 +10,7 @@ import { describeSendFailure, notifyPortalCode } from "@/lib/whatsapp/notify";
 const BACK = "/settings/portal";
 
 export async function setPortalAction(form: FormData) {
+  await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("settings:limited");
   const op = String(form.get("op") ?? "");
   if (op === "disable") {
@@ -30,6 +31,7 @@ type IssueState = { error?: string; code?: string; guardianName?: string; minute
 
 /** El código se devuelve UNA vez en la respuesta (no en la URL) para que el personal se lo entregue al apoderado. */
 export async function issueAccessCodeAction(_p: IssueState, form: FormData): Promise<IssueState> {
+  await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   try {
     const r = await issueAccessCode({ tenantId, guardianId: String(form.get("guardianId") ?? ""), createdById: user.id });
@@ -47,6 +49,7 @@ export async function issueAccessCodeAction(_p: IssueState, form: FormData): Pro
 }
 
 export async function revokeAccessAction(form: FormData) {
+  await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   const guardianId = String(form.get("guardianId") ?? "");
   try { await revokeGuardianAccess(tenantId, guardianId); } catch (e) { if (!(e instanceof PortalError)) throw e; return; }
@@ -55,6 +58,7 @@ export async function revokeAccessAction(form: FormData) {
 }
 
 export async function blockGuardianAction(form: FormData) {
+  await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   const guardianId = String(form.get("guardianId") ?? "");
   const block = form.get("block") === "true";

@@ -119,15 +119,17 @@ describe("pasarela Mercado Pago (contra un fetch simulado; NO es Mercado Pago re
 
 describe("límites por plan (lógica pura)", () => {
   const plan = { reportsEnabled: true, automationsEnabled: true };
-  it("funciones: módulos contratados y banderas del plan", () => {
+  it("funciones: todo es un módulo del establecimiento (las banderas del plan ya no deciden el acceso)", () => {
     expect(featureEnabled({ modules: ["WHATSAPP", "SUNAT"], plan }, "WHATSAPP")).toBe(true);
     expect(featureEnabled({ modules: ["SUNAT"], plan }, "WHATSAPP")).toBe(false);
     expect(featureEnabled({ modules: [], plan }, "SUNAT")).toBe(false);
     expect(featureEnabled({ modules: "basura", plan }, "SUNAT")).toBe(false);
-    expect(featureEnabled({ modules: [], plan: { ...plan, reportsEnabled: false } }, "REPORTS")).toBe(false);
-    expect(featureEnabled({ modules: ["WHATSAPP"], plan: { ...plan, automationsEnabled: false } }, "AUTOMATIONS")).toBe(false);
-    expect(featureEnabled({ modules: [], plan }, "AUTOMATIONS")).toBe(false);                 // sin WhatsApp no hay chatbot
-    expect(featureEnabled({ modules: ["WHATSAPP"], plan }, "AUTOMATIONS")).toBe(true);
+    expect(featureEnabled({ modules: ["REPORTS"], plan: { ...plan, reportsEnabled: false } }, "REPORTS")).toBe(true);   // manda el módulo, no la bandera
+    expect(featureEnabled({ modules: [], plan }, "REPORTS")).toBe(false);
+    expect(featureEnabled({ modules: ["WHATSAPP", "AUTOMATIONS"], plan: { ...plan, automationsEnabled: false } }, "AUTOMATIONS")).toBe(true);
+    expect(featureEnabled({ modules: ["AUTOMATIONS"], plan }, "AUTOMATIONS")).toBe(false);                    // sin WhatsApp no hay chatbot
+    expect(featureEnabled({ modules: ["WHATSAPP"], plan }, "AUTOMATIONS")).toBe(false);                        // WhatsApp solo no activa las automatizaciones
+    expect(featureEnabled({ modules: ["WHATSAPP", "AUTOMATIONS"], plan }, "AUTOMATIONS")).toBe(true);
   });
   it("porcentaje de uso", () => { expect(pctUsed(50, 100)).toBe(50); expect(pctUsed(150, 100)).toBe(100); expect(pctUsed(0, 0)).toBe(0); expect(pctUsed(1, 0)).toBe(100); });
 });

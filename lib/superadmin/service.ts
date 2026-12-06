@@ -7,6 +7,8 @@ import { audit } from "@/lib/audit";
 import { limaDate } from "@/lib/utils/date";
 import { checkExpiry, endOfLimaDay, planSchema } from "./pure";
 import { syncSubscription } from "@/lib/subscriptions/service";
+import { explainSet, moduleSet } from "@/lib/plans/modules";
+import { auditModuleChanges } from "./modules";
 import { GRACE_DAYS, addDays } from "@/lib/subscriptions/pure";
 
 /**
@@ -155,6 +157,8 @@ export async function changeTenantPlan(i: { actorId: string; tenantId: string; p
     if (!t) throw new BillingError("Establecimiento no encontrado");
     if (!plan) throw new BillingError("Plan no encontrado");
     if (t.planId === plan.id) throw new BillingError("El establecimiento ya tiene ese plan");
+    const planErr = explainSet(moduleSet(plan.modules));
+    if (planErr.length) throw new BillingError(`El plan tiene módulos inconsistentes: ${planErr.join(" ")}`);
     const active = await tx.user.count({ where: { tenantId: t.id, isActive: true } });
     if (active > plan.maxUsers) throw new BillingError(`El plan admite ${plan.maxUsers} usuarios y el establecimiento tiene ${active} activos: desactiva usuarios antes de bajar de plan`);
     const data: Record<string, unknown> = { planId: plan.id, modules: plan.modules as never };
@@ -163,6 +167,8 @@ export async function changeTenantPlan(i: { actorId: string; tenantId: string; p
       else { data.status = "ACTIVE"; data.demoExpiresAt = null; }
     }
     await tx.tenant.updateMany({ where: { id: t.id }, data });
+    // El plan define los módulos del cliente (reemplaza los actuales): queda auditado módulo por módulo (Fase 3)
+    await auditModuleChanges(tx, { tenantId: t.id, actorId: i.actorId, before: moduleSet(t.modules), after: moduleSet(plan.modules), source: "plan" });
     await syncSubscription(tx, t.id, plan, now);
     return { from: t.planId, to: plan.id };
   }, TX));

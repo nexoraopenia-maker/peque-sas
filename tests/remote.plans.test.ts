@@ -69,16 +69,16 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
   }, 120000);
 
   it("funciones por plan: módulos y banderas, con error controlado", async () => {
-    await expect(assertFeature(A, "WHATSAPP")).rejects.toThrow(/WhatsApp no está incluido/);
+    await expect(assertFeature(A, "WHATSAPP")).rejects.toThrow(/WhatsApp no está activo/);
     await expect(assertFeature(A, "SUNAT")).rejects.toThrow(/SUNAT/);
     await expect(assertFeature(A, "REPORTS")).rejects.toThrow(/Reportes/);
     await expect(assertFeature(A, "AUTOMATIONS")).rejects.toThrow(/Automatizaciones/);     // sin módulo WhatsApp
-    const P = await mkTenant("P", paidPlan, { modules: ["WHATSAPP", "SUNAT"] });
+    const P = await mkTenant("P", paidPlan, { modules: ["WHATSAPP", "SUNAT", "REPORTS", "AUTOMATIONS"] });
     for (const f of ["WHATSAPP", "SUNAT", "REPORTS", "AUTOMATIONS"] as const) await assertFeature(P, f);
     expect(await hasFeature(P, "SUNAT")).toBe(true); expect(await hasFeature(A, "SUNAT")).toBe(false); expect(await hasFeature("no-existe", "SUNAT")).toBe(false);
     // facturación electrónica: aunque haya configuración activa, sin el módulo no se emite
     await db.sunatConfig.create({ data: { tenantId: A, provider: "MOCK", rucEmisor: "20131312955", razonSocial: "X SAC", enabled: true, lastTestOk: true, updatedById: uA } });
-    await expect(createDocumentForSale({ tenantId: A, userId: uA, saleId: "x", kind: "BOLETA", customer: {} })).rejects.toThrow(/SUNAT no está incluido/);
+    await expect(createDocumentForSale({ tenantId: A, userId: uA, saleId: "x", kind: "BOLETA", customer: {} })).rejects.toThrow(/SUNAT no está activo/);
   }, 120000);
 
   it("resumen de uso y almacenamiento: el tope del plan impide guardar archivos", async () => {

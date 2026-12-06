@@ -9,6 +9,8 @@ import { sendEmail, inviteEmail, type EmailResult } from "@/lib/email/resend";
 import { syncSubscription } from "@/lib/subscriptions/service";
 import { addDays } from "@/lib/subscriptions/pure";
 import { assertSuperAdmin } from "./service";
+import { auditModuleChanges } from "./modules";
+import { explainSet, isModuleKey } from "@/lib/plans/modules";
 import { clientSchema, waDigits, waLink } from "./client-pure";
 
 const TX = { maxWait: 10_000, timeout: 60_000 } as const;
@@ -44,6 +46,8 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
   if (!plan || plan.isDemo) throw new BillingError("Elige un plan comercial (los planes demo son solo para demostraciones)");
   const planModules = (Array.isArray(plan.modules) ? plan.modules : []).filter((m): m is string => typeof m === "string");
   const modules = d.modules.length ? d.modules : planModules;
+  const depErr = explainSet(modules.filter(isModuleKey));
+  if (depErr.length) throw new BillingError(depErr.join(" "));
   const outside = modules.filter((m) => !planModules.includes(m));
   if (outside.length) throw new BillingError("Algunos módulos elegidos no están incluidos en el plan");
   if (!modules.length) throw new BillingError("El plan no incluye módulos: configúralo antes de crear el cliente");
@@ -57,6 +61,7 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
   try {
     await retryBusy(() => db.$transaction(async (tx: Tx) => {
       await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "ACTIVE", planId: plan.id, modules, legalName: d.legalName, ruc: d.ruc, address: d.address, phone: d.phone, provisionedById: actorId } });
+      await auditModuleChanges(tx, { tenantId, actorId, before: [], after: modules.filter(isModuleKey), source: "alta" });
       await tx.user.create({ data: { id: userId, tenantId, email: d.ownerEmail, name: d.ownerName, role: "OWNER", passwordHash: unusable, mustChangePassword: true } });
       await syncSubscription(tx, tenantId, { id: plan.id, priceCents: plan.priceCents, isDemo: plan.isDemo }, now);
       // Prueba personalizada (el valor por defecto de la suscripción es el de la Fase 17)

@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, requireModule } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { BillingError } from "@/lib/billing/service";
 import { parseSoles } from "@/lib/billing/money";
@@ -38,6 +38,7 @@ export async function createExpenseAction(form: FormData) {
 
 /** Tope por gasto del cajero (solo el propietario). */
 export async function setCashierLimitAction(form: FormData) {
+  await requireModule("EXPENSES");
   const { user, tenantId } = await requirePermission("settings:manage");
   const cents = parseSoles(String(form.get("limit") ?? ""));
   if (cents === null) done("/expenses", "Monto inválido (S/, máx. 2 decimales)");

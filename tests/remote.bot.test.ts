@@ -64,8 +64,8 @@ run("Fase 12: chatbot e inbox (Turso remoto)", () => {
   beforeAll(async () => {
     process.env.AUTH_SECRET ??= "s".repeat(48);
     planId = (await db.plan.create({ data: { name: tag, modules: [], automationsEnabled: true, botMonthlyReplies: 50 } })).id;
-    A = (await db.tenant.create({ data: { name: `Centro Bot A`, businessType: "t", planId, modules: ["PLAYGROUND", "DAYCARE", "WHATSAPP"], playgroundCapacity: 4 } })).id;
-    B = (await db.tenant.create({ data: { name: `Centro Bot B`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP"] } })).id;
+    A = (await db.tenant.create({ data: { name: `Centro Bot A`, businessType: "t", planId, modules: ["PLAYGROUND", "DAYCARE", "WHATSAPP", "AUTOMATIONS", "RESERVATIONS"], playgroundCapacity: 4 } })).id;
+    B = (await db.tenant.create({ data: { name: `Centro Bot B`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP", "AUTOMATIONS", "RESERVATIONS"] } })).id;
     owner = (await db.user.create({ data: { email: `${tag}-o@example.test`, name: "Dueña", role: "OWNER", tenantId: A, passwordHash: "x" } })).id;
     agent = (await db.user.create({ data: { email: `${tag}-a@example.test`, name: "Recepción", role: "RECEPTION", tenantId: A, passwordHash: "x" } })).id;
     teacher = (await db.user.create({ data: { email: `${tag}-t@example.test`, name: "Profe", role: "TEACHER", tenantId: A, passwordHash: "x" } })).id;
@@ -96,9 +96,11 @@ run("Fase 12: chatbot e inbox (Turso remoto)", () => {
     await setBot(A, { enabled: false });
     expect(await runBot({ tenantId: A, conversationId: c.id }, d)).toEqual(["DISABLED"]);
     await setBot(A, { enabled: true });
-    await db.plan.update({ where: { id: planId }, data: { automationsEnabled: false } });
+    // Sin el módulo «Automatizaciones» (Fase 3; antes era una bandera del plan) el bot no responde
+    const mods = ["PLAYGROUND", "DAYCARE", "WHATSAPP", "AUTOMATIONS", "RESERVATIONS"];
+    await db.tenant.update({ where: { id: A }, data: { modules: mods.filter((m) => m !== "AUTOMATIONS") } });
     expect(await runBot({ tenantId: A, conversationId: c.id }, d)).toEqual(["DISABLED"]);
-    await db.plan.update({ where: { id: planId }, data: { automationsEnabled: true } });
+    await db.tenant.update({ where: { id: A }, data: { modules: mods } });
     await db.tenant.update({ where: { id: A }, data: { status: "SUSPENDED", suspendedAt: new Date() } });
     expect(await runBot({ tenantId: A, conversationId: c.id }, d)).toEqual(["DISABLED"]);
     await db.tenant.update({ where: { id: A }, data: { status: "ACTIVE", suspendedAt: null } });
@@ -126,7 +128,7 @@ run("Fase 12: chatbot e inbox (Turso remoto)", () => {
   }, 180000);
 
   it("sin datos cargados el bot no inventa: la herramienta lo indica y el prompt manda derivar a una persona", async () => {
-    const t = await db.tenant.create({ data: { name: `${tag}-vacío`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP"] } });
+    const t = await db.tenant.create({ data: { name: `${tag}-vacío`, businessType: "t", planId, modules: ["PLAYGROUND", "WHATSAPP", "AUTOMATIONS", "RESERVATIONS"] } });
     try {
       const ctx = { tenantId: t.id, conversationId: "x", waId: "51900000000", now: new Date() };
       expect((await runTool(ctx, "get_prices", {})).output).toMatchObject({ vacio: true });

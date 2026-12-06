@@ -1,8 +1,12 @@
 import { z } from "zod";
 // Lógica pura del panel SuperAdmin (sin BD): validación de formularios y catálogo de datos FICTICIOS para demos.
 
-export const MODULE_KEYS = ["PLAYGROUND", "DAYCARE", "WHATSAPP", "SUNAT"] as const;
-export const MODULE_LABEL: Record<(typeof MODULE_KEYS)[number], string> = { PLAYGROUND: "Ludoteca", DAYCARE: "Guardería", WHATSAPP: "WhatsApp", SUNAT: "Facturación SUNAT" };
+import { MODULE_KEYS as ALL_MODULE_KEYS, MODULE_LABEL, explainSet, type ModuleKey } from "@/lib/plans/modules";
+export { MODULE_LABEL };
+export const MODULE_KEYS = ALL_MODULE_KEYS;
+const moduleEnum = z.enum(ALL_MODULE_KEYS as [ModuleKey, ...ModuleKey[]]);
+/** Las dependencias entre módulos se validan en el servidor al crear demos, clientes y planes. */
+const depsOk = (m: ModuleKey[], ctx: z.RefinementCtx) => { const e = explainSet(m)[0]; if (e) ctx.addIssue({ code: "custom", message: e }); };
 export const BUSINESS_TYPES = ["ludoteca", "guarderia", "ludoteca_guarderia", "otro"] as const;
 export const MAX_DEMO_DAYS = 90;
 export const MIN_PASSWORD = 12;
@@ -18,7 +22,7 @@ export const demoSchema = z.object({
   adminName: z.string().trim().min(2).max(80),
   // Vacío = se genera una contraseña segura
   password: z.string().max(100).optional().transform((v) => (v ? v : undefined)).refine((v) => v === undefined || v.length >= MIN_PASSWORD, { message: `La contraseña debe tener al menos ${MIN_PASSWORD} caracteres` }),
-  modules: z.array(z.enum(MODULE_KEYS)).min(1, "Elige al menos un módulo"),
+  modules: z.array(moduleEnum).min(1, "Elige al menos un módulo").superRefine(depsOk),
   expiresAt: z.iso.date(),
   maxUsers: z.coerce.number().int().min(3).max(20).default(5),
   storageMb: z.coerce.number().int().min(50).max(5000).default(200),
@@ -40,7 +44,7 @@ export function checkExpiry(day: string, now = new Date()): string | null {
 
 export const planSchema = z.object({
   name: z.string().trim().min(2).max(60),
-  modules: z.array(z.enum(MODULE_KEYS)),
+  modules: z.array(moduleEnum).superRefine(depsOk),
   maxUsers: z.coerce.number().int().min(1).max(500),
   storageMb: z.coerce.number().int().min(10).max(1_000_000),
   botMonthlyReplies: z.coerce.number().int().min(0).max(1_000_000),
@@ -49,7 +53,7 @@ export const planSchema = z.object({
   billingPeriodDays: z.coerce.number().int().min(1).max(366).default(30),
   automationsEnabled: z.boolean().default(false),
   reportsEnabled: z.boolean().default(true),
-}).transform(({ price, ...r }) => ({ ...r, priceCents: price }));
+}).transform(({ price, ...r }) => ({ ...r, priceCents: price, reportsEnabled: r.modules.includes("REPORTS"), automationsEnabled: r.modules.includes("AUTOMATIONS") }));
 
 // ---------- Datos FICTICIOS para demos (nunca datos reales) ----------
 export const DEMO_FAMILIES = [

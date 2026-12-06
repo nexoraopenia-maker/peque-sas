@@ -132,7 +132,7 @@ test("SuperAdmin: alta de cliente real → enlace de activación → el propieta
   await page.getByLabel("Nombre comercial").fill(name);
   await page.getByLabel("Nombre", { exact: true }).fill("Propietaria Nueva");
   await page.getByLabel("Correo", { exact: true }).fill(email);
-  const planValue = await page.locator('select[name="planId"] option', { hasText: s.planName }).getAttribute("value");
+  const planValue = await page.locator('select[name="planId"] option', { hasText: new RegExp(`^${s.planName} ·`) }).getAttribute("value");
   await page.locator('select[name="planId"]').selectOption(planValue!);
   await page.getByRole("button", { name: "Crear cliente" }).click();
   await expect(page.getByText(`Cliente creado: ${name}`)).toBeVisible();

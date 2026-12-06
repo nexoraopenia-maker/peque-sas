@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireSuperAdmin } from "@/lib/rbac";
 import { getMetrics, listPlans, listTenants } from "@/lib/superadmin/service";
-import { MODULE_KEYS, MODULE_LABEL } from "@/lib/superadmin/pure";
+import { ModulePicker } from "@/components/superadmin/module-picker";
+import { templateModules } from "@/lib/plans/templates";
 import { createPlanAction } from "@/actions/superadmin";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
@@ -68,11 +69,7 @@ export default async function SuperAdminDashboard({ searchParams }: { searchPara
           <label className={label}>Respuestas del bot / mes<Input name="botMonthlyReplies" type="number" min={0} defaultValue={300} required /></label>
           <label className={label}>Precio (S/ por periodo, 0 = gratis)<Input name="price" inputMode="decimal" defaultValue="0" required /></label>
           <label className={label}>Días del periodo<Input name="billingPeriodDays" type="number" min={1} max={366} defaultValue={30} required /></label>
-          <fieldset className="flex flex-wrap gap-3 text-sm sm:col-span-4">
-            {MODULE_KEYS.map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" name="modules" value={k} defaultChecked={k === "PLAYGROUND"} /> {MODULE_LABEL[k]}</label>)}
-            <label className="flex items-center gap-1"><input type="checkbox" name="automationsEnabled" /> Automatizaciones (chatbot)</label>
-            <label className="flex items-center gap-1"><input type="checkbox" name="reportsEnabled" defaultChecked /> Reportes</label>
-          </fieldset>
+          <fieldset className="sm:col-span-4"><legend className="mb-2 text-sm font-medium">Módulos incluidos en el plan</legend><ModulePicker initial={templateModules("LUDOTECA") ?? []} /></fieldset>
           <Button className="sm:col-span-4 sm:w-fit">Crear plan</Button>
         </form>
       </section>

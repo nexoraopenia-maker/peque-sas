@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { tenantDb } from "@/lib/db/tenant";
 import { elapsedMs, formatDuration, light, remainingMs } from "@/lib/playground/time";
 import { formatSoles } from "@/lib/billing/money";
@@ -27,6 +28,8 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const { user, tenantId } = await requirePermission("playground:use");
   const { e, ok } = await searchParams;
   const canCharge = hasPermission(user.role, "cash:use");
+  const hasInventory = tenantHasModule(mu.tenant?.modules, "INVENTORY");
+  const canExtend = hasPermission(user.role, "playground:extend"); // recepción, administrador y dueño; las docentes no
   const tdb = tenantDb(tenantId);
   const [rates, extRows] = await Promise.all([
     tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
@@ -88,6 +91,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                 Contratado {s.contractedMinutes}m{extended.get(s.id) ? ` (+${extended.get(s.id)} ampliados)` : ""} · {remainingMs(s, now) >= 0 ? "Restan" : "Excedido"} {formatDuration(Math.abs(remainingMs(s, now)))}
               </p>
               {(s.child.allergies || s.child.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[s.child.allergies, s.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+              {canExtend && (
               <Modal trigger="Extender tiempo" title={`Extender el tiempo de ${s.child.fullName}`} description="Elige cuánto tiempo agregar. Se suma al cobro de salida (los minutos y su precio pasan a formar parte de lo contratado).">
                 <ul className="space-y-2">
                   {rates.map((r) => (
@@ -102,9 +106,10 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                   {rates.length === 0 && <li className="text-sm text-muted-foreground">No hay tarifas activas para ampliar.</li>}
                 </ul>
               </Modal>
+              )}
               <IncidentForm childId={s.childId} sessionId={s.id} />
 
-              {canCharge && (
+              {canCharge && hasInventory && (
                 <form action={addConsumptionAction} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="sessionId" value={s.id} />
                   <Field label="Producto"><select name="productId" required className={sel}>{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</select></Field>

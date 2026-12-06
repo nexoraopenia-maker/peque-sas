@@ -94,6 +94,7 @@ export async function checkOutAction(form: FormData) {
 }
 
 export async function addConsumptionAction(form: FormData) {
+  await requireModule("INVENTORY");
   await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("playground:use");
   const LIVE = "/playground/live";
@@ -161,7 +162,7 @@ export async function searchChildrenAction(q: string): Promise<ChildSearch> {
 /** Amplía el tiempo de una sesión abierta con una tarifa (el cobro de salida se recalcula solo). Idempotente por `key`. */
 export async function extendSessionAction(form: FormData) {
   await requireModule("PLAYGROUND");
-  const { user, tenantId } = await requirePermission("playground:use");
+  const { user, tenantId } = await requirePermission("playground:extend");
   const live = "/playground/live";
   try {
     const r = await extendSession({ tenantId, userId: user.id, sessionId: String(form.get("sessionId") ?? "").replace(/[^\w-]/g, ""), rateId: String(form.get("rateId") ?? "").replace(/[^\w-]/g, ""), idempotencyKey: String(form.get("key") ?? "") });

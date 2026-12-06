@@ -1,4 +1,6 @@
+import { notFound } from "next/navigation";
 import { requireGuardian } from "@/lib/portal/auth";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { requireMyChild, reservations } from "@/lib/portal/data";
 import { ChildNav } from "@/components/portal/child-nav";
 import { formatSoles } from "@/lib/billing/money";
@@ -8,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ReservationsPortalPage({ params }: { params: Promise<{ childId: string }> }) {
   const g = await requireGuardian();
+  if (!tenantHasModule(g.tenant.modules, "RESERVATIONS")) notFound(); // el módulo no está contratado
   const { childId } = await params;
   const mine = await requireMyChild({ id: g.id, tenantId: g.tenantId }, childId);
   const r = await reservations(mine);

@@ -1,7 +1,8 @@
 import { createClient } from "@libsql/client";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
-import { assertSafeTestDb } from "../../tests/support/guard-db";
+import { assertSafeTestDb } from "../../tests/support/guard-db.ts";
+import { MODULE_KEYS } from "../../lib/plans/modules.ts";
 
 // Acceso directo (SQL) a la base de desarrollo SOLO para sembrar y limpiar datos de prueba. Sin importar código de la app.
 try { process.loadEnvFile(".env.local"); } catch { /* en CI las variables ya están definidas */ }
@@ -14,22 +15,35 @@ export const client = () => {
 };
 const now = () => new Date().toISOString();
 
-export type Seed = { tag: string; tenantName: string; planName: string; owner: { email: string; password: string }; victim: { email: string; password: string }; idle: { email: string; password: string }; sa: { email: string; password: string }; startedAt: string };
+type Cred = { email: string; password: string };
+export type Seed = { tag: string; tenantName: string; planName: string; ludTenantName: string; owner: Cred; victim: Cred; idle: Cred; sa: Cred; teacher: Cred; reception: Cred; lud: Cred; startedAt: string };
+// Módulos del establecimiento principal de prueba: todo MENOS WhatsApp, Automatizaciones y SUNAT (así se prueba también lo que no se contrata)
+const MAIN_MODULES = MODULE_KEYS.filter((m) => !["WHATSAPP", "AUTOMATIONS", "SUNAT"].includes(m));
+// Plantilla «Solo ludoteca» (espejo de lib/plans/templates.ts; una prueba de navegador comprueba lo que ve este cliente)
+const LUDOTECA_MODULES = ["PLAYGROUND", "INVENTORY", "EXPENSES", "REPORTS", "STAFF"];
 
 export async function seed(tag: string): Promise<Seed> {
   const c = client(), hash = (p: string) => bcrypt.hash(p, 10);
   const planId = randomUUID(), tenantId = randomUUID(), planName = `${tag}-plan`, tenantName = `${tag} Centro`;
   const pw = (n: string) => `E2e-${n}-${randomUUID().slice(0, 8)}-Aa1`;
-  const s: Seed = { tag, tenantName, planName, startedAt: now(),
+  const ludTenantName = `${tag} Ludoteca`, ludPlanId = randomUUID(), ludTenantId = randomUUID();
+  const s: Seed = { tag, tenantName, planName, ludTenantName, startedAt: now(),
     owner: { email: `${tag}-owner@example.test`, password: pw("own") }, victim: { email: `${tag}-victim@example.test`, password: pw("vic") },
-    idle: { email: `${tag}-idle@example.test`, password: pw("idl") }, sa: { email: `${tag}-sa@example.test`, password: pw("sa") } };
-  await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [planId, planName, JSON.stringify(["PLAYGROUND", "DAYCARE"]), 10, 9900, now()] });
-  await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [tenantId, tenantName, "ludoteca", "ACTIVE", planId, JSON.stringify(["PLAYGROUND", "DAYCARE"]), now(), now()] });
+    idle: { email: `${tag}-idle@example.test`, password: pw("idl") }, sa: { email: `${tag}-sa@example.test`, password: pw("sa") },
+    teacher: { email: `${tag}-teacher@example.test`, password: pw("tea") }, reception: { email: `${tag}-recep@example.test`, password: pw("rec") }, lud: { email: `${tag}-lud@example.test`, password: pw("lud") } };
+  await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [planId, planName, JSON.stringify(MAIN_MODULES), 10, 9900, now()] });
+  await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [tenantId, tenantName, "ludoteca", "ACTIVE", planId, JSON.stringify(MAIN_MODULES), now(), now()] });
+  // Segundo establecimiento: «Solo ludoteca» (sin guardería, pizarra, mensualidades, reservas, marketing, portal, WhatsApp ni SUNAT)
+  await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [ludPlanId, `${tag}-plan-lud`, JSON.stringify(LUDOTECA_MODULES), 5, 0, now()] });
+  await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [ludTenantId, ludTenantName, "ludoteca", "ACTIVE", ludPlanId, JSON.stringify(LUDOTECA_MODULES), now(), now()] });
   const user = async (email: string, name: string, role: string, tenant: string | null, password: string, must: number) =>
     c.execute({ sql: `INSERT INTO "User" ("id","tenantId","email","name","passwordHash","role","mustChangePassword","isActive","failedLogins","sessionVersion","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,1,0,0,?,?)`, args: [randomUUID(), tenant, email, name, await hash(password), role, must, now(), now()] });
   await user(s.owner.email, "Dueña E2E", "OWNER", tenantId, s.owner.password, 1);
   await user(s.victim.email, "Víctima E2E", "ADMIN", tenantId, s.victim.password, 0);
   await user(s.idle.email, "Inactivo E2E", "ADMIN", tenantId, s.idle.password, 0);
+  await user(s.teacher.email, "Docente E2E", "TEACHER", tenantId, s.teacher.password, 0);
+  await user(s.reception.email, "Recepción E2E", "RECEPTION", tenantId, s.reception.password, 0);
+  await user(s.lud.email, "Dueña Ludoteca E2E", "OWNER", ludTenantId, s.lud.password, 0);
   await user(s.sa.email, "SuperAdmin E2E", "SUPERADMIN", null, s.sa.password, 0);
   c.close();
   return s;
@@ -62,6 +76,15 @@ export async function seedPlayground(tag: string, n = 300) {
  * Borra TODO lo creado por las pruebas (por prefijo `tag`), incluidos los clientes creados desde la interfaz.
  * Genérico: detecta las tablas con `tenantId` y reintenta en varias pasadas hasta resolver el orden de las claves foráneas.
  */
+/** Id del establecimiento de prueba por su nombre exacto (para abrir su ficha en el panel del SuperAdmin). */
+export async function tenantIdByName(name: string): Promise<string> {
+  const c = client();
+  const r = (await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [name] })).rows[0];
+  c.close();
+  if (!r) throw new Error(`establecimiento no encontrado: ${name}`);
+  return String(r.id);
+}
+
 export async function cleanup(tag: string, startedAt: string) {
   const c = client();
   const like = `%${tag.replace(/[\\%_]/g, "\\$&")}%`;

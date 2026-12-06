@@ -11,16 +11,16 @@ const WIDGETS: { key: WidgetKey; perm: Permission; module?: ModuleKey }[] = [
   { key: "daycarePresent", perm: "daycare:attendance", module: "DAYCARE" },
   { key: "revenue", perm: "reports:view" },                    // ingresos: solo quien ve reportes (propietario/administrador)
   { key: "cash", perm: "cash:use" },
-  { key: "reservations", perm: "reservations:read" },
-  { key: "events", perm: "reservations:read" },
+  { key: "reservations", perm: "reservations:read", module: "RESERVATIONS" },
+  { key: "events", perm: "reservations:read", module: "RESERVATIONS" },
   { key: "birthdays", perm: "families:read" },
-  { key: "overdue", perm: "cash:use", module: "DAYCARE" },
-  { key: "stock", perm: "inventory:manage" },
+  { key: "overdue", perm: "cash:use", module: "SUBSCRIPTIONS" },
+  { key: "stock", perm: "inventory:manage", module: "INVENTORY" },
 ];
 const ACTIONS: (QuickAction & { perm: Permission; module?: ModuleKey })[] = [
   { href: "/playground", label: "Registrar ingreso", hint: "Entrada a ludoteca", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
   { href: "/daycare", label: "Asistencia", hint: "Guardería de hoy", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
-  { href: "/reservations/new", label: "Nueva reserva", hint: "Cumpleaños, eventos", accent: "reservations", perm: "reservations:write" },
+  { href: "/reservations/new", label: "Nueva reserva", hint: "Cumpleaños, eventos", accent: "reservations", perm: "reservations:write", module: "RESERVATIONS" },
   { href: "/cash-register", label: "Cobrar", hint: "Caja y ventas", accent: "cash", perm: "cash:use" },
   { href: "/families", label: "Registrar familia", hint: "Apoderado y menor", accent: "clients", perm: "families:write" },
 ];

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidRuc } from "@/lib/sunat/pure";
 import { MODULE_KEYS, BUSINESS_TYPES } from "./pure";
+import { explainSet, type ModuleKey } from "@/lib/plans/modules";
 
 // Lógica pura del alta de un cliente REAL (sin BD): validación del formulario y del teléfono para el enlace de WhatsApp.
 export const MAX_TRIAL_DAYS = 60;
@@ -20,7 +21,7 @@ export const clientSchema = z.object({
   ownerPhone: optional(30),
   planId: z.string().trim().min(1, "Elige un plan").max(64),
   // Vacío = todos los módulos del plan
-  modules: z.array(z.enum(MODULE_KEYS)).default([]),
+  modules: z.array(z.enum(MODULE_KEYS as [ModuleKey, ...ModuleKey[]])).default([]).superRefine((m, ctx) => { const e = explainSet(m)[0]; if (e) ctx.addIssue({ code: "custom", message: e }); }),
   trialDays: z.coerce.number().int().min(1, "La prueba debe durar al menos 1 día").max(MAX_TRIAL_DAYS, `La prueba no puede superar ${MAX_TRIAL_DAYS} días`).default(7),
 });
 export type ClientInput = z.infer<typeof clientSchema>;

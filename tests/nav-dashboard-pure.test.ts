@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { MODULE_KEYS } from "@/lib/plans/modules";
 import { NAV_ITEMS, activeHref, allowedItems, bottomLinks, buildSections } from "@/lib/nav";
 import { birthParts, dashboardPlan, limaDayBounds, upcomingBirthdays, whenLabel } from "@/lib/dashboard/pure";
 
+const ALLM = MODULE_KEYS; // todos los módulos
 const ALL = { WHATSAPP: true, SUNAT: true, REPORTS: true, AUTOMATIONS: true };
 const NONE = { WHATSAPP: false, SUNAT: false, REPORTS: false, AUTOMATIONS: false };
 const labels = (s: ReturnType<typeof buildSections>) => s.flatMap((x) => x.items.map((i) => i.label));
 
 describe("navegación agrupada", () => {
   it("el propietario con todo ve las 4 secciones en orden", () => {
-    const s = buildSections({ role: "OWNER", modules: ["PLAYGROUND", "DAYCARE", "WHATSAPP", "SUNAT"], features: ALL });
+    const s = buildSections({ role: "OWNER", modules: ALLM, features: ALL });
     expect(s.map((x) => x.label)).toEqual(["Operación", "Finanzas", "Clientes", "Configuración"]);
   });
   it("sin el módulo Guardería desaparecen Guardería, Pizarra y Mensualidades", () => {
-    const l = labels(buildSections({ role: "OWNER", modules: ["PLAYGROUND"], features: ALL }));
+    const l = labels(buildSections({ role: "OWNER", modules: ALLM.filter((m) => !["DAYCARE", "TEACHER_BOARD", "SUBSCRIPTIONS"].includes(m)), features: ALL }));
     for (const x of ["Guardería", "Pizarra", "Mensualidades"]) expect(l).not.toContain(x);
     expect(l).toContain("Ludoteca");
   });
@@ -21,22 +23,22 @@ describe("navegación agrupada", () => {
     for (const x of ["Bandeja WhatsApp", "WhatsApp", "Chatbot", "Facturación SUNAT", "Reportes"]) expect(l).not.toContain(x);
   });
   it("recepción no ve configuración de trabajadores ni de SUNAT; el docente solo lo operativo", () => {
-    const rec = labels(buildSections({ role: "RECEPTION", modules: ["PLAYGROUND", "DAYCARE"], features: ALL }));
+    const rec = labels(buildSections({ role: "RECEPTION", modules: ALLM, features: ALL }));
     expect(rec).not.toContain("Trabajadores"); expect(rec).not.toContain("Facturación SUNAT"); expect(rec).toContain("Caja");
-    const t = labels(buildSections({ role: "TEACHER", modules: ["PLAYGROUND", "DAYCARE"], features: ALL }));
+    const t = labels(buildSections({ role: "TEACHER", modules: ALLM, features: ALL }));
     expect(t).not.toContain("Caja"); expect(t).toContain("Pizarra"); expect(t).not.toContain("Trabajadores");
   });
   it("el SuperAdmin no hereda enlaces del panel de un establecimiento", () => {
-    expect(allowedItems({ role: "SUPERADMIN", modules: ["PLAYGROUND", "DAYCARE"], features: ALL })).toEqual([]);
+    expect(allowedItems({ role: "SUPERADMIN", modules: ALLM, features: ALL })).toEqual([]);
   });
   it("no hay rutas ni etiquetas duplicadas", () => {
     expect(new Set(NAV_ITEMS.map((i) => i.href)).size).toBe(NAV_ITEMS.length);
     expect(new Set(NAV_ITEMS.map((i) => i.label)).size).toBe(NAV_ITEMS.length);
   });
   it("barra inferior móvil: hasta 4 accesos frecuentes, solo permitidos", () => {
-    const s = buildSections({ role: "OWNER", modules: ["PLAYGROUND", "DAYCARE"], features: ALL });
+    const s = buildSections({ role: "OWNER", modules: ALLM, features: ALL });
     expect(bottomLinks(s).map((l) => l.label)).toEqual(["Dashboard", "Ludoteca", "Guardería", "Reservas"]);
-    const t = buildSections({ role: "TEACHER", modules: ["DAYCARE"], features: NONE });
+    const t = buildSections({ role: "TEACHER", modules: ["DAYCARE", "TEACHER_BOARD"], features: NONE });
     expect(bottomLinks(t).length).toBeLessThanOrEqual(4);
     expect(bottomLinks(t).every((l) => labels(t).includes(l.label))).toBe(true);
   });
@@ -50,7 +52,7 @@ describe("navegación agrupada", () => {
 });
 
 describe("dashboard: qué ve cada rol", () => {
-  const mods = ["PLAYGROUND", "DAYCARE"];
+  const mods = [...ALLM];
   it("el propietario ve ingresos; recepción no; el docente no ve dinero", () => {
     expect(dashboardPlan("OWNER", mods).widgets.has("revenue")).toBe(true);
     expect(dashboardPlan("ADMIN", mods).widgets.has("revenue")).toBe(true);
@@ -60,7 +62,7 @@ describe("dashboard: qué ve cada rol", () => {
     expect(t.actions.map((a) => a.label)).not.toContain("Cobrar");
   });
   it("sin módulos no hay widgets ni accesos de ese módulo", () => {
-    const p = dashboardPlan("OWNER", ["PLAYGROUND"]);
+    const p = dashboardPlan("OWNER", ALLM.filter((m) => !["DAYCARE", "TEACHER_BOARD", "SUBSCRIPTIONS"].includes(m)));
     expect(p.widgets.has("daycarePresent")).toBe(false); expect(p.widgets.has("overdue")).toBe(false);
     expect(p.actions.map((a) => a.label)).not.toContain("Asistencia");
     expect(dashboardPlan("OWNER", []).widgets.has("playgroundPresent")).toBe(false);

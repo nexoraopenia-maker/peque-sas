@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { readSession } from "@/lib/auth/session";
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
 import { featureEnabled, type Feature } from "@/lib/plans/pure";
-import { hasPermission, type Permission, type Role } from "./permissions";
+import { tenantCan, type Permission, type Role } from "./permissions";
 
 export class ForbiddenError extends Error {
   constructor(msg = "No autorizado") { super(msg); }
@@ -65,6 +65,14 @@ export async function getCurrentTenant() {
   return user.tenant;
 }
 
+/**
+ * Para rutas (route handlers) que devuelven Response en lugar de lanzar: ¿el usuario tiene el permiso por rol Y su establecimiento el módulo?
+ * (los route handlers usaban hasPermission, que solo mira el rol).
+ */
+export function userCan<U extends { role: Role; tenantId: string | null; tenant?: { modules: unknown } | null }>(user: U, perm: Permission): user is U & { tenantId: string } {
+  return user.role !== "SUPERADMIN" && !!user.tenantId && tenantCan(user.role, user.tenant?.modules, perm);
+}
+
 export async function requireRole(...roles: Role[]) {
   const user = await requireUser();
   if (!roles.includes(user.role)) forbidden();
@@ -73,7 +81,8 @@ export async function requireRole(...roles: Role[]) {
 
 export async function requirePermission(perm: Permission) {
   const user = await requireUser();
-  if (user.role === "SUPERADMIN" || !user.tenantId || !hasPermission(user.role, perm)) forbidden();
+  // Rol Y módulo: sin el módulo que habilita el permiso (Fase 3) el establecimiento recibe 403 aunque el rol lo permita
+  if (user.role === "SUPERADMIN" || !user.tenantId || !tenantCan(user.role, user.tenant?.modules, perm)) forbidden();
   return { user, tenantId: user.tenantId };
 }
 

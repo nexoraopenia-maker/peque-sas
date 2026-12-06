@@ -1,4 +1,4 @@
-import { requirePermission } from "@/lib/rbac";
+import { requireModule, requirePermission } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { setPortalAction } from "@/actions/portal-admin";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 export const dynamic = "force-dynamic";
 
 export default async function PortalSettingsPage() {
+  await requireModule("PARENT_PORTAL");
   const { tenantId } = await requirePermission("settings:limited");
   const t = await db.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { portalEnabled: true, portalCode: true } });
   const base = process.env.APP_URL ?? "";

@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, requireModule } from "@/lib/rbac";
 import { BillingError, closeCashSession, openCashSession, posSale } from "@/lib/billing/service";
 import { voucherFromForm, toSale } from "@/lib/sunat/form";
 import { issueAfterSale } from "@/lib/sunat/service";
@@ -45,6 +45,7 @@ export async function closeCashAction(form: FormData) {
 }
 
 export async function posSaleAction(form: FormData) {
+  await requireModule("INVENTORY");
   const { user, tenantId } = await requirePermission("cash:use");
   const pay = parsePayment(form);
   if ("error" in pay) done(BACK, pay.error);

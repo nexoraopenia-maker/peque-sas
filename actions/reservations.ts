@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, requireModule } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { BillingError, payReservation } from "@/lib/billing/service";
@@ -34,6 +34,7 @@ async function run<T>(back: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export async function createReservationAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("reservations:write");
   const NEW = "/reservations/new";
   const serviceType = text(form, "serviceType") as (typeof SERVICES)[number];
@@ -56,6 +57,7 @@ export async function createReservationAction(form: FormData) {
 const detail = (id: string) => `/reservations/${encodeURIComponent(id)}`;
 
 export async function reservationStatusAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("reservations:write");
   const id = text(form, "id", 64);
   const op = text(form, "op", 20);
@@ -73,6 +75,7 @@ export async function reservationStatusAction(form: FormData) {
 }
 
 export async function payReservationAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("cash:use");
   const id = text(form, "id", 64);
   const pay = parsePayment(form);
@@ -87,6 +90,7 @@ export async function payReservationAction(form: FormData) {
 }
 
 export async function addChecklistItemAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { tenantId } = await requirePermission("reservations:write");
   const id = text(form, "id", 64), label = text(form, "label", 120);
   if (label.length < 2) done(detail(id), "Escribe la tarea");
@@ -98,6 +102,7 @@ export async function addChecklistItemAction(form: FormData) {
 }
 
 export async function toggleChecklistItemAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { tenantId } = await requirePermission("reservations:write");
   const id = text(form, "id", 64), itemId = text(form, "itemId", 64);
   await tenantDb(tenantId).reservationChecklistItem.updateMany({ where: { id: itemId, reservationId: id }, data: { done: form.get("done") === "true" } });
@@ -106,6 +111,7 @@ export async function toggleChecklistItemAction(form: FormData) {
 }
 
 export async function createSpaceAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("settings:limited");
   const name = text(form, "name", 60), capacity = Number(form.get("capacity"));
   if (!name || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > 2000) done("/reservations/settings", "Datos del espacio inválidos");
@@ -116,6 +122,7 @@ export async function createSpaceAction(form: FormData) {
 }
 
 export async function createBlockAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("settings:limited");
   const BACK = "/reservations/settings";
   const date = text(form, "date", 10), start = text(form, "startTime", 5), end = text(form, "endTime", 5), reason = text(form, "reason", 120);
@@ -130,6 +137,7 @@ export async function createBlockAction(form: FormData) {
 }
 
 export async function deleteBlockAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("settings:limited");
   const id = text(form, "id", 64);
   const r = await tenantDb(tenantId).scheduleBlock.deleteMany({ where: { id } });
@@ -141,6 +149,7 @@ export async function deleteBlockAction(form: FormData) {
 
 /** Recordatorio por WhatsApp (plantilla o texto en ventana). El reclamo atómico evita duplicados con el cron. */
 export async function sendReservationReminderAction(form: FormData) {
+  await requireModule("RESERVATIONS");
   const { user, tenantId } = await requirePermission("reservations:write");
   const id = text(form, "id", 64);
   const r = await sendReminderClaimed({ tenantId, reservationId: id, sentById: user.id });

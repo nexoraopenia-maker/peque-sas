@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { requireGuardian } from "@/lib/portal/auth";
 import { childOverview, finances, myChildren, type Me } from "@/lib/portal/data";
 import { requireMyChild } from "@/lib/portal/data";
@@ -40,6 +41,7 @@ export default async function PortalHome() {
           </li>
         ))}
       </ul>
+      {tenantHasModule(g.tenant.modules, "MARKETING") && (
       <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
         <p>Mis puntos: <b>{pts.available}</b>{pts.expiringSoon > 0 ? ` (${pts.expiringSoon} vencen en 30 días)` : ""}</p>
         <form action={portalConsentAction} className="space-y-1">
@@ -48,6 +50,7 @@ export default async function PortalHome() {
           <button className="underline">{prefs?.marketingConsent ? "Dejar de recibir promociones" : "Quiero recibir promociones por WhatsApp"}</button>
         </form>
       </section>
+      )}
     </div>
   );
 }

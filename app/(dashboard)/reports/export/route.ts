@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { getCurrentUser, userCan } from "@/lib/rbac";
 import { featureEnabled } from "@/lib/plans/pure";
 import { audit } from "@/lib/audit";
 import { getReport } from "@/lib/reports/service";
@@ -20,7 +19,7 @@ const q = z.object({
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return new Response("No autenticado", { status: 401 });
-  if (user.role === "SUPERADMIN" || !user.tenantId || !hasPermission(user.role, "reports:view")) return new Response("No autorizado", { status: 403 });
+  if (!userCan(user, "reports:view")) return new Response("No autorizado", { status: 403 });
   if (!user.tenant || !featureEnabled(user.tenant, "REPORTS")) return new Response("Los reportes no están incluidos en tu plan", { status: 403 });
   const p = q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return new Response("Parámetros inválidos", { status: 400 });

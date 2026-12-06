@@ -9,7 +9,7 @@ import { groundingCheck, wantsHuman } from "./guard";
 import { handoff, markInboundHandled } from "./handoff";
 import { isOpenNow, parseHours } from "./hours";
 import { buildSystemPrompt } from "./prompt";
-import { TOOL_DEFS, runTool, type ToolCtx } from "./tools";
+import { toolDefsFor, runTool, type ToolCtx } from "./tools";
 
 /**
  * Motor del chatbot. Reglas (claude.md §16):
@@ -44,7 +44,7 @@ export async function runBot(job: { tenantId: string; conversationId: string }, 
     const outcomes: BotOutcome[] = [];
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const o = await oneRound({ tenantId, conversationId, cfg, tenantName: tenant.name, planLimit: tenant.plan.botMonthlyReplies }, deps, clock);
+        const o = await oneRound({ tenantId, conversationId, cfg, tenantName: tenant.name, planLimit: tenant.plan.botMonthlyReplies, modules: tenant.modules }, deps, clock);
         outcomes.push(o);
         // Tras un traspaso, bloqueo, error o si una persona tomó el chat, el bot ya no tiene nada más que hacer. Tras REPLIED se revisa una vez más
         // por si llegó otro mensaje mientras se respondía.
@@ -59,7 +59,7 @@ export async function runBot(job: { tenantId: string; conversationId: string }, 
   }
 }
 
-type Round = { tenantId: string; conversationId: string; cfg: NonNullable<Awaited<ReturnType<typeof db.botConfig.findUnique>>>; tenantName: string; planLimit: number };
+type Round = { tenantId: string; conversationId: string; cfg: NonNullable<Awaited<ReturnType<typeof db.botConfig.findUnique>>>; tenantName: string; planLimit: number; modules: unknown };
 
 async function oneRound(r: Round, deps: BotDeps, clock: () => Date): Promise<BotOutcome> {
   const { tenantId, conversationId, cfg } = r;
@@ -130,7 +130,7 @@ async function oneRound(r: Round, deps: BotDeps, clock: () => Date): Promise<Bot
 
   try {
     for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-      const res = await ai.complete({ system, messages, tools: TOOL_DEFS });
+      const res = await ai.complete({ system, messages, tools: toolDefsFor(r.modules) });
       inTokens += res.inputTokens; outTokens += res.outputTokens; model = res.model || model;
       if (res.stopReason === "refusal") { handoffReason = "La IA rechazó la solicitud por sus filtros de seguridad"; break; }
       if (res.stopReason === "tool_use") {

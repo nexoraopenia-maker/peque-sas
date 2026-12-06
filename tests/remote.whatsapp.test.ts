@@ -51,8 +51,8 @@ run("Fase 11: WhatsApp Meta Cloud API (Turso remoto)", () => {
     process.env.META_VERIFY_TOKEN = "token-global-de-prueba";
     process.env.APP_URL = "https://app.example.test";
     planId = (await db.plan.create({ data: { name: tag, modules: [] } })).id;
-    A = (await db.tenant.create({ data: { name: `${tag}-A`, businessType: "t", planId, modules: ["WHATSAPP"], portalEnabled: true, portalCode: PORTAL } })).id;
-    B = (await db.tenant.create({ data: { name: `${tag}-B`, businessType: "t", planId, modules: ["WHATSAPP"] } })).id;
+    A = (await db.tenant.create({ data: { name: `${tag}-A`, businessType: "t", planId, modules: ["WHATSAPP", "PARENT_PORTAL", "RESERVATIONS"], portalEnabled: true, portalCode: PORTAL } })).id;
+    B = (await db.tenant.create({ data: { name: `${tag}-B`, businessType: "t", planId, modules: ["WHATSAPP", "RESERVATIONS"] } })).id;
     staff = (await db.user.create({ data: { email: `${tag}@example.test`, name: "s", role: "OWNER", tenantId: A, passwordHash: "x" } })).id;
     childA = (await db.child.create({ data: { tenantId: A, fullName: "Niño WA" } })).id;
     guardianA = (await db.guardian.create({ data: { tenantId: A, fullName: "Madre WA", dni: "71000001", phone: "987654321", phoneDigits: "987654321" } })).id;
@@ -301,7 +301,7 @@ run("Fase 11: WhatsApp Meta Cloud API (Turso remoto)", () => {
 
   it("reglas de envío: sin configuración, teléfono inválido, texto fuera de ventana, plantilla sin ventana", async () => {
     const m = graphMock();
-    const noCfg = await db.tenant.create({ data: { name: `${tag}-C`, businessType: "t", planId, modules: ["WHATSAPP"] } });
+    const noCfg = await db.tenant.create({ data: { name: `${tag}-C`, businessType: "t", planId, modules: ["WHATSAPP", "PARENT_PORTAL"] } });
     expect(await deliver({ tenantId: noCfg.id, to: "987654321", purpose: "MANUAL", text: "x", fetchImpl: m.impl })).toEqual({ ok: false, reason: "NOT_CONFIGURED" });
     await db.tenant.delete({ where: { id: noCfg.id } });
     expect(await deliver({ tenantId: A, to: "123", purpose: "MANUAL", text: "x", fetchImpl: m.impl })).toEqual({ ok: false, reason: "INVALID_PHONE" });

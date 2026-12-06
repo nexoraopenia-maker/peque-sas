@@ -13,7 +13,7 @@ const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;
 const tag = `__sa_${Date.now()}`;
 let planA = "", planBig = "", A = "", B = "", SA = "", SAoff = "", ownA = "", ownB = "", seq = 0;
 const created: string[] = [];           // tenants demo creados por las pruebas
-const demoIn = (over: Record<string, unknown> = {}) => ({ name: `${tag} Demo ${++seq}`, businessType: "ludoteca_guarderia", adminEmail: `${tag}-adm${seq}@example.test`, adminName: "Admin Demo", modules: ["PLAYGROUND", "DAYCARE"], expiresAt: limaDate(new Date(Date.now() + 10 * 86_400_000)), ...over });
+const demoIn = (over: Record<string, unknown> = {}) => ({ name: `${tag} Demo ${++seq}`, businessType: "ludoteca_guarderia", adminEmail: `${tag}-adm${seq}@example.test`, adminName: "Admin Demo", modules: ["PLAYGROUND", "DAYCARE", "INVENTORY", "RESERVATIONS"], expiresAt: limaDate(new Date(Date.now() + 10 * 86_400_000)), ...over });
 const mkUser = (email: string, role: "OWNER" | "ADMIN" | "SUPERADMIN" | "RECEPTION", tenantId: string | null, extra: Record<string, unknown> = {}) =>
   db.user.create({ data: { email: `${tag}-${email}@example.test`, name: email, role, tenantId, passwordHash: "x", mustChangePassword: false, ...extra } });
 
@@ -124,7 +124,7 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     const r = await createDemoTenant(SA, input);
     created.push(r.tenantId);
     const t = await db.tenant.findFirstOrThrow({ where: { id: r.tenantId }, include: { plan: true } });
-    expect(t).toMatchObject({ status: "DEMO", provisionedById: SA, modules: ["PLAYGROUND", "DAYCARE"] });
+    expect(t).toMatchObject({ status: "DEMO", provisionedById: SA, modules: ["PLAYGROUND", "DAYCARE", "INVENTORY", "RESERVATIONS"] });
     expect(t.plan).toMatchObject({ isDemo: true, maxUsers: 4, storageMb: 200, botMonthlyReplies: 300, whatsappEnabled: false });   // se deriva del módulo WHATSAPP
     expect(t.demoExpiresAt!.getTime()).toBeGreaterThan(Date.now());
     const users = await db.user.findMany({ where: { tenantId: r.tenantId }, orderBy: { role: "asc" } });
@@ -148,9 +148,9 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
   }, 240000);
 
   it("demo: solo crea lo de los módulos elegidos, genera contraseña si no se da y valida la entrada sin dejar residuos", async () => {
-    const r = await createDemoTenant(SA, demoIn({ modules: ["WHATSAPP"], maxUsers: 3 }));
+    const r = await createDemoTenant(SA, demoIn({ modules: ["WHATSAPP"], maxUsers: 3 })) /* sin INVENTORY ni PLAYGROUND ni DAYCARE: no se siembra nada de eso (Fase 3) */;
     created.push(r.tenantId);
-    expect([await db.enrollment.count({ where: { tenantId: r.tenantId } }), await db.playgroundRate.count({ where: { tenantId: r.tenantId } }), await db.product.count({ where: { tenantId: r.tenantId } })]).toEqual([0, 0, DEMO_PRODUCTS.length]);
+    expect([await db.enrollment.count({ where: { tenantId: r.tenantId } }), await db.playgroundRate.count({ where: { tenantId: r.tenantId } }), await db.product.count({ where: { tenantId: r.tenantId } })]).toEqual([0, 0, 0]);
     expect(r.credentials).toHaveLength(3); expect(r.credentials[0]!.password.length).toBeGreaterThanOrEqual(16);
     const plansBefore = await db.plan.count({ where: { name: { contains: tag } } }), tenantsBefore = await db.tenant.count({ where: { name: { startsWith: `${tag} Demo` } } });
     const dup = demoIn({ adminEmail: r.credentials[0]!.email });

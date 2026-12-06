@@ -6,6 +6,7 @@ import { generateTempPassword, hashPassword } from "@/lib/auth/password";
 import { audit } from "@/lib/audit";
 import { limaDate } from "@/lib/utils/date";
 import { assertSuperAdmin } from "./service";
+import { auditModuleChanges } from "./modules";
 import {
   DEMO_EMPLOYEES, DEMO_FAMILIES, DEMO_FEE_CENTS, DEMO_PACKAGES, DEMO_PRODUCTS, DEMO_RATES, DEMO_SPACES, checkExpiry, demoDni, demoPhone, demoSchema, endOfLimaDay,
 } from "./pure";
@@ -40,8 +41,9 @@ export async function createDemoTenant(actorId: string, raw: unknown, now = new 
 
   try {
     await retryBusy(() => db.$transaction(async (tx: Tx) => {
-      const plan = await tx.plan.create({ data: { name: planName, modules, isDemo: true, maxUsers: d.maxUsers, storageMb: d.storageMb, botMonthlyReplies: d.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: d.automationsEnabled, reportsEnabled: true }, select: { id: true } });
+      const plan = await tx.plan.create({ data: { name: planName, modules, isDemo: true, maxUsers: d.maxUsers, storageMb: d.storageMb, botMonthlyReplies: d.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: modules.includes("AUTOMATIONS"), reportsEnabled: modules.includes("REPORTS") }, select: { id: true } });
       await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "DEMO", planId: plan.id, modules, demoExpiresAt: endOfLimaDay(d.expiresAt), provisionedById: actorId } });
+      await auditModuleChanges(tx, { tenantId, actorId, before: [], after: modules, source: "demo" });
       await tx.user.createMany({ data: staff.map((s, i) => ({ tenantId, email: s.email, name: s.name, role: s.role, passwordHash: hashes[i]!, mustChangePassword: true })) });
       const creator = (await tx.user.findFirstOrThrow({ where: { tenantId, role: "OWNER" }, select: { id: true } })).id;
 
@@ -50,14 +52,14 @@ export async function createDemoTenant(actorId: string, raw: unknown, now = new 
       await tx.child.createMany({ data: DEMO_FAMILIES.map((f, i) => ({ id: cIds[i]!, tenantId, fullName: f.child, birthDate: new Date(`${f.birth}T12:00:00-05:00`), allergies: f.allergy })) });
       await tx.childGuardian.createMany({ data: DEMO_FAMILIES.map((_, i) => ({ tenantId, childId: cIds[i]!, guardianId: gIds[i]!, relationship: "Apoderado", canPickup: true, isEmergencyContact: true })) });
       counts.families = DEMO_FAMILIES.length;
-      await tx.product.createMany({ data: DEMO_PRODUCTS.map((x) => ({ tenantId, ...x })) });
-      counts.products = DEMO_PRODUCTS.length;
+      // Los datos de ejemplo siguen a los módulos: no se siembra lo que el cliente no tiene
+      if (has("INVENTORY")) { await tx.product.createMany({ data: DEMO_PRODUCTS.map((x) => ({ tenantId, ...x })) }); counts.products = DEMO_PRODUCTS.length; }
       if (has("PLAYGROUND")) {
         await tx.playgroundRate.createMany({ data: DEMO_RATES.map((r) => ({ tenantId, ...r })) });
         await tx.prepaidPackage.createMany({ data: DEMO_PACKAGES.map((x) => ({ tenantId, ...x })) });
-        await tx.reservationSpace.createMany({ data: DEMO_SPACES.map((s) => ({ tenantId, ...s })) });
-        counts.rates = DEMO_RATES.length; counts.packages = DEMO_PACKAGES.length; counts.spaces = DEMO_SPACES.length;
+        counts.rates = DEMO_RATES.length; counts.packages = DEMO_PACKAGES.length;
       }
+      if (has("RESERVATIONS")) { await tx.reservationSpace.createMany({ data: DEMO_SPACES.map((s) => ({ tenantId, ...s })) }); counts.spaces = DEMO_SPACES.length; }
       if (has("DAYCARE")) {
         await tx.enrollment.createMany({ data: [0, 1, 2].map((i) => ({ tenantId, childId: cIds[i]!, schoolYear: year, startDate: `${year}-01-01`, monthlyFeeCents: DEMO_FEE_CENTS, createdById: creator })) });
         counts.enrollments = 3;

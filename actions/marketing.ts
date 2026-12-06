@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, requireModule } from "@/lib/rbac";
 import { done, doneOk } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 import { parseSoles } from "@/lib/billing/money";
@@ -117,6 +117,7 @@ export async function cancelCampaignAction(form: FormData) {
 
 /** Consentimiento comercial registrado por el personal: exige constancia de cómo se obtuvo (Ley 29733). */
 export async function setConsentAction(form: FormData) {
+  await requireModule("MARKETING");
   const { user, tenantId } = await requirePermission("families:write");
   const guardianId = String(form.get("guardianId") ?? ""), granted = form.get("granted") === "1";
   const back = String(form.get("back") ?? "/families").startsWith("/") ? String(form.get("back") ?? "/families") : "/families";

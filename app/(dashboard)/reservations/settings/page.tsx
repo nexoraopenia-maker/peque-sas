@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/rbac";
+import { requireModule, requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { limaDate } from "@/lib/utils/date";
 import { createBlockAction, createSpaceAction, deleteBlockAction } from "@/actions/reservations";
@@ -11,6 +11,7 @@ import { Field } from "@/components/ui/field";
 export const dynamic = "force-dynamic";
 
 export default async function ReservationSettingsPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
+  await requireModule("RESERVATIONS");
   const { tenantId } = await requirePermission("settings:limited");
   const { e } = await searchParams;
   const tdb = tenantDb(tenantId);

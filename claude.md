@@ -554,6 +554,8 @@ auditado. No acceder innecesariamente a información privada de menores.
 
 ## 22. Planes y suscripciones SaaS
 
+**Módulos por cliente (Fase 3).** Cada establecimiento tiene una lista de módulos activos (`Tenant.modules`): ludoteca, guardería, pizarra, mensualidades, reservas y eventos, inventario y ventas, gastos, reportes, comprobantes SUNAT, marketing, WhatsApp, automatizaciones, portal de padres y trabajadores. Dashboard, familias y caja son núcleo. Las dependencias (Pizarra y Mensualidades requieren Guardería; Automatizaciones requiere WhatsApp) se validan en servidor. Todo permiso que pertenezca a un módulo exige también ese módulo (`PERMISSION_MODULE`), de modo que lo no contratado recibe 403 real. Los cambios los hace solo el SuperAdmin y quedan auditados módulo por módulo.
+
 Cada plan define módulos, usuarios, establecimientos, almacenamiento,
 WhatsApp, automatizaciones y reportes.
 

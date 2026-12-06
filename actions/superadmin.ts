@@ -6,6 +6,8 @@ import { changeTenantPlan, createPlan, reactivateTenant, resetOwnerPassword, set
 import { confirmReportedPayment, registerPayment, rejectReportedPayment } from "@/lib/subscriptions/service";
 import { createDemoTenant, type DemoResult } from "@/lib/superadmin/demo";
 import { createClient, reissueOwnerInvite, type ClientResult } from "@/lib/superadmin/onboarding";
+import { setTenantModules } from "@/lib/superadmin/modules";
+import { moduleLabel } from "@/lib/plans/modules";
 import { MODULE_KEYS } from "@/lib/superadmin/pure";
 import { done, doneOk } from "@/lib/utils/flow";
 
@@ -42,7 +44,7 @@ export async function createPlanAction(form: FormData) {
   const admin = await requireSuperAdmin();
   await guard(DASH, () => createPlan({ actorId: admin.id, raw: {
     name: text(form, "name"), modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), maxUsers: text(form, "maxUsers"), storageMb: text(form, "storageMb"),
-    botMonthlyReplies: text(form, "botMonthlyReplies"), price: text(form, "price") || "0", billingPeriodDays: text(form, "billingPeriodDays") || "30", automationsEnabled: form.get("automationsEnabled") === "on", reportsEnabled: form.get("reportsEnabled") === "on",
+    botMonthlyReplies: text(form, "botMonthlyReplies"), price: text(form, "price") || "0", billingPeriodDays: text(form, "billingPeriodDays") || "30",
   } }));
   revalidatePath(DASH); doneOk(DASH, "Plan creado");
 }
@@ -80,7 +82,7 @@ export async function createDemoAction(_p: DemoState, form: FormData): Promise<D
     const created = await createDemoTenant(admin.id, {
       name: text(form, "name"), businessType: text(form, "businessType"), adminEmail: text(form, "adminEmail"), adminName: text(form, "adminName"), password: text(form, "password"),
       modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), expiresAt: text(form, "expiresAt"), maxUsers: text(form, "maxUsers"),
-      storageMb: text(form, "storageMb"), botMonthlyReplies: text(form, "botMonthlyReplies"), whatsappEnabled: form.get("whatsappEnabled") === "on", automationsEnabled: form.get("automationsEnabled") === "on",
+      storageMb: text(form, "storageMb"), botMonthlyReplies: text(form, "botMonthlyReplies"),
     });
     revalidatePath(DASH);
     return { created };
@@ -113,4 +115,13 @@ export async function reissueInviteAction(_p: InviteState, form: FormData): Prom
   const admin = await requireSuperAdmin();
   try { return { invite: await reissueOwnerInvite(admin.id, id(form)) }; }
   catch (e) { if (e instanceof BillingError) return { error: e.message }; throw e; }
+}
+
+/** Guarda los módulos del cliente (conjunto final marcado en el panel). Las dependencias se validan en el servidor con mensajes claros. */
+export async function setTenantModulesAction(form: FormData) {
+  const admin = await requireSuperAdmin(); const t = id(form);
+  const r = await guard(detail(t), () => setTenantModules({ actorId: admin.id, tenantId: t, modules: form.getAll("modules").map(String), source: "panel" }));
+  revalidatePath(DASH); revalidatePath(detail(t));
+  const parts = [r.enabled.length ? `Activados: ${r.enabled.map(moduleLabel).join(", ")}` : "", r.disabled.length ? `Desactivados: ${r.disabled.map(moduleLabel).join(", ")}` : ""].filter(Boolean);
+  doneOk(detail(t), `Módulos actualizados. ${parts.join(". ")}.`);
 }

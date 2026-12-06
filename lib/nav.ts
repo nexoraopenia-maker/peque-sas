@@ -1,5 +1,5 @@
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
-import { hasPermission, type Role, type Permission } from "@/lib/rbac/permissions";
+import { tenantCan, type Role, type Permission } from "@/lib/rbac/permissions";
 import type { Feature } from "@/lib/plans/pure";
 
 /**
@@ -21,10 +21,10 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", group: "operacion", accent: "playground", perm: "dashboard:view" },
   { href: "/playground", label: "Ludoteca", icon: "playground", group: "operacion", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
-  { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "DAYCARE" },
-  { href: "/reservations", label: "Reservas", icon: "reservations", group: "operacion", accent: "reservations", perm: "reservations:read" },
+  { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "TEACHER_BOARD" },
+  { href: "/reservations", label: "Reservas", icon: "reservations", group: "operacion", accent: "reservations", perm: "reservations:read", module: "RESERVATIONS" },
   { href: "/cash-register", label: "Caja", icon: "cash", group: "finanzas", accent: "cash", perm: "cash:use" },
-  { href: "/subscriptions", label: "Mensualidades", icon: "invoices", group: "finanzas", accent: "cash", perm: "cash:use", module: "DAYCARE" },
+  { href: "/subscriptions", label: "Mensualidades", icon: "invoices", group: "finanzas", accent: "cash", perm: "cash:use", module: "SUBSCRIPTIONS" },
   { href: "/expenses", label: "Gastos", icon: "expenses", group: "finanzas", accent: "cash", perm: "expenses:record" },
   { href: "/products", label: "Inventario", icon: "inventory", group: "finanzas", accent: "cash", perm: "inventory:manage" },
   { href: "/reports", label: "Reportes", icon: "reports", group: "finanzas", accent: "cash", perm: "reports:view", feature: "REPORTS" },
@@ -35,7 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/settings/whatsapp", label: "WhatsApp", icon: "whatsapp", group: "configuracion", accent: "settings", perm: "whatsapp:configure", feature: "WHATSAPP" },
   { href: "/settings/whatsapp/bot", label: "Chatbot", icon: "bot", group: "configuracion", accent: "settings", perm: "whatsapp:configure", feature: "WHATSAPP" },
   { href: "/settings/sunat", label: "Facturación SUNAT", icon: "sunat", group: "configuracion", accent: "settings", perm: "settings:manage", feature: "SUNAT" },
-  { href: "/settings/portal", label: "Portal de padres", icon: "portal", group: "configuracion", accent: "settings", perm: "settings:limited" },
+  { href: "/settings/portal", label: "Portal de padres", icon: "portal", group: "configuracion", accent: "settings", perm: "settings:limited", module: "PARENT_PORTAL" },
   { href: "/settings/users", label: "Trabajadores", icon: "users", group: "configuracion", accent: "settings", perm: "users:manage" },
   { href: "/billing", label: "Suscripción", icon: "billing", group: "configuracion", accent: "settings", perm: "settings:manage" },
 ];
@@ -43,7 +43,8 @@ export const NAV_ITEMS: NavItem[] = [
 export type NavContext = { role: Role; modules: unknown; features: Record<Feature, boolean> };
 
 export function allowedItems(ctx: NavContext, items: NavItem[] = NAV_ITEMS): NavItem[] {
-  return items.filter((i) => hasPermission(ctx.role, i.perm) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.feature || ctx.features[i.feature]));
+  // rol + módulo del permiso (tenantCan) + módulo propio del elemento (para permisos compartidos, p. ej. «settings:limited»)
+  return items.filter((i) => tenantCan(ctx.role, ctx.modules, i.perm) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.feature || ctx.features[i.feature]));
 }
 
 /** Secciones con sus enlaces permitidos; las secciones vacías no se muestran. */

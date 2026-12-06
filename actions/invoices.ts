@@ -10,7 +10,7 @@ import { done } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 
 export async function generateInvoicesAction(form: FormData) {
-  await requireModule("DAYCARE");
+  await requireModule("SUBSCRIPTIONS");
   const { user, tenantId } = await requirePermission("daycare:manage");
   const period = String(form.get("period") ?? "");
   if (!isMonthString(period)) done("/subscriptions", "Periodo inválido");
@@ -21,7 +21,7 @@ export async function generateInvoicesAction(form: FormData) {
 }
 
 export async function payInvoiceAction(form: FormData) {
-  await requireModule("DAYCARE");
+  await requireModule("SUBSCRIPTIONS");
   const { user, tenantId } = await requirePermission("cash:use");
   const pay = parsePayment(form);
   if ("error" in pay) done("/subscriptions", pay.error);

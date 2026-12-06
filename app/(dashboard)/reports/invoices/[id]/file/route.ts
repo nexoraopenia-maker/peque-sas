@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { getCurrentUser, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { docNumber } from "@/lib/sunat/pure";
 
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return new Response("No autenticado", { status: 401 });
-  if (user.role === "SUPERADMIN" || !user.tenantId || !hasPermission(user.role, "sunat:issue")) return new Response("No autorizado", { status: 403 });
+  if (!userCan(user, "sunat:issue")) return new Response("No autorizado", { status: 403 });
   const kind = z.enum(["pdf", "xml"]).safeParse(new URL(req.url).searchParams.get("kind"));
   if (!kind.success) return new Response("Parámetros inválidos", { status: 400 });
   const { id } = await ctx.params;

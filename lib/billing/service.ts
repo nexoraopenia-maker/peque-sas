@@ -5,6 +5,7 @@ import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { buildSplit, cashDifference, expectedCash, splitTotal, type Method, type Split } from "./money";
 import { settleTime } from "./money";
 import { extraMinutes } from "@/lib/playground/time";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { baseRateDescription } from "@/lib/playground/extend-pure";
 
 
@@ -140,7 +141,10 @@ async function createSaleWithPromos(tx: Tx, p: {
 }): Promise<{ saleId: string; totalCents: number }> {
   const now = p.now ?? new Date();
   const subtotal = p.items.reduce((n, x) => n + x.totalCents, 0);
-  const plan = await preparePromos(tx, { tenantId: p.tenantId, subtotalCents: subtotal, input: { ...p.promo, childId: p.childId ?? null, preferredGuardianId: p.preferredGuardianId ?? null }, now });
+  // Cupones, canje y puntos son del módulo «Marketing y fidelización» (Fase 3): sin él se rechaza lo que se intente usar y no se acreditan puntos
+  const marketing = tenantHasModule((await tx.tenant.findFirst({ where: { id: p.tenantId }, select: { modules: true } }))?.modules, "MARKETING");
+  if (!marketing && (p.promo?.couponCode?.trim() || (p.promo?.redeemPoints ?? 0) > 0 || p.promo?.guardianLookup?.trim())) throw new BillingError("Los cupones y puntos de fidelización no están activos para este establecimiento");
+  const plan = await preparePromos(tx, { tenantId: p.tenantId, subtotalCents: subtotal, input: marketing ? { ...p.promo, childId: p.childId ?? null, preferredGuardianId: p.preferredGuardianId ?? null } : {}, now });
   const total = subtotal - plan.discountCents;
   const earned = plan.guardianId ? pointsForPayment(total, plan.cfg) : 0;
   const saleId = await insertSale(tx, {

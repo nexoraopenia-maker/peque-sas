@@ -37,6 +37,11 @@ export const TOOL_DEFS: AiTool[] = [
   { name: "handoff_to_human", description: "Pasa la conversación a una persona del equipo y detiene al bot. Úsala si no tienes el dato, hay un reclamo o una emergencia, o el cliente lo pide.", input_schema: { type: "object", properties: { reason: { type: "string", description: "Motivo breve" } }, required: ["reason"], additionalProperties: false }, strict: true },
 ];
 
+/** Herramientas que el bot puede usar según los módulos del establecimiento: sin «Reservas y eventos» no ofrece disponibilidad ni solicitudes de reserva. */
+export function toolDefsFor(modules: unknown) {
+  return TOOL_DEFS.filter((t) => !["check_availability", "request_reservation"].includes(t.name) || tenantHasModule(modules, "RESERVATIONS"));
+}
+
 const slot = z.object({ service: z.enum(SERVICES), date: z.string(), startTime: z.string(), endTime: z.string(), attendees: z.number().int() });
 const reserve = slot.extend({ contactName: z.string().trim().min(2).max(100), packageServiceId: z.string().max(64).optional(), notes: z.string().max(300).optional() });
 const handoffArgs = z.object({ reason: z.string().trim().max(200).default("Sin motivo") });
@@ -50,6 +55,9 @@ async function serviceOffered(tenantId: string, s: ReservationService) {
 
 export async function runTool(ctx: ToolCtx, name: string, input: unknown): Promise<ToolResult> {
   const { tenantId } = ctx;
+  if ((name === "check_availability" || name === "request_reservation") && !tenantHasModule((await db.tenant.findUnique({ where: { id: tenantId }, select: { modules: true } }))?.modules, "RESERVATIONS")) {
+    return bad("Las reservas no están habilitadas en este establecimiento. Usa handoff_to_human para que una persona atienda al cliente.");
+  }
   try {
     switch (name) {
       case "get_business_info": {

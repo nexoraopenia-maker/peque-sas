@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { retryBusy } from "@/lib/billing/service";
 import {
   CODE_TTL_MS, FAIL_WINDOW_MS, MAX_CODE_ATTEMPTS, MAX_FAILS_PER_IDENTIFIER, MAX_FAILS_PER_PORTAL, generateAccessCode, hashAccessCode,
@@ -15,8 +16,8 @@ export const GENERIC_LOGIN_ERROR = "Los datos o el código no son correctos, o e
 
 /** Staff: genera un código de un solo uso para un apoderado. Se muestra UNA vez; solo se guarda su HMAC. */
 export async function issueAccessCode(i: { tenantId: string; guardianId: string; createdById: string }) {
-  const tenant = await db.tenant.findUnique({ where: { id: i.tenantId }, select: { portalEnabled: true, portalCode: true } });
-  if (!tenant?.portalEnabled || !tenant.portalCode) throw new PortalError("El portal de padres no está habilitado para este establecimiento");
+  const tenant = await db.tenant.findUnique({ where: { id: i.tenantId }, select: { portalEnabled: true, portalCode: true, modules: true } });
+  if (!tenant?.portalEnabled || !tenant.portalCode || !tenantHasModule(tenant.modules, "PARENT_PORTAL")) throw new PortalError("El portal de padres no está habilitado para este establecimiento");
   const g = await db.guardian.findFirst({ where: { id: i.guardianId, tenantId: i.tenantId } });
   if (!g) throw new PortalError("Apoderado no encontrado");
   if (g.portalBlocked) throw new PortalError("El acceso de este apoderado está bloqueado");
@@ -63,7 +64,7 @@ export async function loginWithCode(i: { portalCode: string; identifier: string;
 
   if (!id || code.length !== 8 || portalCode.length < 6) return bad();
   const tenant = await db.tenant.findUnique({ where: { portalCode } });
-  if (!tenant || !tenant.portalEnabled || tenant.status === "SUSPENDED") return bad();
+  if (!tenant || !tenant.portalEnabled || tenant.status === "SUSPENDED" || !tenantHasModule(tenant.modules, "PARENT_PORTAL")) return bad();
 
   const guardians = await db.guardian.findMany({
     where: { tenantId: tenant.id, portalBlocked: false, ...(id.kind === "dni" ? { dni: id.value } : { phoneDigits: id.value }) },
@@ -93,7 +94,8 @@ export async function loginWithCode(i: { portalCode: string; identifier: string;
 export async function loadGuardian(t: GuardianToken) {
   const g = await db.guardian.findFirst({ where: { id: t.gid, tenantId: t.tid }, include: { tenant: true } });
   if (!g || g.portalBlocked || g.portalSessionVersion !== t.sv) return null;
-  if (!g.tenant.portalEnabled || g.tenant.status === "SUSPENDED") return null;
+  // Sin el módulo «Portal de padres» (Fase 3) las sesiones abiertas dejan de servir en la siguiente petición
+  if (!g.tenant.portalEnabled || g.tenant.status === "SUSPENDED" || !tenantHasModule(g.tenant.modules, "PARENT_PORTAL")) return null;
   return g;
 }
 

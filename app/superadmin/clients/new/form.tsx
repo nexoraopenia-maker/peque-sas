@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { createClientAction } from "@/actions/superadmin";
-import { BUSINESS_TYPES, MODULE_KEYS, MODULE_LABEL } from "@/lib/superadmin/pure";
+import { BUSINESS_TYPES, MODULE_LABEL } from "@/lib/superadmin/pure";
+import { ModulePicker } from "@/components/superadmin/module-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -51,8 +52,8 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
         <Field label="Días de prueba" hint="Solo aplica a planes de pago."><Input name="trialDays" type="number" min={1} max={60} defaultValue={7} /></Field>
         <div className="space-y-1.5 sm:col-span-2">
           <p className="text-sm font-medium">Módulos</p>
-          <div className="flex flex-wrap gap-4 text-sm">{MODULE_KEYS.map((k) => <label key={k} className="flex items-center gap-2"><input type="checkbox" name="modules" value={k} /> {MODULE_LABEL[k]}</label>)}</div>
-          <p className="text-xs text-muted-foreground">Si no marcas ninguno se activan todos los del plan. No se pueden activar módulos que el plan no incluye.</p>
+          <ModulePicker initial={[]} />
+          <p className="text-xs text-muted-foreground">Si no marcas ninguno se activan todos los del plan. No se pueden activar módulos que el plan no incluye; las dependencias se validan al crear.</p>
         </div>
       </fieldset>
       {s?.error && <Alert tone="danger">{s.error}</Alert>}

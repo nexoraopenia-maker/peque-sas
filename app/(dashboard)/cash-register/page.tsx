@@ -8,7 +8,8 @@ import { openCashAction, posSaleAction } from "@/actions/cash";
 import { CloseCashForm } from "@/components/dashboard/close-cash-form";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ExpenseForm } from "@/components/dashboard/expense-form";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { tenantCan } from "@/lib/rbac/permissions";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { getCashierLimit } from "@/lib/expenses/service";
 import { PromoFields } from "@/components/dashboard/promo-fields";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
@@ -75,6 +76,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
             ))}
           </section>
 
+          {tenantHasModule(user.tenant?.modules, "INVENTORY") && (
           <section className="space-y-2">
             <h2 className="font-semibold">Venta de productos</h2>
             <form action={posSaleAction} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
@@ -86,11 +88,12 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
               <Button disabled={products.length === 0}>Cobrar</Button>
             </form>
           </section>
+          )}
 
-          {hasPermission(user.role, "expenses:record") && (
+          {tenantCan(user.role, user.tenant?.modules, "expenses:record") && (
             <section className="space-y-2">
               <h2 className="font-semibold">Gasto del turno</h2>
-              <ExpenseForm canManage={hasPermission(user.role, "expenses:manage")} back="/cash-register" limitCents={await getCashierLimit(tenantId)} />
+              <ExpenseForm canManage={tenantCan(user.role, user.tenant?.modules, "expenses:manage")} back="/cash-register" limitCents={await getCashierLimit(tenantId)} />
             </section>
           )}
 

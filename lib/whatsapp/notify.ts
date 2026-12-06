@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { formatSoles } from "@/lib/billing/money";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
@@ -76,7 +77,9 @@ export async function sendReminderClaimed(i: { tenantId: string; reservationId: 
 /** Cron diario: recordatorios de las reservas de MAÑANA (hora de Lima) con teléfono de contacto, en cada establecimiento con WhatsApp activo. */
 export async function runReservationReminders(now = new Date(), fetchImpl?: Fetch) {
   const date = addDays(limaDate(now), 1);
-  const tenants = await db.whatsAppConfig.findMany({ where: { enabled: true }, select: { tenantId: true } });
+  const all = await db.whatsAppConfig.findMany({ where: { enabled: true }, select: { tenantId: true, tenant: { select: { modules: true } } } });
+  // Solo los establecimientos con los módulos «WhatsApp» y «Reservas y eventos» (Fase 3)
+  const tenants = all.filter((t) => tenantHasModule(t.tenant.modules, "WHATSAPP") && tenantHasModule(t.tenant.modules, "RESERVATIONS"));
   const out = { date, tenants: tenants.length, sent: 0, failed: 0, skipped: 0 };
   for (const t of tenants) {
     const list = await db.reservation.findMany({

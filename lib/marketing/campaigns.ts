@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { tenantHasModule } from "@/lib/plans/modules";
 import { retryBusy } from "@/lib/billing/service";
 import { deliver, loadActive, type Fetch } from "@/lib/whatsapp/service";
 import { limaDate } from "@/lib/utils/date";
@@ -148,7 +149,9 @@ export async function cancelCampaign(tenantId: string, id: string) {
 
 /** Tarea diaria: continúa las campañas que quedaron a medias. */
 export async function continueCampaigns(now = new Date(), fetchImpl?: Fetch) {
-  const sending = await db.campaign.findMany({ where: { status: "SENDING" }, select: { id: true, tenantId: true }, take: 20 });
+  const rows = await db.campaign.findMany({ where: { status: "SENDING" }, select: { id: true, tenantId: true, tenant: { select: { modules: true } } }, take: 20 });
+  // Solo continúan las campañas de establecimientos que siguen teniendo «Marketing» y «WhatsApp» (Fase 3: se pueden apagar en cualquier momento)
+  const sending = rows.filter((c) => tenantHasModule(c.tenant.modules, "MARKETING") && tenantHasModule(c.tenant.modules, "WHATSAPP"));
   let sent = 0;
   for (const c of sending) sent += (await sendBatch(c.tenantId, c.id, { now, fetchImpl })).sent;
   return { campaigns: sending.length, sent };

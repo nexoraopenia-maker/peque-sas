@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/rbac";
 import { getTenantDetail, listPlans } from "@/lib/superadmin/service";
-import { changePlanAction, confirmPaymentAction, reactivateTenantAction, registerPaymentAction, rejectPaymentAction, setDemoExpiryAction, suspendTenantAction } from "@/actions/superadmin";
+import { getModuleHistory } from "@/lib/superadmin/modules";
+import { moduleSet, moduleLabel, sortModules } from "@/lib/plans/modules";
+import { ModulePicker } from "@/components/superadmin/module-picker";
+import { Badge } from "@/components/ui/badge";
+import { changePlanAction, confirmPaymentAction, reactivateTenantAction, registerPaymentAction, rejectPaymentAction, setDemoExpiryAction, setTenantModulesAction, suspendTenantAction } from "@/actions/superadmin";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ResetOwnerForm } from "./reset-form";
 import { ReinviteForm } from "./reinvite-form";
@@ -16,11 +20,13 @@ const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "sh
 export default async function TenantDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {
   const admin = await requireSuperAdmin();
   const { id } = await params, q = await searchParams;
-  const [d, plans] = await Promise.all([getTenantDetail(admin.id, id), listPlans(admin.id)]);
+  const [d, plans, history] = await Promise.all([getTenantDetail(admin.id, id), listPlans(admin.id), getModuleHistory(admin.id, id)]);
   if (!d) notFound();
   const t = d.tenant;
   const expired = t.status === "DEMO" && t.demoExpiresAt && t.demoExpiresAt < new Date();
-  const modules = Array.isArray(t.modules) ? (t.modules as string[]).join(", ") : "—";
+  const active = sortModules(moduleSet(t.modules));
+  const modules = active.map(moduleLabel).join(", ") || "ninguno";
+  const planModules = sortModules(moduleSet(t.plan.modules));
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <p className="text-sm"><Link href="/superadmin/dashboard" className="underline">← Panel</Link></p>
@@ -37,6 +43,28 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       <section className="rounded-lg border border-border p-3 text-sm">
         <h2 className="mb-1 font-semibold">Usuarios</h2>
         {d.users.map((u) => <p key={u.id} className="flex flex-wrap justify-between gap-2"><span>{u.name} · {u.email}</span><span className="text-muted-foreground">{u.role}{u.isActive ? "" : " · inactivo"}{u.mustChangePassword ? " · cambio de contraseña pendiente" : ""}</span></p>)}
+      </section>
+
+      <section aria-labelledby="mods" className="space-y-3 rounded-lg border border-border p-4 text-sm">
+        <h2 id="mods" className="text-base font-semibold">Módulos del cliente</h2>
+        <p className="text-muted-foreground">Lo que el cliente ve y puede usar. Al desactivar un módulo se oculta del menú y el servidor responde 403, pero <b>los datos se conservan</b>: al volver a activarlo todo sigue ahí. El cambio rige desde la siguiente petición del cliente. Núcleo siempre activo: dashboard, familias y caja.</p>
+        <form action={setTenantModulesAction} className="space-y-3">
+          <input type="hidden" name="tenantId" value={t.id} />
+          <ModulePicker initial={active} planModules={planModules} submitLabel="Guardar módulos" />
+        </form>
+        <div>
+          <h3 className="mb-1 font-medium">Historial de módulos</h3>
+          {history.length === 0 ? <p className="text-muted-foreground">Sin cambios registrados.</p> : (
+            <ul className="divide-y divide-border rounded-lg border border-border" aria-label="Historial de módulos">
+              {history.map((h, i) => (
+                <li key={i} className="flex flex-wrap items-center justify-between gap-2 p-2">
+                  <span><Badge tone={h.action === "enable" ? "success" : "warning"}>{h.action === "enable" ? "Activó" : "Desactivó"}</Badge> <b>{h.label}</b> · {h.actor}</span>
+                  <span className="text-muted-foreground">{when(h.at)} · {h.source === "plan" ? "por cambio de plan" : h.source === "alta" || h.source === "demo" ? "al crear la cuenta" : "desde el panel"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <section className="flex flex-wrap gap-3 rounded-lg border border-border p-3 text-sm">
@@ -56,6 +84,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
             {plans.filter((p) => p.id !== t.planId).map((p) => <option key={p.id} value={p.id}>{p.name}{p.isDemo ? " (demo)" : ""}</option>)}
           </select></Field>
           <Button size="sm" variant="outline">Cambiar plan</Button>
+          <span className="text-xs text-muted-foreground">Reemplaza los módulos por los del plan nuevo.</span>
         </form>
         {(t.plan.isDemo || t.demoExpiresAt) && (
           <form action={setDemoExpiryAction} className="flex flex-wrap items-center gap-2">

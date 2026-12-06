@@ -8,10 +8,10 @@ const randomIp = () => `10.${Math.floor(Math.random() * 250) + 1}.${Math.floor(M
 test.describe.configure({ mode: "serial" });
 test.beforeEach(async ({ context }) => { await context.setExtraHTTPHeaders({ "x-forwarded-for": randomIp() }); });
 
-async function login(page: Page) {
+async function login(page: Page, who: { email: string; password: string } = S().victim) {
   await page.goto("/login");
-  await page.getByLabel("Correo").fill(S().victim.email);
-  await page.getByLabel("Contraseña").fill(S().victim.password);
+  await page.getByLabel("Correo").fill(who.email);
+  await page.getByLabel("Contraseña").fill(who.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
@@ -88,6 +88,25 @@ test("(b) el buscador entiende apoderado, DNI, teléfono y tildes; marca a quien
   await expect(page.getByText(/Alerta médica o alergia:.*maní/)).toBeVisible();
   await page.getByRole("button", { name: "Cambiar menor" }).click();
   await expect(q).toBeVisible();
+});
+
+test("(c) extender tiempo: recepción, administrador y dueño pueden; las docentes no (ni ven el botón)", async ({ page }) => {
+  // Docente: ve a los niños en vivo (puede usar la ludoteca) pero NO el botón de extender
+  await login(page, S().teacher);
+  await page.goto("/playground/live");
+  const asTeacher = page.getByRole("listitem").filter({ hasText: "Mateo Quispe k000" });
+  await expect(asTeacher).toBeVisible();
+  await expect(asTeacher.getByRole("button", { name: "Extender tiempo" })).toHaveCount(0);
+  await expect(asTeacher.getByRole("button", { name: "Cobrar y dar salida" })).toHaveCount(0);   // tampoco cobra
+  // Recepción: sí
+  await page.context().clearCookies();
+  await login(page, S().reception);
+  await page.goto("/playground/live");
+  await expect(page.getByRole("listitem").filter({ hasText: "Mateo Quispe k000" }).getByRole("button", { name: "Extender tiempo" })).toBeVisible();
+  await page.context().clearCookies();
+  await login(page, S().victim);                                                 // administrador
+  await page.goto("/playground/live");
+  await expect(page.getByRole("listitem").filter({ hasText: "Mateo Quispe k000" }).getByRole("button", { name: "Extender tiempo" })).toBeVisible();
 });
 
 test("(c) extender tiempo recalcula el cobro de salida", async ({ page }) => {

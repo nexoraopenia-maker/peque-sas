@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const STATUS = { PENDING: "Pendiente", PAID: "Pagada", VOID: "Anulada" } as const;
 
 export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<{ e?: string; month?: string }> }) {
-  await requireModule("DAYCARE");
+  await requireModule("SUBSCRIPTIONS");
   const { user, tenantId } = await requirePermission("cash:use");
   const q = await searchParams;
   const month = q.month && isMonthString(q.month) ? q.month : limaDate().slice(0, 7);

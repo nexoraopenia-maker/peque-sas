@@ -71,7 +71,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
             <p className="text-sm text-muted-foreground">
               {c.guardians.map((g) => `${g.guardian.fullName}${g.guardian.phone ? ` · ${g.guardian.phone}` : ""}`).join(", ")}
             </p>
-            {hasPermission(user.role, "families:write") && user.tenant?.portalEnabled && (
+            {hasPermission(user.role, "families:write") && user.tenant?.portalEnabled && tenantHasModule(user.tenant?.modules, "PARENT_PORTAL") && (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="text-muted-foreground">Portal de padres:</p>
                 {c.guardians.map((g) => (
@@ -84,7 +84,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                 ))}
               </div>
             )}
-            {hasPermission(user.role, "families:write") && (
+            {hasPermission(user.role, "families:write") && tenantHasModule(user.tenant?.modules, "MARKETING") && (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="text-muted-foreground">Promociones por WhatsApp (consentimiento, Ley 29733):</p>
                 {c.guardians.map((g) => (

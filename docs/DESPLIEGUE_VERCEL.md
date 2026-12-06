@@ -59,6 +59,9 @@ Rota estos valores si alguna vez se mostraron en un chat, captura, log o reposit
    Mantén el `AUTH_SECRET` propio de desarrollo: las credenciales cifradas que `--from-db` copie quedarán ilegibles, que es lo deseado.
 3. Vercel → variables del entorno **Preview** y **Development**: apúntalas a la base de desarrollo (no a la de producción) para que las vistas previas de las ramas no escriban datos reales.
 
+## Migraciones pendientes en producción (Fases 2b y 3)
+Antes de desplegar el código de la rama, aplica **0018** (ampliaciones de tiempo) y **0019** (módulos por cliente) a cada base: `node --env-file=<archivo-de-esa-base> scripts/db-migrate.mjs --status` y luego sin `--status`. La 0019 es aditiva e idempotente: conserva lo que cada cliente usa hoy (ver `docs/AUDITORIA.md` §12). Sin ella, los clientes existentes quedarían sin los módulos nuevos y recibirían 403 en reservas, inventario, gastos, marketing, portal y trabajadores.
+
 ## Avisos conocidos de `npm audit` (no corregidos a propósito)
 `npm audit --omit=dev` muestra 3 vulnerabilidades altas en `effect` (ReDoS en `Schema.TemplateLiteral`), llegadas por `prisma` → `@prisma/config` (herramienta de línea de comandos, no parte de las peticiones de la app). La corrección automática baja Prisma a la versión 6, un cambio incompatible con este proyecto (Prisma 7), así que **se deja documentada y sin tocar** hasta que Prisma publique una versión corregida. Revisar con `npm audit` en cada fase.
 
