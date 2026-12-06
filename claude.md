@@ -145,6 +145,17 @@ céntimos (`Int`) y no en `Decimal`.
 
 No utilizar la base de desarrollo en producción.
 
+**Entornos de datos (obligatorio, decisión del 06/12/2026):**
+
+-   **Desarrollo local** (`.env.local`, ignorado por git): `TURSO_DATABASE_URL="file:./.dev/dev.db"` (SQLite local) o una base Turso de desarrollo
+    propia (nombre con `dev`, token propio). `AUTH_SECRET` y `CRON_SECRET` **distintos** de los de producción.
+-   **Producción**: la base Turso de producción y sus secretos viven solo en Vercel (y, como respaldo operativo, en `.env.prod.local`, ignorado
+    por git, que solo se pasa de forma explícita: `node --env-file=.env.prod.local scripts/db-migrate.mjs`). `.env.local` nunca apunta a producción.
+-   Clonar producción hacia desarrollo: `node --env-file=.env.prod.local scripts/db-clone.mjs <URL_DESTINO>` (solo lectura sobre el origen; no copia
+    credenciales cifradas, códigos del portal ni intentos de login).
+-   Las pruebas remotas (`npm run test:remote`) y de navegador (`npm run test:e2e`) crean y borran datos: `tests/support/guard-db.ts` las bloquea
+    si la base no es local o de desarrollo/pruebas. No fuerces `ALLOW_TESTS_ON_SHARED_DB=1` contra una base con clientes reales.
+
 ### Vercel
 
 Vercel alojará: - Aplicación Next.js. - Route Handlers. - Server

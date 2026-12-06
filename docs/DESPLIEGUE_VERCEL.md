@@ -46,7 +46,21 @@ Rota estos valores si alguna vez se mostraron en un chat, captura, log o reposit
 | Contraseña temporal del SuperAdmin | Cambiarla en el primer ingreso (el sistema lo exige) | — |
 | `RESEND_API_KEY`, `MERCADOPAGO_*`, `META_*`, `ANTHROPIC_API_KEY` | En el panel de cada proveedor | Rotar si alguna vez se compartieron |
 
-**Desarrollo y producción deben usar bases distintas con tokens distintos** (así lo exige `claude.md`). Si hoy comparten base, crea la de producción (§1), migra, y deja `.env.local` apuntando a una base de desarrollo propia: las pruebas remotas y las de navegador (`npm run test:remote`, `npm run test:e2e`) crean y borran datos con prefijo, pero **no deben ejecutarse contra una base con clientes reales**.
+## 2c. Desarrollo y producción separados (estado y cómo pasar a Turso de desarrollo)
+**Desarrollo y producción usan bases y secretos distintos** (`claude.md` §4). Estado actual:
+- `.env.local` → base **local** `file:./.dev/dev.db` (clon de producción sin credenciales), con `AUTH_SECRET` y `CRON_SECRET` propios. Las credenciales cifradas de producción no se copiaron (y con otro `AUTH_SECRET` serían ilegibles).
+- Los valores anteriores (producción) quedaron en `.env.prod.local` (ignorado por git). Úsalo **solo** de forma explícita, p. ej. `node --env-file=.env.prod.local scripts/db-migrate.mjs --status`. Tras rotar los secretos (§2b), actualiza ese archivo o bórralo y deja los valores solo en Vercel.
+- Las pruebas remotas y de navegador se niegan a correr contra una base que no sea local o de desarrollo/pruebas (`tests/support/guard-db.ts`).
+- **Migraciones nuevas**: aplícalas primero en desarrollo (`npm run db:migrate`) y luego en producción con `.env.prod.local`, **antes** de desplegar el código que las usa.
+
+**Pasar a una base Turso de desarrollo** (opcional; requiere tu cuenta de Turso, no se puede hacer sin tus credenciales):
+1. `turso db create peque-sas-dev --from-db <nombre-de-la-base-de-produccion> --location aws-us-east-1` (el nombre debe contener `dev`).
+2. `turso db tokens create peque-sas-dev` y en `.env.local`: `TURSO_DATABASE_URL="libsql://peque-sas-dev-….turso.io"`, `TURSO_AUTH_TOKEN="…"`.
+   Mantén el `AUTH_SECRET` propio de desarrollo: las credenciales cifradas que `--from-db` copie quedarán ilegibles, que es lo deseado.
+3. Vercel → variables del entorno **Preview** y **Development**: apúntalas a la base de desarrollo (no a la de producción) para que las vistas previas de las ramas no escriban datos reales.
+
+## Avisos conocidos de `npm audit` (no corregidos a propósito)
+`npm audit --omit=dev` muestra 3 vulnerabilidades altas en `effect` (ReDoS en `Schema.TemplateLiteral`), llegadas por `prisma` → `@prisma/config` (herramienta de línea de comandos, no parte de las peticiones de la app). La corrección automática baja Prisma a la versión 6, un cambio incompatible con este proyecto (Prisma 7), así que **se deja documentada y sin tocar** hasta que Prisma publique una versión corregida. Revisar con `npm audit` en cada fase.
 
 ## 3. Despliegue
 1. Repositorio: `.gitignore` ya excluye `.env*` (salvo `.env.example`), `.vercel` y `lib/generated`. Verifica con `git status` que no hay secretos antes de subir.

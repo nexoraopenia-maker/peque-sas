@@ -15,7 +15,9 @@
     "superadmin:create": "node --env-file=.env.local scripts/create-superadmin.mjs",
     "db:status": "node --env-file=.env.local scripts/db-migrate.mjs --status",
     "test:remote": "RUN_REMOTE_TESTS=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run remote --no-file-parallelism",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "db:clone": "node --env-file=.env.prod.local scripts/db-clone.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
@@ -43,11 +45,13 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
     "postcss": "^8.5.33",
     "prisma": "^7.10.1",
     "shadcn": "^4.23.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
+    "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   }
 }

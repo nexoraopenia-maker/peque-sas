@@ -15,3 +15,7 @@ lib/generated
 # Playwright
 test-results
 playwright-report
+
+.dev/
+*.db
+*.db-*

@@ -1,6 +1,7 @@
 import { createClient } from "@libsql/client";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
+import { assertSafeTestDb } from "../../tests/support/guard-db";
 
 // Acceso directo (SQL) a la base de desarrollo SOLO para sembrar y limpiar datos de prueba. Sin importar código de la app.
 try { process.loadEnvFile(".env.local"); } catch { /* en CI las variables ya están definidas */ }
@@ -8,6 +9,7 @@ export const client = () => {
   const url = process.env.TURSO_DATABASE_URL;
   if (!url) throw new Error("TURSO_DATABASE_URL no definida (.env.local)");
   if (!url.startsWith("libsql://") && !url.startsWith("file:")) throw new Error("URL de base de datos inesperada");
+  assertSafeTestDb(url); // nunca contra una base con clientes reales
   return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 };
 const now = () => new Date().toISOString();
