@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 
 /** Firma/verificación del JWT de sesión. Sin `server-only` para poder usarse también desde proxy.ts. */
 export const COOKIE = "pq_session";
-export type SessionPayload = { uid: string; sv: number; /** true solo si el usuario es SUPERADMIN (contexto administrativo separado) */ sa?: boolean };
+export type SessionPayload = { uid: string; sv: number; /** momento de emisión (segundos); identifica ESTA sesión concreta */ iat?: number; /** true solo si el usuario es SUPERADMIN (contexto administrativo separado) */ sa?: boolean };
 
 function key() {
   const secret = process.env.AUTH_SECRET;
@@ -19,7 +19,7 @@ export async function verifyToken(token: string | undefined): Promise<SessionPay
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     if (typeof payload.uid !== "string" || typeof payload.sv !== "number") return null;
-    return { uid: payload.uid, sv: payload.sv, sa: payload.sa === true };
+    return { uid: payload.uid, sv: payload.sv, sa: payload.sa === true, iat: typeof payload.iat === "number" ? payload.iat : undefined };
   } catch {
     return null;
   }

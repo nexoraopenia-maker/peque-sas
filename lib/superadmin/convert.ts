@@ -1,0 +1,121 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
+import { audit } from "@/lib/audit";
+import { syncSubscription } from "@/lib/subscriptions/service";
+import { moduleSet } from "@/lib/plans/modules";
+import { assertSuperAdmin } from "./service";
+import { DEMO_EMAIL_DOMAIN, isDemoChildName, isDemoGuardian, isDemoProduct, isDemoStaff, type PurgeCounts } from "./convert-pure";
+import { DEMO_PRODUCTS } from "./pure";
+
+/**
+ * Convertir una demo en cuenta real (Fase 4). Se CONSERVA toda la configuración (módulos, tarifas, paquetes de cuponera, espacios, ajustes y el
+ * propietario con su contraseña) y se BORRAN solo los datos ficticios que sembró la demo: sus familias de ejemplo y todo lo que cuelga de ellas,
+ * sus productos de ejemplo y sus usuarios de ejemplo. Se identifican con varias marcas a la vez (ver convert-pure.ts) para no tocar jamás algo real
+ * (una familia creada a mano, un producto propio…). Todo ocurre en UNA transacción: o queda completo o no cambia nada.
+ */
+const TX = { maxWait: 10_000, timeout: 120_000 } as const;
+type Q = Pick<Tx, "guardian" | "child" | "childGuardian" | "product" | "user" | "$queryRaw">;
+
+async function findDemoData(q: Q, tenantId: string) {
+  const g = (await q.guardian.findMany({ where: { tenantId, fullName: { endsWith: " (demo)" }, dni: { startsWith: "0000" } }, select: { id: true, fullName: true, dni: true } })).filter(isDemoGuardian);
+  const gIds = new Set(g.map((x) => x.id));
+  const cand = (await q.child.findMany({ where: { tenantId, fullName: { endsWith: " (demo)" } }, select: { id: true, fullName: true } })).filter((c) => isDemoChildName(c.fullName));
+  const links = await q.childGuardian.findMany({ where: { tenantId, OR: [{ childId: { in: cand.map((c) => c.id) } }, { guardianId: { in: [...gIds] } }] }, select: { childId: true, guardianId: true } });
+  // Un menor se borra solo si TODOS sus apoderados son de ejemplo; un apoderado, solo si TODOS sus menores se borran (lo mezclado con algo real se conserva)
+  const childLinks = new Map<string, string[]>();
+  for (const l of links) childLinks.set(l.childId, [...(childLinks.get(l.childId) ?? []), l.guardianId]);
+  const kids = cand.filter((c) => { const ls = childLinks.get(c.id) ?? []; return ls.length > 0 && ls.every((gid) => gIds.has(gid)); });
+  const kidIds = new Set(kids.map((c) => c.id));
+  const gKids = new Map<string, string[]>();
+  for (const l of links) gKids.set(l.guardianId, [...(gKids.get(l.guardianId) ?? []), l.childId]);
+  const guardians = g.filter((x) => (gKids.get(x.id) ?? []).every((cid) => kidIds.has(cid)));
+  const products = (await q.product.findMany({ where: { tenantId, sku: { in: DEMO_PRODUCTS.map((d) => d.sku) } }, select: { id: true, sku: true, name: true } })).filter(isDemoProduct);
+  const staff = (await q.user.findMany({ where: { tenantId, email: { endsWith: DEMO_EMAIL_DOMAIN } }, select: { id: true, email: true, role: true } })).filter(isDemoStaff);
+  return { childIds: kids.map((c) => c.id), guardianIds: guardians.map((x) => x.id), productIds: products.map((p) => p.id), staff };
+}
+
+export type DemoPreview = PurgeCounts & { kept: { rates: number; packages: number; spaces: number; modules: number } };
+
+/** Qué se borraría y qué se conserva (sin cambiar nada): para la pantalla de confirmación. */
+export async function previewDemoConversion(actorId: string, tenantId: string): Promise<DemoPreview> {
+  await assertSuperAdmin(actorId);
+  const d = await findDemoData(db, tenantId);
+  const kids = { in: d.childIds };
+  const [sessions, att, enr, inv, logs, ledger, sales, resv, rates, packages, spaces, t] = await Promise.all([
+    db.playgroundSession.count({ where: { tenantId, childId: kids } }), db.daycareAttendance.count({ where: { tenantId, childId: kids } }), db.enrollment.count({ where: { tenantId, childId: kids } }),
+    db.daycareInvoice.count({ where: { tenantId, childId: kids } }), db.daycareLog.count({ where: { tenantId, childId: kids } }), db.prepaidLedger.count({ where: { tenantId, childId: kids } }),
+    db.sale.count({ where: { tenantId, childId: kids } }), db.reservation.count({ where: { tenantId, childId: kids } }),
+    db.playgroundRate.count({ where: { tenantId } }), db.prepaidPackage.count({ where: { tenantId } }), db.reservationSpace.count({ where: { tenantId } }),
+    db.tenant.findFirst({ where: { id: tenantId }, select: { modules: true } }),
+  ]);
+  return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: d.staff.length, activity: sessions + att + enr + inv + logs + ledger + sales + resv, kept: { rates, packages, spaces, modules: moduleSet(t?.modules).size } };
+}
+
+async function userReferenced(tx: Tx, id: string): Promise<boolean> {
+  const r = await tx.$queryRaw<{ n: number | bigint }[]>`SELECT (
+      (SELECT COUNT(*) FROM "StockMovement" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "PlaygroundSession" WHERE "checkedInById" = ${id} OR "checkedOutById" = ${id}) +
+      (SELECT COUNT(*) FROM "AuthorizedPickup" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "PlaygroundIncident" WHERE "reportedById" = ${id}) +
+      (SELECT COUNT(*) FROM "PlaygroundExtension" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "UserInvite" WHERE "userId" = ${id}) +
+      (SELECT COUNT(*) FROM "Impersonation" WHERE "targetUserId" = ${id})) AS n`;
+  return Number(r[0]?.n ?? 0) > 0;
+}
+
+export type ConvertResult = PurgeCounts & { deactivatedStaff: number; planName: string };
+
+export async function convertDemoToReal(i: { actorId: string; tenantId: string; planId: string; now?: Date }): Promise<ConvertResult> {
+  await assertSuperAdmin(i.actorId);
+  const now = i.now ?? new Date();
+  const out = await retryBusy(() => db.$transaction(async (tx: Tx) => {
+    const t = await tx.tenant.findFirst({ where: { id: i.tenantId }, include: { plan: true } });
+    if (!t) throw new BillingError("Establecimiento no encontrado");
+    if (!t.plan.isDemo && t.status !== "DEMO") throw new BillingError("Este establecimiento ya es una cuenta real");
+    if (t.status === "SUSPENDED") throw new BillingError("El establecimiento está suspendido: reactívalo antes de convertirlo");
+    const plan = await tx.plan.findFirst({ where: { id: i.planId } });
+    if (!plan || plan.isDemo) throw new BillingError("Elige un plan comercial para la cuenta real");
+    const d = await findDemoData(tx, t.id);
+    const keepStaff = await tx.user.count({ where: { tenantId: t.id, isActive: true, id: { notIn: d.staff.map((s) => s.id) } } });
+    if (keepStaff > plan.maxUsers) throw new BillingError(`El plan admite ${plan.maxUsers} usuarios y el establecimiento conservará ${keepStaff}: elige otro plan o desactiva usuarios`);
+
+    const tid = t.id, kids = { in: d.childIds }, gs = { in: d.guardianIds }, ps = { in: d.productIds };
+    const sessions = (await tx.playgroundSession.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((s) => s.id);
+    const counts = { activity: 0 };
+    const n = (r: { count: number }) => { counts.activity += r.count; };
+    // 1) lo que cuelga de las sesiones y de los menores
+    await tx.playgroundExtension.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });
+    await tx.playgroundConsumption.deleteMany({ where: { tenantId: tid, OR: [{ sessionId: { in: sessions } }, { productId: ps }] } });
+    const sales = (await tx.sale.findMany({ where: { tenantId: tid, OR: [{ childId: kids }, { playgroundSessionId: { in: sessions } }] }, select: { id: true } })).map((s) => s.id);
+    await tx.saleItem.deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });
+    n(await tx.sale.deleteMany({ where: { tenantId: tid, id: { in: sales } } }));
+    const resv = (await tx.reservation.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((r) => r.id);
+    await tx.reservationChecklistItem.deleteMany({ where: { tenantId: tid, reservationId: { in: resv } } });
+    n(await tx.reservation.deleteMany({ where: { tenantId: tid, id: { in: resv } } }));
+    n(await tx.playgroundSession.deleteMany({ where: { tenantId: tid, id: { in: sessions } } }));
+    n(await tx.daycareAttendance.deleteMany({ where: { tenantId: tid, childId: kids } }));
+    n(await tx.daycareInvoice.deleteMany({ where: { tenantId: tid, childId: kids } }));
+    n(await tx.enrollment.deleteMany({ where: { tenantId: tid, childId: kids } }));
+    for (const m of ["daycareLog", "daycareIncident", "daycareNotification", "daycareProfile", "playgroundIncident", "authorizedPickup", "prepaidLedger"] as const) n(await (tx[m] as unknown as { deleteMany: (a: object) => Promise<{ count: number }> }).deleteMany({ where: { tenantId: tid, childId: kids } }));
+    // 2) apoderados: lo que cuelga de ellos
+    for (const m of ["loyaltyLedger", "consentEvent", "campaignRecipient", "parentAccessCode"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, guardianId: gs } });
+    await tx.childGuardian.deleteMany({ where: { tenantId: tid, OR: [{ childId: kids }, { guardianId: gs }] } });
+    await tx.child.deleteMany({ where: { tenantId: tid, id: kids } });
+    await tx.guardian.deleteMany({ where: { tenantId: tid, id: gs } });
+    // 3) productos de ejemplo
+    await tx.stockMovement.deleteMany({ where: { tenantId: tid, productId: ps } });
+    await tx.product.deleteMany({ where: { tenantId: tid, id: ps } });
+    // 4) usuarios de ejemplo: se borran si nada los referencia; si dejaron rastro real, se desactivan (nunca se rompe un registro)
+    let deactivated = 0, removed = 0;
+    for (const u of d.staff) {
+      if (await userReferenced(tx, u.id)) { await tx.user.updateMany({ where: { id: u.id, tenantId: tid }, data: { isActive: false, sessionVersion: { increment: 1 } } }); deactivated++; }
+      else { await tx.auditLog.updateMany({ where: { actorId: u.id }, data: { actorId: null } }); await tx.user.deleteMany({ where: { id: u.id, tenantId: tid } }); removed++; }
+    }
+    // 5) la cuenta pasa a ser real: plan comercial, estado activo, sin vencimiento de demo; los módulos NO cambian
+    const oldPlanId = t.planId;
+    await tx.tenant.updateMany({ where: { id: tid }, data: { planId: plan.id, status: "ACTIVE", demoExpiresAt: null } });
+    await syncSubscription(tx, tid, { id: plan.id, priceCents: plan.priceCents, isDemo: plan.isDemo }, now);
+    await tx.plan.deleteMany({ where: { id: oldPlanId, isDemo: true, tenants: { none: {} } } });    // el plan «Demo – …» era solo de este cliente
+    return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: removed + deactivated, activity: counts.activity, deactivatedStaff: deactivated, planName: plan.name };
+  }, TX));
+  await audit({ tenantId: i.tenantId, actorId: i.actorId, action: "superadmin.demo.convert", entity: "Tenant", entityId: i.tenantId, metadata: { plan: out.planName, families: out.families, children: out.children, products: out.products, staff: out.staff, deactivatedStaff: out.deactivatedStaff, activity: out.activity } });
+  return out;
+}

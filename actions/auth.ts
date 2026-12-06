@@ -2,7 +2,9 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
-import { createSession, destroySession } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { createSession, destroySession, readSession } from "@/lib/auth/session";
+import { IMP_COOKIE, endAllForSuperAdmin, endImpersonation, readImpersonation } from "@/lib/auth/impersonation";
 import { loginSchema } from "@/lib/validation/auth";
 import { clearLoginFailures, loginKeysFor, loginThrottled, recordLoginFailure } from "@/lib/auth/login-guard";
 import { THROTTLED_MESSAGE } from "@/lib/auth/throttle";
@@ -35,18 +37,31 @@ export async function loginAction(_prev: { error?: string } | undefined, form: F
     if (user.tenant.status === "DEMO" && user.tenant.demoExpiresAt && user.tenant.demoExpiresAt < new Date()) return { error: "La demostración de este establecimiento venció. Contacta a soporte." };
   }
   await clearLoginFailures(keys);
+  // Un SuperAdmin que inicia sesión no arrastra sesiones de soporte de una sesión anterior
+  if (user.role === "SUPERADMIN") { await endAllForSuperAdmin(user.id, "SESSION_ENDED"); (await cookies()).delete(IMP_COOKIE); }
   await db.auditLog.create({ data: { tenantId: user.tenantId, actorId: user.id, action: "auth.login" } });
   await createSession({ uid: user.id, sv: user.sessionVersion, sa: user.role === "SUPERADMIN" && user.tenantId === null });
   redirect(user.role === "SUPERADMIN" ? "/superadmin/dashboard" : user.tenant?.status === "SUSPENDED" ? "/billing" : "/dashboard");
 }
 
 export async function logoutAction() {
+  // Durante una sesión de soporte, «cerrar sesión» solo termina el soporte y devuelve al SuperAdmin a su panel (no cierra su propia sesión)
+  const imp = await readImpersonation();
+  if (imp) {
+    await endImpersonation(imp.id, "MANUAL");
+    (await cookies()).delete(IMP_COOKIE);
+    redirect(`/superadmin/tenants/${imp.tenantId}`);
+  }
+  const s = await readSession();
+  if (s?.sa) await endAllForSuperAdmin(s.uid, "SESSION_ENDED");
   await destroySession();
   redirect("/login");
 }
 
 /** Cierre automático por inactividad: vuelve al login explicando el motivo. */
 export async function idleLogoutAction() {
+  const s = await readSession();
+  if (s?.sa) await endAllForSuperAdmin(s.uid, "SESSION_ENDED");
   await destroySession();
   redirect("/login?motivo=inactividad");
 }

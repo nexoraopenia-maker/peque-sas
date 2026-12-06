@@ -104,7 +104,7 @@ export async function getTenantDetail(actorId: string, tenantId: string) {
   const t = await db.tenant.findFirst({ where: { id: tenantId }, include: { plan: true } });
   if (!t) return null;
   const month = limaDate().slice(0, 7);
-  const [users, children, guardians, sales, docs, tokens, bytes, events, subscription, invoices] = await Promise.all([
+  const [users, children, guardians, sales, docs, tokens, bytes, events, subscription, invoices, rates, packages, spaces] = await Promise.all([
     db.user.findMany({ where: { tenantId }, select: { id: true, name: true, email: true, role: true, isActive: true, mustChangePassword: true, lockedUntil: true }, orderBy: { role: "asc" } }),
     db.child.count({ where: { tenantId } }), db.guardian.count({ where: { tenantId } }), db.sale.count({ where: { tenantId } }), db.sunatDocument.count({ where: { tenantId } }),
     db.botUsage.aggregate({ where: { tenantId, month }, _sum: { inputTokens: true, outputTokens: true } }),
@@ -112,8 +112,9 @@ export async function getTenantDetail(actorId: string, tenantId: string) {
     db.auditLog.findMany({ where: { tenantId, action: { startsWith: "superadmin." } }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, action: true, createdAt: true, actorId: true, metadata: true } }),
     db.subscription.findFirst({ where: { tenantId } }),
     db.saasInvoice.findMany({ where: { tenantId }, orderBy: { periodStart: "desc" }, take: 12 }),
+    db.playgroundRate.count({ where: { tenantId } }), db.prepaidPackage.count({ where: { tenantId } }), db.reservationSpace.count({ where: { tenantId } }),
   ]);
-  return { tenant: t, users, counts: { children, guardians, sales, documents: docs }, tokensMonth: num(tokens._sum.inputTokens) + num(tokens._sum.outputTokens), storageBytes: num(bytes[0]?.bytes), events, subscription, invoices };
+  return { tenant: t, users, counts: { children, guardians, sales, documents: docs, rates, packages, spaces }, tokensMonth: num(tokens._sum.inputTokens) + num(tokens._sum.outputTokens), storageBytes: num(bytes[0]?.bytes), events, subscription, invoices };
 }
 
 const now0 = () => new Date();

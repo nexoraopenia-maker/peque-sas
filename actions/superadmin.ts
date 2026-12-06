@@ -7,6 +7,7 @@ import { confirmReportedPayment, registerPayment, rejectReportedPayment } from "
 import { createDemoTenant, type DemoResult } from "@/lib/superadmin/demo";
 import { createClient, reissueOwnerInvite, type ClientResult } from "@/lib/superadmin/onboarding";
 import { setTenantModules } from "@/lib/superadmin/modules";
+import { convertDemoToReal } from "@/lib/superadmin/convert";
 import { moduleLabel } from "@/lib/plans/modules";
 import { MODULE_KEYS } from "@/lib/superadmin/pure";
 import { done, doneOk } from "@/lib/utils/flow";
@@ -100,7 +101,7 @@ export async function createClientAction(_p: ClientState, form: FormData): Promi
     const created = await createClient(admin.id, {
       name: text(form, "name"), businessType: text(form, "businessType"), legalName: text(form, "legalName"), ruc: text(form, "ruc"), address: text(form, "address"), phone: text(form, "phone"),
       ownerName: text(form, "ownerName"), ownerEmail: text(form, "ownerEmail"), ownerPhone: text(form, "ownerPhone"), planId: text(form, "planId"),
-      modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), trialDays: text(form, "trialDays") || undefined,
+      modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), trialDays: text(form, "trialDays") || undefined, seedSample: form.get("seedSample") === "on",
     });
     revalidatePath(DASH);
     return { created };
@@ -124,4 +125,13 @@ export async function setTenantModulesAction(form: FormData) {
   revalidatePath(DASH); revalidatePath(detail(t));
   const parts = [r.enabled.length ? `Activados: ${r.enabled.map(moduleLabel).join(", ")}` : "", r.disabled.length ? `Desactivados: ${r.disabled.map(moduleLabel).join(", ")}` : ""].filter(Boolean);
   doneOk(detail(t), `Módulos actualizados. ${parts.join(". ")}.`);
+}
+
+/** Convierte una demo en cuenta real: conserva la configuración y borra solo los datos ficticios. Exige confirmación explícita. */
+export async function convertDemoAction(form: FormData) {
+  const admin = await requireSuperAdmin(); const t = id(form);
+  if (form.get("confirm") !== "on") done(detail(t), "Confirma que entiendes que se borrarán los datos de ejemplo");
+  const r = await guard(detail(t), () => convertDemoToReal({ actorId: admin.id, tenantId: t, planId: text(form, "planId").replace(/[^\w-]/g, "") }));
+  revalidatePath(DASH); revalidatePath(detail(t)); revalidatePath("/superadmin/clients");
+  doneOk(detail(t), `Demo convertida en cuenta real (plan ${r.planName}). Se borraron ${r.families} familias de ejemplo, ${r.children} menores, ${r.products} productos y ${r.staff} usuarios de ejemplo${r.deactivatedStaff ? ` (${r.deactivatedStaff} se desactivaron por tener actividad real)` : ""}.`);
 }

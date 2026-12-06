@@ -15,6 +15,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3 text-sm">
         <b>PequesSaaS · SuperAdmin</b>
         <Link href="/superadmin/dashboard" className="underline">Panel</Link>
+        <Link href="/superadmin/clients" className="underline">Clientes</Link>
         <Link href="/superadmin/clients/new" className="underline">Nuevo cliente</Link>
         <Link href="/superadmin/demos/new" className="underline">Nueva demo</Link>
         <span className="ml-auto text-muted-foreground">{user.name}</span>

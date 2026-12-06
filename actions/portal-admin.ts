@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission, requireModule } from "@/lib/rbac";
+import { requirePermission, requireModule, forbidIfImpersonating } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PortalError, issueAccessCode, revokeGuardianAccess } from "@/lib/portal/auth";
 import { generatePortalCode } from "@/lib/portal/identity";
@@ -10,6 +10,7 @@ import { describeSendFailure, notifyPortalCode } from "@/lib/whatsapp/notify";
 const BACK = "/settings/portal";
 
 export async function setPortalAction(form: FormData) {
+  await forbidIfImpersonating();   // códigos de acceso al portal: no durante una sesión de soporte
   await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("settings:limited");
   const op = String(form.get("op") ?? "");
@@ -31,6 +32,7 @@ type IssueState = { error?: string; code?: string; guardianName?: string; minute
 
 /** El código se devuelve UNA vez en la respuesta (no en la URL) para que el personal se lo entregue al apoderado. */
 export async function issueAccessCodeAction(_p: IssueState, form: FormData): Promise<IssueState> {
+  await forbidIfImpersonating();   // códigos de acceso al portal: no durante una sesión de soporte
   await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   try {
@@ -49,6 +51,7 @@ export async function issueAccessCodeAction(_p: IssueState, form: FormData): Pro
 }
 
 export async function revokeAccessAction(form: FormData) {
+  await forbidIfImpersonating();   // códigos de acceso al portal: no durante una sesión de soporte
   await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   const guardianId = String(form.get("guardianId") ?? "");
@@ -58,6 +61,7 @@ export async function revokeAccessAction(form: FormData) {
 }
 
 export async function blockGuardianAction(form: FormData) {
+  await forbidIfImpersonating();   // códigos de acceso al portal: no durante una sesión de soporte
   await requireModule("PARENT_PORTAL");
   const { user, tenantId } = await requirePermission("families:write");
   const guardianId = String(form.get("guardianId") ?? "");

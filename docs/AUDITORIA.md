@@ -301,3 +301,44 @@ Unitarias: registro, dependencias y mensajes, plantillas, mapa de permisos (todo
 - El plan sigue permitiendo módulos «fuera del plan» (el SuperAdmin manda); no hay un tope comercial duro por plan.
 - Las notificaciones del cron de recordatorios y campañas se filtran por módulos, pero esa parte no tiene prueba contra la base (se verificó por lectura); las demás sí.
 - El análisis estático solo ve acciones con guardias directas o por funciones locales; una guardia construida de otra forma no se reconocería.
+
+---
+
+## 13. Fase 4 (clientes reales, conversión de demos, soporte) — 06/12/2026, rama `fase-2-diseno`
+
+Antes de empezar: **el cambio de plan ahora se confirma en dos pasos** — «Revisar cambio» muestra qué módulos se agregan y cuáles se quitan (el plan reemplaza los módulos del cliente), el precio y si caben los usuarios activos; solo «Confirmar cambio de plan» envía.
+
+| Punto | Estado | Evidencia |
+|---|---|---|
+| (a) Asistente `/superadmin/clients/new` en 6 pasos: negocio → propietario → plan, prueba y vencimiento → módulos (plantillas e interruptores de la Fase 3) → datos de ejemplo → revisar y crear | Hecho | Cada paso se valida antes de avanzar; los módulos arrancan con los del plan, frenan las dependencias y lo que el plan no incluye; la fecha de vencimiento y los días de prueba van de la mano; el resumen es fiel a lo elegido; «Atrás» conserva lo escrito. 1 prueba en navegador de punta a punta |
+| (b) «Cargar datos de ejemplo», separado y **desactivado por defecto** | Hecho | Siembra tarifas, paquetes de cuponera y espacios solo de los módulos activos (Ludoteca → tarifas y paquetes; Reservas → espacios); nunca familias, menores ni productos. Probado con y sin la opción, y sin los módulos |
+| (c) Convertir una demo en cuenta real | Hecho | Diálogo con cifras exactas de lo que se borra y de lo que se conserva, casilla de confirmación obligatoria y «Volver» que no cambia nada. Conserva módulos, tarifas, paquetes, espacios, ajustes y al propietario; borra solo familias, productos y usuarios de ejemplo y lo que cuelga de ellos; la cuenta pasa a Activa con su plan (de pago: con prueba) y el plan «Demo – …» se elimina. Todo en una transacción |
+| (d) Lista de clientes | Hecho | `/superadmin/clients`: estado (prueba / activo / vencido / suspendido), plan, vencimiento y uso (usuarios, menores, ventas del mes); filtros por estado y plan con los totales a la vista; buscador sin tildes por nombre, razón social, RUC, propietario o plan; paginación de 25 |
+| (e) Suspender, reactivar y exportar | Hecho | Suspender y reactivar (en la ficha y «Reactivar» en la lista); exportar: JSON descargable, con motivo obligatorio y auditado, **sin credenciales, contraseñas, tokens, códigos del portal, mensajes de WhatsApp ni PDF/XML** |
+| (f) Impersonar al cliente | Hecho | Ver abajo |
+
+### Conversión de demos: cómo se decide qué es ficticio
+Se exigen **varias marcas a la vez**: familias con nombre terminado en « (demo)» **y** DNI `0000nnnn`; productos con SKU y nombre exactos del catálogo de ejemplo; usuarios `@demo.example.test` que no son el propietario. Un menor se borra solo si **todos** sus apoderados son de ejemplo, y un apoderado solo si **todos** sus menores se borran: lo mezclado con algo real se conserva. Un usuario de ejemplo que dejó un rastro real (p. ej. un movimiento de stock de un producto propio) se **desactiva** en lugar de borrarse. Una prueba compara el borrado con el esquema real (todas las migraciones en memoria): si aparece una tabla nueva que apunte a menores, apoderados, productos, sesiones, matrículas, reservas o ventas y el borrado no la cubre, falla.
+
+### Impersonación (modo soporte)
+- **Qué es:** el SuperAdmin ve el panel como el usuario elegido (por defecto el propietario). Es una fila en la base (`Impersonation`, migración **0020**); la cookie solo guarda su id firmado.
+- **Aviso permanente** en rojo, no descartable, en todas las pantallas del panel: quién, a quién, modo y minutos que quedan. Se abrevia en el móvil.
+- **Tiempo limitado:** 15, 30 o 60 minutos; vence sola. **Motivo obligatorio** (≥ 10 caracteres) y casilla de que todo queda registrado.
+- **Dos modos:** *Solo lectura* (recomendado: cualquier petición que no sea GET, incluidas las acciones, responde 403) y *Con cambios* (también opera; lo que haga tiene efecto real).
+- **Siempre vetado, en ambos modos:** credenciales y configuración de WhatsApp y SUNAT, usuarios y contraseñas, códigos de acceso del portal, suscripción y pagos del cliente, bandeja de WhatsApp y campañas, y el panel del SuperAdmin mientras se está impersonando. Nunca se lee ni se muestra una credencial cifrada.
+- **Atada a la sesión del SuperAdmin:** si su sesión se pierde o inicia sesión otra vez, la sesión de soporte termina sola (se detectó y corrigió durante las pruebas que, sin esto, se reanudaba).
+- **Registro (quién, cuándo, qué hizo):** cada pantalla vista, acción y intento bloqueado queda en `ImpersonationEvent`; las operaciones que ya dejaban rastro en la auditoría (p. ej. `cash.open`) llevan el id de la sesión y quién impersonaba, así que **nunca se confunde con una acción del propio dueño**. La ficha del cliente muestra cada sesión con su motivo, modo, cómo terminó, conteos y línea de tiempo.
+- «Cerrar sesión» durante el soporte solo termina el soporte y devuelve al SuperAdmin a su panel.
+
+### Hallazgos durante la fase
+- **El asistente enviaba el formulario al llegar al último paso** (React reutilizaba el mismo botón y lo convertía de «Siguiente» a «Crear» en medio del clic). Corregido con claves distintas; la prueba de navegador lo habría dejado pasar sin revisar el resumen.
+- **La impersonación se reanudaba al volver a iniciar sesión** como SuperAdmin. Corregido: queda atada a la emisión de la sesión concreta y el inicio de sesión cierra las abiertas.
+- Una misma acción se registraba dos veces (la acción y el nuevo dibujo de la página): ahora un evento idéntico en 3 segundos no se repite.
+- Lint: sigue en la línea base (37).
+
+### Límites y decisiones a conocer
+- **Exportar incluye datos de familias y menores** (son datos del propio cliente): por eso exige motivo, queda auditado y es una descarga, no una pantalla. No hay recorte por tamaño más allá de 100 000 filas por tabla (se avisa en el archivo).
+- La lista carga una fila por cliente y calcula en memoria: pensada para cientos de clientes; con miles habría que paginar en la base.
+- La impersonación **no impide** que el SuperAdmin vea datos de menores que muestra el panel del cliente (es justo lo que se ve al ayudar): por eso el modo por defecto es solo lectura, está limitada en el tiempo y queda registrada. Si quieres un modo que oculte datos de menores, es una fase aparte.
+- Un cambio de módulos o de plan no avisa al cliente; la pantalla cambia en su siguiente carga.
+- La **migración 0020 no está aplicada en producción**: aplicar 0018, 0019 y 0020 antes de desplegar.

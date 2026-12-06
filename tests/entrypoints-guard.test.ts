@@ -23,6 +23,7 @@ const CORE_ACTIONS: Record<string, string[]> = {
   "actions/activate.ts": ["activateAccountAction"],
   "actions/portal.ts": ["parentLoginAction", "parentLogoutAction", "requestCodeAction"], // públicas: el módulo se comprueba dentro (lib/portal/auth)
   "actions/superadmin.ts": ["*"],                                           // todas usan requireSuperAdmin
+  "actions/impersonation.ts": ["startImpersonationAction", "endImpersonationAction"],  // requireSuperAdmin / sesión de soporte vigente
 };
 
 const files = (d: string, out: string[] = [], re = /\.tsx?$/) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) files(p, out, re); else if (re.test(p)) out.push(p); } return out; };
@@ -59,7 +60,8 @@ describe("guardias de módulo en las Server Actions", () => {
   it("hay acciones que analizar", () => expect(actionFiles.length).toBeGreaterThan(15));
 
   it("toda acción exportada tiene una guardia de autenticación (ninguna es pública por olvido)", () => {
-    const PUBLIC = new Set(["loginAction", "logoutAction", "idleLogoutAction", "activateAccountAction", "parentLoginAction", "parentLogoutAction", "requestCodeAction"]);
+    // endImpersonationAction: se autoriza con la sesión de soporte vigente (cookie firmada + fila vigente + sesión viva del SuperAdmin), no con un rol
+    const PUBLIC = new Set(["loginAction", "logoutAction", "idleLogoutAction", "activateAccountAction", "parentLoginAction", "parentLogoutAction", "requestCodeAction", "endImpersonationAction"]);
     const bad = actionFiles.flatMap((f) => exportedFunctions(f).filter((i) => i.guards.length === 0 && !PUBLIC.has(i.name)).map((i) => `${f}: ${i.name}`));
     expect(bad).toEqual([]);
   });

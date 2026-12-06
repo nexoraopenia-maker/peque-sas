@@ -12,10 +12,23 @@ import { assertSuperAdmin } from "./service";
 import { auditModuleChanges } from "./modules";
 import { explainSet, isModuleKey } from "@/lib/plans/modules";
 import { clientSchema, waDigits, waLink } from "./client-pure";
+import { DEMO_PACKAGES, DEMO_RATES, DEMO_SPACES } from "./pure";
 
 const TX = { maxWait: 10_000, timeout: 60_000 } as const;
 export type EmailStatus = "SENT" | "NOT_CONFIGURED" | "FAILED";
-export type ClientResult = { tenantId: string; tenantName: string; ownerEmail: string; inviteUrl: string; expiresAt: string; emailStatus: EmailStatus; emailDetail?: string; whatsappUrl: string | null; trialEndsAt: string | null };
+export type SampleCounts = { rates: number; packages: number; spaces: number };
+export type ClientResult = { sample: SampleCounts | null; tenantId: string; tenantName: string; ownerEmail: string; inviteUrl: string; expiresAt: string; emailStatus: EmailStatus; emailDetail?: string; whatsappUrl: string | null; trialEndsAt: string | null };
+
+/** Configuración típica de ejemplo (editable después): tarifas y cuponeras de ludoteca, y espacios para reservas. Solo de los módulos activos; nunca familias. */
+export async function seedExampleConfig(tx: Tx, tenantId: string, modules: string[]): Promise<SampleCounts> {
+  const out = { rates: 0, packages: 0, spaces: 0 };
+  if (modules.includes("PLAYGROUND")) {
+    await tx.playgroundRate.createMany({ data: DEMO_RATES.map((r) => ({ tenantId, ...r })) }); out.rates = DEMO_RATES.length;
+    await tx.prepaidPackage.createMany({ data: DEMO_PACKAGES.map((x) => ({ tenantId, ...x })) }); out.packages = DEMO_PACKAGES.length;
+  }
+  if (modules.includes("RESERVATIONS")) { await tx.reservationSpace.createMany({ data: DEMO_SPACES.map((s) => ({ tenantId, ...s })) }); out.spaces = DEMO_SPACES.length; }
+  return out;
+}
 
 const appUrl = () => {
   const u = process.env.APP_URL?.trim().replace(/\/+$/, "");
@@ -58,10 +71,12 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
   // Contraseña aleatoria que nadie conoce: la cuenta solo se abre con la invitación
   const unusable = await hashPassword(randomBytes(32).toString("base64url"));
   let token = "", expiresAt = now;
+  let sample: SampleCounts | null = null;
   try {
     await retryBusy(() => db.$transaction(async (tx: Tx) => {
       await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "ACTIVE", planId: plan.id, modules, legalName: d.legalName, ruc: d.ruc, address: d.address, phone: d.phone, provisionedById: actorId } });
       await auditModuleChanges(tx, { tenantId, actorId, before: [], after: modules.filter(isModuleKey), source: "alta" });
+      if (d.seedSample) sample = await seedExampleConfig(tx, tenantId, modules);
       await tx.user.create({ data: { id: userId, tenantId, email: d.ownerEmail, name: d.ownerName, role: "OWNER", passwordHash: unusable, mustChangePassword: true } });
       await syncSubscription(tx, tenantId, { id: plan.id, priceCents: plan.priceCents, isDemo: plan.isDemo }, now);
       // Prueba personalizada (el valor por defecto de la suscripción es el de la Fase 17)
@@ -78,7 +93,7 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
   const mail = await deliver({ to: d.ownerEmail, ownerName: d.ownerName, tenantName: d.name, link, key: `invite-${tenantId}` });
   const wa = waDigits(d.ownerPhone);
   return {
-    tenantId, tenantName: d.name, ownerEmail: d.ownerEmail, inviteUrl: link, expiresAt: expiresAt.toISOString(),
+    sample, tenantId, tenantName: d.name, ownerEmail: d.ownerEmail, inviteUrl: link, expiresAt: expiresAt.toISOString(),
     emailStatus: mail.s, emailDetail: mail.d, whatsappUrl: wa ? waLink(wa, waMessage(d.ownerName, d.name, link)) : null,
     trialEndsAt: plan.priceCents > 0 ? addDays(now, d.trialDays).toISOString() : null,
   };

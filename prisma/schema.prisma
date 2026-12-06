@@ -275,6 +275,8 @@ model Tenant {
   saasInvoices           SaasInvoice[]
   userInvites            UserInvite[]
   playgroundExtensions   PlaygroundExtension[]
+  impersonations         Impersonation[]
+  impersonationEvents    ImpersonationEvent[]
 }
 
 model User {
@@ -297,6 +299,8 @@ model User {
 
   auditLogs                   AuditLog[]
   invites                     UserInvite[]
+  impersonationsDone          Impersonation[]      @relation("ImpersonationSuperAdmin")
+  impersonationsReceived      Impersonation[]      @relation("ImpersonationTarget")
   stockMovements              StockMovement[]
   checkIns                    PlaygroundSession[]  @relation("CheckedInBy")
   checkOuts                   PlaygroundSession[]  @relation("CheckedOutBy")
@@ -937,6 +941,40 @@ model ParentAuthEvent {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// Sesión de soporte del SuperAdmin (Fase 4): impersonación con límite de tiempo, modo y motivo. Cada petición queda en ImpersonationEvent.
+model Impersonation {
+  id           String               @id @default(cuid())
+  tenantId     String
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  superAdminId String
+  superAdmin   User                 @relation("ImpersonationSuperAdmin", fields: [superAdminId], references: [id])
+  targetUserId String
+  targetUser   User                 @relation("ImpersonationTarget", fields: [targetUserId], references: [id])
+  mode         String               @default("READONLY")
+  reason       String
+  startedAt    DateTime             @default(now())
+  expiresAt    DateTime
+  endedAt      DateTime?
+  endedReason  String?
+  events       ImpersonationEvent[]
+
+  @@index([tenantId, startedAt])
+  @@index([superAdminId, endedAt])
+}
+
+model ImpersonationEvent {
+  id              String        @id @default(cuid())
+  impersonationId String
+  impersonation   Impersonation @relation(fields: [impersonationId], references: [id])
+  tenantId        String
+  tenant          Tenant        @relation(fields: [tenantId], references: [id])
+  at              DateTime      @default(now())
+  kind            String
+  path            String
+
+  @@index([impersonationId, at])
 }
 
 // Invitación de activación de cuenta (P0.2): enlace de un solo uso. Solo se guarda el hash SHA-256 del token.

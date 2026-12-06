@@ -85,6 +85,13 @@ export async function tenantIdByName(name: string): Promise<string> {
   return String(r.id);
 }
 
+/** Hace vencer (en el pasado) las sesiones de soporte abiertas de un establecimiento, para probar el vencimiento sin esperar. */
+export async function expireActiveImpersonations(tenantId: string) {
+  const c = client();
+  await c.execute({ sql: `UPDATE "Impersonation" SET "startedAt" = ?, "expiresAt" = ? WHERE "tenantId" = ? AND "endedAt" IS NULL`, args: [new Date(Date.now() - 120 * 60_000).toISOString(), new Date(Date.now() - 60_000).toISOString(), tenantId] });
+  c.close();
+}
+
 export async function cleanup(tag: string, startedAt: string) {
   const c = client();
   const like = `%${tag.replace(/[\\%_]/g, "\\$&")}%`;

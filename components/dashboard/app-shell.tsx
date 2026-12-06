@@ -65,7 +65,7 @@ export function AppShell({ sections, tenantName, userName, role, defaultCollapse
   return (
     <div className="flex min-h-screen">
       {/* Escritorio: barra lateral agrupada y plegable */}
-      <aside aria-label="Navegación principal" className={cn("sticky top-0 hidden h-screen shrink-0 flex-col gap-3 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground md:flex", collapsed ? "w-[4.5rem]" : "w-64")}>
+      <aside aria-label="Navegación principal" className={cn("sticky top-[var(--imp-h,0px)] hidden h-[calc(100vh-var(--imp-h,0px))] shrink-0 flex-col gap-3 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground md:flex", collapsed ? "w-[4.5rem]" : "w-64")}>
         <div className={cn("flex items-center gap-2 px-1 pt-1", collapsed && "justify-center")}>
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Baby className="size-5" /></span>
           {!collapsed && <div className="min-w-0"><p className="font-semibold leading-tight">PequesSaaS</p><p className="truncate text-xs text-muted-foreground">{tenantName}</p></div>}
@@ -86,7 +86,7 @@ export function AppShell({ sections, tenantName, userName, role, defaultCollapse
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Móvil: barra superior */}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur md:hidden">
+        <header className="sticky top-[var(--imp-h,0px)] z-30 flex items-center gap-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur md:hidden">
           <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Baby className="size-4" /></span>
           <div className="min-w-0 flex-1"><p className="text-sm leading-tight font-semibold">PequesSaaS</p><p className="truncate text-xs text-muted-foreground">{tenantName}</p></div>
           <ThemeToggle />

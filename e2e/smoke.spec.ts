@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Seed } from "./support/db";
+import { createClientViaWizard } from "./support/wizard";
 
 // Pruebas de humo en NAVEGADOR REAL. Su razón de ser: las pruebas HTTP/unitarias dejaron pasar un defecto en el que ningún botón de
 // formulario enviaba (Base UI fija type="button"). Aquí se hace clic de verdad.
@@ -127,16 +128,8 @@ test("SuperAdmin: alta de cliente real → enlace de activación → el propieta
   const s = S();
   await login(page, s.sa.email, s.sa.password);
   await expect(page).toHaveURL(/\/superadmin\/dashboard/);
-  await page.getByRole("link", { name: "Nuevo cliente" }).click();
   const name = `${s.tag} Cliente UI`, email = `${s.tag}-nuevo@example.test`;
-  await page.getByLabel("Nombre comercial").fill(name);
-  await page.getByLabel("Nombre", { exact: true }).fill("Propietaria Nueva");
-  await page.getByLabel("Correo", { exact: true }).fill(email);
-  const planValue = await page.locator('select[name="planId"] option', { hasText: new RegExp(`^${s.planName} ·`) }).getAttribute("value");
-  await page.locator('select[name="planId"]').selectOption(planValue!);
-  await page.getByRole("button", { name: "Crear cliente" }).click();
-  await expect(page.getByText(`Cliente creado: ${name}`)).toBeVisible();
-  const link = await page.getByLabel("Enlace de activación").inputValue();
+  const { inviteUrl: link } = await createClientViaWizard(page, { name, ownerEmail: email, planName: s.planName });
   expect(link).toMatch(/\/activate\/[A-Za-z0-9_-]{43}$/);
 
   // Otra persona, otro navegador (sin sesión): abre el enlace

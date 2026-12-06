@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { forbidIfImpersonating, requireUser } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
@@ -8,6 +8,7 @@ import { changePasswordSchema } from "@/lib/validation/schemas";
 import { audit } from "@/lib/audit";
 
 export async function changePasswordAction(_p: { error?: string } | undefined, form: FormData) {
+  await forbidIfImpersonating();           // la contraseña del cliente no se cambia desde una sesión de soporte
   const user = await requireUser();
   const parsed = changePasswordSchema.safeParse({ current: form.get("current"), next: form.get("next"), confirm: form.get("confirm") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };

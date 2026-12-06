@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { MODULES, explainChange, requiresOf, moduleLabel, diffModules, type ModuleKey } from "@/lib/plans/modules";
+import { MODULES, explainChange, explainSet, requiresOf, moduleLabel, diffModules, type ModuleKey } from "@/lib/plans/modules";
 import { TEMPLATES, matchTemplate, templateModules, type TemplateKey } from "@/lib/plans/templates";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
  * Cada módulo es un checkbox real llamado `name`, así que el formulario que lo contiene envía exactamente lo marcado.
  * Con `submitLabel` muestra su propio botón, deshabilitado mientras haya errores o no haya cambios.
  */
-export function ModulePicker({ initial, planModules, name = "modules", submitLabel }: { initial: ModuleKey[]; planModules?: ModuleKey[]; name?: string; submitLabel?: string }) {
+export function ModulePicker({ initial, planModules, name = "modules", submitLabel, create = false }: { initial: ModuleKey[]; planModules?: ModuleKey[]; name?: string; submitLabel?: string; create?: boolean }) {
   const [on, setOn] = useState<Set<ModuleKey>>(new Set(initial));
   const [tpl, setTpl] = useState<TemplateKey | null>(null);
-  const errors = useMemo(() => explainChange(initial, on), [initial, on]);
+  // Alta (create): se valida el conjunto elegido y no se muestran «Se activará/Se desactivará» (no hay estado previo)
+  const errors = useMemo(() => (create ? explainSet(on) : explainChange(initial, on)), [create, initial, on]);
   const diff = useMemo(() => diffModules(initial, on), [initial, on]);
   const current = matchTemplate(on);
   const shown = tpl && tpl !== "CUSTOM" && current === tpl ? tpl : current;
@@ -34,7 +35,7 @@ export function ModulePicker({ initial, planModules, name = "modules", submitLab
       <ul className="grid gap-2 sm:grid-cols-2">
         {MODULES.map((m) => {
           const missing = on.has(m.key) ? requiresOf(m.key).filter((r) => !on.has(r)) : []; // el aviso rojo solo si el módulo está marcado y le falta su requisito
-          const changed = on.has(m.key) !== initial.includes(m.key);
+          const changed = !create && on.has(m.key) !== initial.includes(m.key);
           return (
             <li key={m.key} className={`rounded-lg border p-3 ${changed ? "border-primary" : "border-border"}`}>
               <label className="flex cursor-pointer items-start gap-3">

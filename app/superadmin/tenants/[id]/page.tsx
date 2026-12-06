@@ -3,13 +3,18 @@ import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/lib/rbac";
 import { getTenantDetail, listPlans } from "@/lib/superadmin/service";
 import { getModuleHistory } from "@/lib/superadmin/modules";
+import { listSupportSessions } from "@/lib/superadmin/support";
+import { SupportSection } from "./support-section";
+import { ConvertDemoForm } from "./convert-form";
+import { previewDemoConversion } from "@/lib/superadmin/convert";
 import { moduleSet, moduleLabel, sortModules } from "@/lib/plans/modules";
 import { ModulePicker } from "@/components/superadmin/module-picker";
 import { Badge } from "@/components/ui/badge";
-import { changePlanAction, confirmPaymentAction, reactivateTenantAction, registerPaymentAction, rejectPaymentAction, setDemoExpiryAction, setTenantModulesAction, suspendTenantAction } from "@/actions/superadmin";
+import { confirmPaymentAction, reactivateTenantAction, registerPaymentAction, rejectPaymentAction, setDemoExpiryAction, setTenantModulesAction, suspendTenantAction } from "@/actions/superadmin";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ResetOwnerForm } from "./reset-form";
 import { ReinviteForm } from "./reinvite-form";
+import { PlanChangeForm } from "./plan-change-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -20,13 +25,17 @@ const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "sh
 export default async function TenantDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {
   const admin = await requireSuperAdmin();
   const { id } = await params, q = await searchParams;
-  const [d, plans, history] = await Promise.all([getTenantDetail(admin.id, id), listPlans(admin.id), getModuleHistory(admin.id, id)]);
+  const [d, plans, history, sessions] = await Promise.all([getTenantDetail(admin.id, id), listPlans(admin.id), getModuleHistory(admin.id, id), listSupportSessions(admin.id, id)]);
   if (!d) notFound();
   const t = d.tenant;
   const expired = t.status === "DEMO" && t.demoExpiresAt && t.demoExpiresAt < new Date();
   const active = sortModules(moduleSet(t.modules));
   const modules = active.map(moduleLabel).join(", ") || "ninguno";
   const planModules = sortModules(moduleSet(t.plan.modules));
+  const isDemo = t.plan.isDemo || t.status === "DEMO";
+  const convertPreview = isDemo && t.status !== "SUSPENDED" ? await previewDemoConversion(admin.id, id) : null;
+  const eligible = d.users.filter((u) => u.isActive && !u.mustChangePassword);
+  const supportBlocked = t.status === "SUSPENDED" ? "El establecimiento está suspendido: reactívalo antes de entrar como cliente." : expired ? "La demo está vencida: extiende su vencimiento antes de entrar como cliente." : eligible.length === 0 ? "Ningún usuario activó su cuenta todavía: no hay una sesión que ver." : null;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <p className="text-sm"><Link href="/superadmin/dashboard" className="underline">← Panel</Link></p>
@@ -38,7 +47,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
         {(t.legalName || t.ruc || t.address || t.phone) && <p>Negocio: {[t.legalName, t.ruc && `RUC ${t.ruc}`, t.address, t.phone].filter(Boolean).join(" · ")}</p>}
         {t.demoExpiresAt && <p>Vence la demo: {when(t.demoExpiresAt)}</p>}
         {t.suspendedAt && <p className="text-danger-fg">Suspendido el {when(t.suspendedAt)}: {t.suspendedReason}</p>}
-        <p>Uso: {d.counts.sales} ventas · {d.counts.documents} comprobantes · {d.tokensMonth} tokens IA este mes · {(d.storageBytes / 1024 / 1024).toFixed(2)} MB · {d.counts.children} menores y {d.counts.guardians} apoderados (solo conteos)</p>
+        <p>Uso: {d.counts.sales} ventas · {d.counts.documents} comprobantes · {d.tokensMonth} tokens IA este mes · {(d.storageBytes / 1024 / 1024).toFixed(2)} MB · {d.counts.children} menores y {d.counts.guardians} apoderados (solo conteos) · <span data-testid="config-counts">{d.counts.rates} tarifas, {d.counts.packages} paquetes de cuponera, {d.counts.spaces} espacios</span></p>
       </section>
       <section className="rounded-lg border border-border p-3 text-sm">
         <h2 className="mb-1 font-semibold">Usuarios</h2>
@@ -67,6 +76,25 @@ export default async function TenantDetail({ params, searchParams }: { params: P
         </div>
       </section>
 
+      {convertPreview && (
+        <section id="convertir" aria-labelledby="conv" className="space-y-3 rounded-lg border border-border p-4 text-sm">
+          <h2 id="conv" className="text-base font-semibold">Convertir en cuenta real</h2>
+          <p className="text-muted-foreground">Pasa esta demo a un cliente de verdad <b>sin perder su configuración</b>: se conservan módulos, tarifas, paquetes, espacios, ajustes y el propietario, y se borran solo los datos ficticios de la demo (familias, productos y usuarios de ejemplo). Antes de confirmar verás las cifras exactas.</p>
+          <ConvertDemoForm tenantId={t.id} preview={convertPreview} plans={plans.filter((p) => !p.isDemo).map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, maxUsers: p.maxUsers }))} />
+        </section>
+      )}
+
+      <section id="exportar" aria-labelledby="exp" className="space-y-3 rounded-lg border border-border p-4 text-sm">
+        <h2 id="exp" className="text-base font-semibold">Exportar datos del cliente</h2>
+        <p className="text-muted-foreground">Descarga un archivo JSON con los datos del establecimiento (familias, menores, ventas, reservas, inventario, gastos, usuarios sin contraseñas…). <b>Nunca</b> incluye credenciales, tokens, mensajes de WhatsApp ni PDF/XML. Contiene datos personales de familias y menores (Ley 29733): queda registrado quién lo descargó y por qué.</p>
+        <form method="GET" action={`/superadmin/tenants/${t.id}/export`} className="flex flex-wrap items-end gap-3">
+          <Field label="Motivo (queda registrado)" hint="Ej.: solicitud del titular, cierre de cuenta" className="min-w-72 flex-1"><Input name="reason" required minLength={10} maxLength={300} autoComplete="off" /></Field>
+          <Button type="submit" variant="outline">Descargar datos (JSON)</Button>
+        </form>
+      </section>
+
+      <SupportSection tenantId={t.id} users={eligible.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role }))} blocked={supportBlocked} sessions={sessions} />
+
       <section className="flex flex-wrap gap-3 rounded-lg border border-border p-3 text-sm">
         {t.status === "SUSPENDED" ? (
           <form action={reactivateTenantAction}><input type="hidden" name="tenantId" value={t.id} /><Button size="sm">Reactivar acceso</Button></form>
@@ -77,15 +105,8 @@ export default async function TenantDetail({ params, searchParams }: { params: P
             <Button size="sm" variant="destructive">Suspender acceso</Button>
           </form>
         )}
-        <form action={changePlanAction} className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="tenantId" value={t.id} />
-          <Field label="Plan"><select name="planId" required defaultValue="" className="h-9 rounded-md border border-input bg-background px-2 text-sm">
-            <option value="" disabled>Cambiar de plan…</option>
-            {plans.filter((p) => p.id !== t.planId).map((p) => <option key={p.id} value={p.id}>{p.name}{p.isDemo ? " (demo)" : ""}</option>)}
-          </select></Field>
-          <Button size="sm" variant="outline">Cambiar plan</Button>
-          <span className="text-xs text-muted-foreground">Reemplaza los módulos por los del plan nuevo.</span>
-        </form>
+        <PlanChangeForm tenantId={t.id} currentPlan={t.plan.name} currentModules={active} activeUsers={d.users.filter((u) => u.isActive).length}
+          plans={plans.filter((p) => p.id !== t.planId).map((p) => ({ id: p.id, name: p.name, isDemo: p.isDemo, priceCents: p.priceCents, maxUsers: p.maxUsers, modules: sortModules(moduleSet(p.modules)) }))} />
         {(t.plan.isDemo || t.demoExpiresAt) && (
           <form action={setDemoExpiryAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tenantId" value={t.id} />

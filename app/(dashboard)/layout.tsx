@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { getImpersonation, requireUser } from "@/lib/rbac";
+import { ImpersonationBanner } from "@/components/dashboard/impersonation-banner";
 import { db } from "@/lib/db";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { IdleLogout } from "@/components/dashboard/idle-logout";
@@ -21,6 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Aviso de suscripción solo para el propietario (quien puede pagar)
   const sub = user.role === "OWNER" && !t.plan.isDemo ? await db.subscription.findFirst({ where: { tenantId: t.id }, select: { status: true, currentPeriodEnd: true, graceUntil: true } }) : null;
   const due = dueInfo(sub, new Date());
+  const imp = await getImpersonation();
   const collapsed = (await cookies()).get("pq_sidebar")?.value === "collapsed";
   const banner = due && (due.state === "DUE_SOON" || due.state === "PAST_DUE") ? (
     <Alert tone={due.state === "PAST_DUE" ? "danger" : "warning"} className="mb-4">
@@ -29,9 +31,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     </Alert>
   ) : null;
   return (
-    <>
-      <IdleLogout minutes={idleMinutes(user.role)} />
+    <div className={imp ? "[--imp-h:3rem] md:[--imp-h:3.25rem]" : undefined}>
+      {imp && <ImpersonationBanner tenantName={t.name} userName={user.name} role={user.role} mode={imp.mode} expiresAt={imp.expiresAt.toISOString()} superAdminName={imp.superAdminName} />}
+      {!imp && <IdleLogout minutes={idleMinutes(user.role)} />}
       <AppShell sections={sections} tenantName={t.name} userName={user.name} role={user.role} defaultCollapsed={collapsed} banner={banner}>{children}</AppShell>
-    </>
+    </div>
   );
 }

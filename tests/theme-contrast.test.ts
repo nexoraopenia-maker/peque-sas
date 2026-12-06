@@ -44,7 +44,7 @@ for (const theme of [":root", ".dark"] as const) {
       ["muted-foreground", "background", "texto secundario sobre fondo"], ["muted-foreground", "card", "texto secundario en tarjetas"], ["muted-foreground", "muted", "texto secundario sobre muted"],
       ["primary-foreground", "primary", "botón principal"], ["secondary-foreground", "secondary", "botón secundario"], ["accent-foreground", "accent", "acento"],
       ["popover-foreground", "popover", "ventanas emergentes"], ["sidebar-foreground", "sidebar", "barra lateral"], ["sidebar-accent-foreground", "sidebar-accent", "elemento activo del menú"],
-      ["muted-foreground", "sidebar", "texto secundario en la barra lateral"], ["foreground", "card", "botón de contorno (foreground sobre card)"],
+      ["muted-foreground", "sidebar", "texto secundario en la barra lateral"], ["foreground", "card", "botón de contorno (foreground sobre card)"], ["banner-foreground", "banner", "aviso de modo soporte"], ["banner", "banner-foreground", "botón «Terminar» del aviso de soporte"],
     ];
     for (const [fg, bg, name] of text) it(`${name} (${fg} sobre ${bg}) ≥ 4,5:1`, () => expect(ratio(c(fg), c(bg))).toBeGreaterThanOrEqual(4.5));
 

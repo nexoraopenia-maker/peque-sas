@@ -552,6 +552,8 @@ datos reales de clientes.
 El soporte administrativo debe estar autorizado, ser visible y quedar
 auditado. No acceder innecesariamente a información privada de menores.
 
+**Clientes y soporte (Fase 4).** El alta de clientes reales se hace con el asistente de `/superadmin/clients/new` (propietario por invitación, nunca con una contraseña conocida). Una demo se convierte en cuenta real borrando solo sus datos ficticios. La impersonación («modo soporte») exige motivo, dura 15–60 minutos, muestra un aviso permanente, está atada a la sesión del SuperAdmin, es de solo lectura por defecto, registra cada pantalla y acción, y jamás da acceso a credenciales, usuarios, suscripción ni comunicaciones del cliente.
+
 ## 22. Planes y suscripciones SaaS
 
 **Módulos por cliente (Fase 3).** Cada establecimiento tiene una lista de módulos activos (`Tenant.modules`): ludoteca, guardería, pizarra, mensualidades, reservas y eventos, inventario y ventas, gastos, reportes, comprobantes SUNAT, marketing, WhatsApp, automatizaciones, portal de padres y trabajadores. Dashboard, familias y caja son núcleo. Las dependencias (Pizarra y Mensualidades requieren Guardería; Automatizaciones requiere WhatsApp) se validan en servidor. Todo permiso que pertenezca a un módulo exige también ese módulo (`PERMISSION_MODULE`), de modo que lo no contratado recibe 403 real. Los cambios los hace solo el SuperAdmin y quedan auditados módulo por módulo.
