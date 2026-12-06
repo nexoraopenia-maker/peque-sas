@@ -1,0 +1,180 @@
+# Auditoría de PequesSaaS (Fase 1 del plan de mejora)
+
+Fecha: 05/12/2026 · Alcance: repositorio completo (commit `f034087`) · **No se modificó código** en esta fase.
+
+**Cómo leer este informe.** Cada hallazgo indica su base: **[verificado]** (leí el código o lo medí), **[inferido]** (se deduce del código, no lo ejecuté en un navegador) o **[no verificado]**. Los conteos de clics salen de leer los formularios, no de cronometrar a un usuario real. No probé la app en un navegador ni en producción; la auditoría visual se basa en el CSS y los componentes.
+
+---
+
+## 0. Resumen ejecutivo
+
+El **núcleo funcional es sólido**: aislamiento multi-tenant por defecto, permisos en servidor, cobros transaccionales, 235 pruebas unitarias y suites remotas. El problema principal es de **producto y experiencia**, no de arquitectura:
+
+1. **La interfaz es el cuello de botella.** Tema oscuro forzado, paleta sin color de marca, solo 2 componentes base (Button, Input), formularios con placeholders, sin estados de carga ni de error, sin PWA. El dashboard muestra 3 contadores y un texto de "se mostrarán al implementar sus módulos".
+2. **Los flujos de mostrador no están pensados para velocidad:** registrar un ingreso exige elegir al niño en un `<select>` de hasta 500 nombres y escribir la pulsera a mano; **no existe "extender tiempo"**.
+3. **Hay seguridad por resolver antes de abrir a clientes reales:** el bloqueo de login es solo por cuenta (cualquiera puede bloquear la cuenta de otro, incluido el SuperAdmin), no hay límite por IP y el login revela si un correo existe.
+4. **Gran parte de lo que pides en las Fases 3 y 4 ya existe a medias** (módulos por cliente, demos, planes, suspensión). Conviene extender, no reescribir.
+5. **La automatización existente es mínima:** 4 crons diarios (cobro SaaS, recordatorios de reserva, marketing, SUNAT) y el bot. Lo central de la Fase 5 (cobro por tiempo, avisos de ingreso/salida, reportes semanales) no existe.
+
+Un riesgo transversal para la Fase 2: **~130 clases de color fijas** (`text-amber-300`, `bg-red-500/10`, etc.) están calibradas para fondo oscuro. Pasar a modo claro por defecto sin reemplazarlas por tokens semánticos dejaría textos ilegibles.
+
+---
+
+## 1. Inventario real (qué existe hoy)
+
+| Área | Estado | Base |
+|---|---|---|
+| Rutas | 51 páginas, 10 route handlers (4 crons, health, 2 webhooks, exportación de reportes, descarga de comprobantes, medios de WhatsApp) | verificado |
+| Modelo de datos | 55 modelos Prisma, 56 índices, SQLite/Turso | verificado |
+| Módulos por cliente | `Tenant.modules` (JSON) con **4 claves**: PLAYGROUND, DAYCARE, WHATSAPP, SUNAT. Banderas de plan: reportes y automatizaciones | verificado |
+| Bloqueo de módulos | `requireModule` en páginas y acciones de ludoteca/guardería/pizarra/mensualidades | verificado |
+| Demos | Asistente "Nueva demo" con datos ficticios, vence ≤ 90 días | verificado |
+| Cuentas reales | **No existe alta de clientes reales**; solo demos y asignar plan a tenants existentes | verificado |
+| Facturación SaaS | Suscripciones, ciclo de cobro, pasarela (Mercado Pago sin verificar con cuenta real) | verificado |
+| Automatización | 4 crons diarios, bot de WhatsApp, recordatorios de reserva | verificado |
+| Componentes UI | Solo `Button` e `Input` (`components/ui/`); el resto son clases repetidas | verificado |
+| PWA | No hay carpeta `public/`, ni manifest, ni íconos, ni favicon | verificado |
+| Estados de carga/error | Ningún `loading.tsx`, `not-found.tsx` ni `global-error.tsx`; solo `app/change-password/error.tsx` (añadido en la corrección anterior) | verificado |
+
+---
+
+## 2. Diseño y UX
+
+### 2.1 Visual
+- **Modo oscuro forzado**: `<html className="dark …">` en `app/layout.tsx:12`. No hay selector de tema [verificado].
+- **Paleta sin identidad**: los tokens de `globals.css` son los grises por defecto de shadcn (croma 0). No hay color primario de marca ni acento por módulo [verificado]. Es la causa del aspecto "opaco".
+- **Bajo contraste probable**: `--muted-foreground` en oscuro es `oklch(0.708 0 0)` sobre fondo `oklch(0.145 0 0)`, y bordes al 10 % de opacidad. El texto secundario se usa para información operativa importante (tiempo restante, saldos) [inferido; no medí la razón de contraste en pantalla].
+- **Colores fijos fuera del sistema de tokens**: 28 `text-amber-300`, 22 `text-red-400`, 19 `bg-amber-500…`, 18 `text-red-300`, 11 `bg-red-500…`, etc. Además la landing y el login usan `zinc`/`indigo` propios, distintos al resto [verificado].
+- **Sin componentes reutilizables** salvo Button/Input. Cada pantalla repite `className` para select, tarjeta, tabla, banner. Eso explica la inconsistencia de alturas (`h-8`, `h-9`) y tamaños [verificado].
+- **Tamaño táctil**: Button por defecto mide `h-8` (32 px); la mayoría de botones de mostrador usan `size="sm"` (`h-7`, 28 px). El estándar táctil es 44 px. Solo la Pizarra de guardería usa botones ≥ 48 px [verificado].
+
+### 2.2 Navegación y estructura
+- **Sidebar plano de hasta 20 ítems** en el orden en que se fueron creando; sin agrupar, sin ícono, sin estado "activo", sin colapsar (`components/dashboard/nav.tsx`) [verificado].
+- **Móvil**: el sidebar se apila arriba y los enlaces fluyen en varias filas (`flex-wrap`); no hay barra inferior [verificado].
+- "WhatsApp", "Bandeja WhatsApp" y "Chatbot" aparecen como 3 ítems separados; "Comprobantes" y "Facturación SUNAT" también [verificado].
+- No hay búsqueda global.
+
+### 2.3 Formularios
+- **97 `placeholder=`** frente a 120 `<label>`. Los formularios de operación diaria (tarifas, paquetes, ingreso, incidencias, gastos) usan solo placeholder: al escribir, el campo pierde su nombre. Los `<select>` de niño y tarifa en el ingreso no tienen etiqueta [verificado en `playground/forms.tsx`, `playground/page.tsx`].
+- Validación solo del navegador (`required`, `minLength`) o mensaje al volver del servidor; no hay validación en línea [verificado].
+- Los errores se muestran en `ErrorBanner` por query string `?e=` en muchas pantallas (se pierden al recargar, aparecen en la URL) [verificado].
+- **Defecto ya corregido en esta sesión:** el `Button` no enviaba formularios (Base UI usa `type="button"`). Esto invalidaba **todos** los formularios en el navegador; las pruebas HTTP no lo detectaban. **Lección: hacen falta pruebas con navegador real** (ver P0-5).
+
+### 2.4 Dashboard
+`app/(dashboard)/dashboard/page.tsx`: 3 tarjetas (apoderados, menores, productos con stock bajo) y el texto "Ventas, caja y reservas se mostrarán al implementar sus módulos" [verificado]. Todos los datos para un tablero útil ya existen en la base (sesiones abiertas, ventas del turno, reservas, mensualidades, cumpleaños, stock); falta consultarlos.
+
+### 2.5 Estados vacíos, carga y error
+- Vacíos: texto plano ("No hay menores presentes.", "Sin ventas en este turno.") sin acción ni ilustración [verificado].
+- Carga: 53 archivos usan `force-dynamic` y ninguna ruta tiene `loading.tsx`, así que cada navegación espera sin indicador [verificado].
+- Error: una excepción en cualquier página sin `error.tsx` muestra la pantalla de error genérica de Next.js [verificado].
+
+### 2.6 Flujos críticos de mostrador (conteo de acciones, **inferido del código**)
+
+| Flujo | Pasos hoy | Problemas | Propuesta |
+|---|---|---|---|
+| **Registrar ingreso** | Menú Ludoteca → (pantalla con tarifas, paquetes) → elegir niño en `<select>` → elegir tarifa → escribir pulsera → Registrar. **≈ 6–7 acciones** | Lista de hasta 500 niños sin búsqueda (`take: 500`; con más, los demás **no aparecen** sin avisar). Pulsera manual. Pantalla mezcla configuración (tarifas, paquetes) con la operación | Botón "Registrar ingreso" en el dashboard; buscador por nombre/DNI/teléfono del apoderado; tarifa predeterminada; pulsera sugerida (siguiente libre) o QR. **Meta: 3 acciones** |
+| **Extender tiempo** | **No existe.** El tiempo extra solo se cobra al salir | El personal no puede vender "30 min más" ni avisar al padre | Acción "+30 min" en la tarjeta en vivo, con cobro adelantado o al salir |
+| **Cobrar y dar salida** | En vivo: elegir quién retira → (promo) → método de pago → monto/segundo método (campos siempre visibles) → comprobante → botón. **≈ 4–6 acciones** y exige turno de caja abierto | Muchos campos opcionales siempre visibles; si no hay turno abierto el botón se deshabilita (el aviso está arriba, lejos) | Un solo diálogo: total grande, apoderado preseleccionado si hay uno, pago "Efectivo" por defecto, opciones avanzadas plegadas. **Meta: 2 acciones** |
+| **Cerrar caja** | Caja → escribir efectivo contado → Cerrar | Es corto, pero **no muestra un resumen previo ni pide confirmación**; el botón es destructivo sin confirmar | Pantalla de cierre con desglose, diferencia calculada en vivo y confirmación |
+| **Venta de producto** | Caja → producto, cantidad, promo, pago, comprobante → Cobrar | Selector sin búsqueda; sin carrito de varios productos | POS táctil con cuadrícula de productos |
+
+---
+
+## 3. Seguridad y privacidad
+
+### 3.1 Lo que está bien [verificado]
+- **Aislamiento multi-tenant seguro por defecto**: `tenantDb` filtra por `tenantId` todo modelo salvo la lista `UNSCOPED_MODELS`, y `tests/tenant-scope.test.ts` falla si un modelo nuevo no tiene `tenantId`. Claves foráneas compuestas impiden referencias cruzadas.
+- Sesión JWT firmada, cookie `httpOnly`, `secure` en producción, `sameSite=lax`, revocación por `sessionVersion`; SuperAdmin con sesión de 2 h, claim `sa` verificado en proxy, página y acción, y triggers de base de datos.
+- Credenciales de WhatsApp y SUNAT cifradas (AES-256-GCM con datos asociados al tenant). Webhooks con firma. Crons con `CRON_SECRET` en tiempo constante.
+- **Portal de padres bien protegido**: códigos de un solo uso (solo se guarda su HMAC), límite de intentos por identificador y por portal, mensaje de error idéntico para todo fallo.
+- Cabeceras de seguridad (HSTS, nosniff, anti-iframe, Referrer-Policy, Permissions-Policy).
+- `npm audit --omit=dev`: 0 vulnerabilidades (al cierre de la Fase 17).
+
+### 3.2 Hallazgos
+| # | Hallazgo | Riesgo | Base |
+|---|---|---|---|
+| S1 | **Bloqueo solo por cuenta** (5 fallos → 15 min, `actions/auth.ts`). Cualquiera que conozca un correo puede **bloquear a ese usuario indefinidamente**, incluido el SuperAdmin | Denegación de servicio dirigida | verificado |
+| S2 | **Sin límite por IP** en el login (reconocido en `PROGRESO.md`) | Fuerza bruta distribuida entre cuentas | verificado |
+| S3 | **Enumeración de usuarios**: correo inexistente responde al instante (sin bcrypt) y cuentas existentes bloqueadas responden "Cuenta bloqueada temporalmente"; el resto responde "Credenciales inválidas" | Descubrir correos válidos | verificado |
+| S4 | **Sin 2FA** para SuperAdmin ni para OWNER | Un robo de contraseña da control global | verificado (no existe) |
+| S5 | `db` (sin filtro de tenant) se importa directamente en 26 archivos de `app/` y `actions/`, y el filtro depende de escribir `tenantId` a mano. Hoy lo cumplen las pruebas remotas, pero un descuido futuro no lo detecta ningún test estático | Fuga entre tenants por error humano | verificado (conteo); fugas concretas **no encontradas** |
+| S6 | **Sin CSP** (documentado: Next inserta scripts en línea) | XSS tendría más alcance | verificado |
+| S7 | Auditoría: 24 archivos registran eventos (login, cambio de contraseña, etc.), pero **no hay vista de auditoría para el dueño** ni se audita la lectura de datos de menores | Trazabilidad incompleta (Ley 29733) | verificado en parte |
+| S8 | Datos de menores (alergias, alertas médicas, DNI de apoderados y de autorizados a recoger) están en la base **en claro**; hay índice por DNI [verificado el esquema]. No verifiqué si se enmascaran en logs o URLs | Exposición ante una filtración de base | verificado/no verificado |
+| S9 | Consentimiento: existe `ConsentEvent` para marketing y `photoConsent` en guardería. **No hay un consentimiento informado de tratamiento de datos al matricular** ni gestión de solicitudes ARCO (acceso, rectificación, cancelación) ni política de retención ejecutable | Incumplimiento Ley 29733 | verificado (ausencia) |
+| S10 | **Sesión de 8 h sin cierre por inactividad**, también en tablets compartidas del mostrador | Sesión abierta por terceros | inferido |
+| S11 | Las credenciales reales de Turso y los secretos de `.env.local` se mostraron en conversaciones durante el desarrollo | Si el historial se comparte, hay que rotarlos | verificado |
+
+---
+
+## 4. Rendimiento, accesibilidad, responsive y PWA
+
+- **Consultas sin límite**: 72 llamadas `findMany` sin `take` en `app/`, `lib/` y `actions/` [verificado el conteo; no revisé cuáles crecen sin control]. Familias muestra solo 100 sin paginar ni buscar (`families/page.tsx:25`) [verificado].
+- **N+1**: `ludoteca/live` calcula la cotización de cada sesión abierta con consultas propias (`Promise.all` sobre `quotePlayground`); con aforo de 30 son ≥ 30 consultas por refresco. Hay `AutoRefresh` periódico, o sea, se repite [verificado el patrón; no medí tiempos]. En Turso (latencia de red por consulta) puede notarse.
+- **Todo es dinámico** (`force-dynamic` en 53 archivos): no hay caché ni `loading.tsx`; cada clic espera todas las consultas.
+- **Accesibilidad (WCAG AA)**: foco visible solo en `Input`/`Button`; `<select>` sin etiqueta en varios formularios; íconos no usados (los emoji ⚠ transmiten alertas médicas sin texto alternativo); sin enlace "saltar al contenido"; contraste del texto secundario por medir. No ejecuté una herramienta de accesibilidad [inferido].
+- **Responsive**: las tablas usan `overflow-x-auto` (bien); los formularios usan `grid` con columnas fijas por breakpoint; la barra lateral no se adapta [inferido].
+- **PWA**: no instalable (sin manifest ni service worker). **Sin favicon** [verificado].
+- **Pruebas**: 237 unitarias + suites remotas (HTTP/BD), **ninguna con navegador real**, lo que dejó pasar el defecto del botón [verificado].
+
+---
+
+## 5. Brecha frente a las Fases 3–6 que pides
+
+| Fase | Ya existe | Falta |
+|---|---|---|
+| **3 Módulos** | `Tenant.modules` (4 claves), bloqueo en servidor de ludoteca/guardería/pizarra/mensualidades, menú condicionado, límites por plan | Claves para eventos/reservas, inventario/POS, gastos, comprobantes, marketing, portal, trabajadores, reportes; **panel de switches en el detalle del cliente** (hoy los módulos solo se eligen al crear la demo); dependencias; plantillas por tipo de negocio; auditoría de cambios de módulos. El enum `BusinessModule` del esquema no se referencia en el código [verificado] |
+| **4 Cuentas reales** | Demos con credenciales de un solo uso y cambio forzado; suspender/reactivar; cambiar plan; resetear contraseña | Asistente "Nuevo cliente" (datos fiscales, logo, plan, prueba); **invitación por enlace** (no hay proveedor de correo; WhatsApp requeriría plantilla); convertir demo → real; impersonar con auditoría; exportar datos; "Cargar ejemplo" separado |
+| **5 Automatización** | Recordatorio de reserva (1 diario), ciclo de cobro SaaS, campañas de marketing, bot, reintentos SUNAT | Cobro por tiempo con alerta a 5 min (hoy solo semáforo en pantalla); avisos de ingreso/salida; reporte diario a padres; recordatorios de mensualidad y de cumpleaños; encuesta post-evento; reportes semanales; **paquetes de eventos** (no hay modelo de paquete de reserva) |
+| **6 Pulido** | Exportación de reportes | PWA, búsqueda global, importación CSV/Excel, pruebas con navegador, seed realista, guías por módulo |
+
+**Restricción técnica para la Fase 5:** los crons de Vercel en plan Hobby solo corren **una vez al día** y ese plan no permite uso comercial. Alertas "faltan 5 minutos" o recordatorios "2 h antes" **no se pueden hacer solo con Vercel Cron en Hobby**. En Pro el mínimo es 1 minuto. Hay que decidir el plan antes de diseñar esta fase (ver decisiones).
+
+**Restricción de WhatsApp:** los mensajes iniciados por el negocio (recordatorios, avisos a padres) requieren **plantillas aprobadas por Meta** y consentimiento. Cada tenant debe crear y aprobar las suyas; el tiempo de aprobación y los costos por conversación no dependen de nosotros.
+
+---
+
+## 6. Deuda técnica
+- **Rastro de dos sistemas de módulos/planes** (`BusinessModule` enum, `Tenant.modules` JSON, banderas del plan): conviene unificar en la Fase 3.
+- **Alta de tenants reales y flujo de anulación de ventas** siguen abiertos (reconocidos en el cierre de la Fase 17); anular una venta debe revertir stock, caja y generar nota de crédito.
+- **Verificaciones con cuentas reales pendientes**: Nubefact, Mercado Pago, Meta WhatsApp, Anthropic. Hasta entonces esas integraciones están "implementadas, probadas con dobles".
+- Mensajes de error por `?e=` en query string (S, §2.3).
+- Un solo repositorio sin CI: no hay workflow que ejecute `tsc`, pruebas y build en cada push [verificado: no hay `.github/`; no revisé si Vercel lo hace en el build].
+- `AGENTS.md` generado por Next advierte de cambios incompatibles de Next 16: toda nueva API debe verificarse en `node_modules/next/dist/docs/`.
+
+---
+
+## 7. Plan priorizado
+
+### P0 — antes de abrir a clientes reales
+1. **Seguridad de login (S1–S3)**: límite por IP + por cuenta con retardo progresivo (sin bloqueo total), respuesta uniforme y bcrypt también para correos inexistentes.
+2. **Alta de clientes reales** (Fase 4, núcleo): crear tenant + OWNER + plan + suscripción real, con contraseña temporal de un solo uso.
+3. **Estados de carga/error y no-encontrado** globales; favicon y manifest mínimo.
+4. **Sistema de diseño base** (tokens + Button/Input/Select/Card/Badge/Table/Modal/Toast/EmptyState/Skeleton) con tokens semánticos que reemplacen las clases de color fijas.
+5. **Prueba de humo en navegador real** (Playwright, ver decisiones) que haga login, cambio de contraseña, ingreso, cobro y cierre de caja; evita repetir el fallo del botón.
+6. **Rotar secretos** expuestos durante el desarrollo (Turso token, `AUTH_SECRET`, `CRON_SECRET`) y definir cierre de sesión por inactividad.
+
+### P1 — el producto que quieres
+7. Modo claro por defecto + oscuro opcional; paleta cálida; acentos por módulo; sidebar agrupado y colapsable; navegación móvil inferior.
+8. **Dashboard real** con acciones rápidas.
+9. Flujos de mostrador: ingreso en 3 acciones con búsqueda, **extender tiempo**, cobro en un diálogo, cierre de caja con resumen.
+10. Fase 3 completa (switches, dependencias, plantillas, auditoría).
+11. Consentimiento informado y gestión de solicitudes del titular (Ley 29733); vista de auditoría para el dueño.
+12. Paginación y búsqueda en familias; revisar los 72 `findMany` sin límite; quitar el N+1 de ludoteca en vivo.
+
+### P2 — diferenciales y pulido
+13. Fase 5 (automatización) según el plan de Vercel elegido y las plantillas de Meta aprobadas.
+14. 2FA para SuperAdmin y OWNER; CSP con nonces si se puede; prueba estática que prohíba `db.` sin `tenantId` fuera de una lista permitida.
+15. Fase 6: PWA, búsqueda global, importación CSV, seed demo realista, guías por módulo.
+
+---
+
+## 8. Decisiones que necesito de ti antes de la Fase 2
+
+1. **Plan de Vercel:** Hobby no admite uso comercial ni crons frecuentes. ¿Pasamos a **Pro** (habilita alertas en minutos)? Si no, la Fase 5 se limita a tareas diarias.
+2. **Pruebas en navegador:** añadir **Playwright** como dependencia de desarrollo (no está en el listado actual). Lo considero justificado por el defecto del botón; confírmalo.
+3. **Invitaciones por correo:** no hay proveedor de correo. ¿Usamos el servicio que prefieras (Resend, Postmark, etc.) o solo enlace + WhatsApp? Las claves irán en variables de entorno, nunca en el chat.
+4. **Marca:** ¿tienes logo y colores? Si no, propongo una paleta cálida propia y la reviso contigo.
+5. **Orden:** propongo hacer primero **P0 (puntos 1–6)** y luego Fase 2 → 3 → 4 → 5 → 6. La Fase 4 (alta de clientes reales) la adelantaría porque hoy no se puede incorporar a un cliente de pago.
+
+*Esta auditoría no sustituye pruebas de usuarios reales: conviene observar a una recepcionista registrando 5 ingresos y un cierre de caja para validar los conteos de la sección 2.6.*
