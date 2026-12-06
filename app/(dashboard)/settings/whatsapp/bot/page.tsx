@@ -45,7 +45,7 @@ export default async function BotSettingsPage({ searchParams }: { searchParams: 
     <div className="space-y-6">
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Chatbot de WhatsApp</h1><Link href="/settings/whatsapp" className="underline">← WhatsApp</Link></div>
       <ErrorBanner message={q.e} /><OkBanner message={q.ok} />
-      {warns.map((w) => <p key={w} className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">{w}</p>)}
+      {warns.map((w) => <p key={w} className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">{w}</p>)}
 
       <section className="space-y-1 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Cómo funciona</h2>

@@ -27,6 +27,8 @@ export const serverEnvSchema = z.object({
   PAYMENT_PROVIDER: z.enum(["NONE", "MOCK", "MERCADOPAGO"]).default("NONE"),
   MERCADOPAGO_ACCESS_TOKEN: opt, MERCADOPAGO_WEBHOOK_SECRET: opt,
   BILLING_MANUAL_INSTRUCTIONS: z.string().trim().max(500).optional(),
+  // Correo transaccional (invitaciones de activación) con Resend
+  RESEND_API_KEY: opt, EMAIL_FROM: opt,
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
@@ -54,6 +56,8 @@ export function validateEnv(source: Record<string, string | undefined> = process
     if (!e.META_APP_SECRET) warnings.push("META_APP_SECRET: sin App Secret global, cada establecimiento debe registrar el suyo");
     if (!e.META_VERIFY_TOKEN && !e.META_APP_ID) warnings.push("META_*: variables de Meta no configuradas (WhatsApp compartido)");
     if (e.PAYMENT_PROVIDER === "NONE") warnings.push("PAYMENT_PROVIDER=NONE: solo se aceptan pagos manuales (Yape/Plin/transferencia confirmados por el SuperAdmin)");
+    if (Boolean(e.RESEND_API_KEY) !== Boolean(e.EMAIL_FROM)) errors.push("RESEND_API_KEY y EMAIL_FROM deben definirse juntas (correo de invitaciones)");
+    if (!e.RESEND_API_KEY) warnings.push("RESEND_API_KEY: sin correo configurado, las invitaciones se comparten solo como enlace (copiar/WhatsApp)");
     if (prod && !v("BILLING_MANUAL_INSTRUCTIONS")) warnings.push("BILLING_MANUAL_INSTRUCTIONS: define a qué número/cuenta deben pagar los establecimientos (Yape/Plin/transferencia)");
   }
   return { ok: errors.length === 0, errors, warnings };

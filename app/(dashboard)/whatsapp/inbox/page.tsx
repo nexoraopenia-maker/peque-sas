@@ -65,7 +65,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <div className="space-y-3">
       <AutoRefresh seconds={20} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Bandeja de WhatsApp {counts > 0 && <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-sm text-red-300">{counts} por atender</span>}</h1>
+        <h1 className="text-2xl font-bold">Bandeja de WhatsApp {counts > 0 && <span className="ml-2 rounded-full bg-danger/20 px-2 py-0.5 text-sm text-danger-fg">{counts} por atender</span>}</h1>
         {hasPermission(user.role, "whatsapp:configure") && <Link href="/settings/whatsapp/bot" className="text-sm underline">Configurar el bot</Link>}
       </div>
       <ErrorBanner message={q.e} />
@@ -84,10 +84,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                     <span className="flex items-center justify-between gap-2"><b className={unread ? "" : "font-medium"}>{c.contactName ?? `…${c.waId.slice(-4)}`}</b><span className="text-xs text-muted-foreground">{tm(c.lastMessageAt)}</span></span>
                     <span className="block truncate text-muted-foreground">{c.messages[0]?.direction === "OUT" ? "Tú: " : ""}{preview(c.messages[0])}</span>
                     <span className="flex flex-wrap gap-1 text-xs">
-                      {c.needsHuman && <span className="rounded bg-red-500/20 px-1 text-red-300">Necesita atención</span>}
-                      <span className={`rounded px-1 ${c.botEnabled ? "bg-green-500/20 text-green-300" : "bg-zinc-500/20 text-zinc-300"}`}>Bot {c.botEnabled ? "ON" : "OFF"}</span>
-                      {c.assignedToId && <span className="rounded bg-sky-500/20 px-1 text-sky-300">👤 {name.get(c.assignedToId) ?? "—"}</span>}
-                      {unread && <span className="rounded bg-amber-500/20 px-1 text-amber-300">Nuevo</span>}
+                      {c.needsHuman && <span className="rounded bg-danger/20 px-1 text-danger-fg">Necesita atención</span>}
+                      <span className={`rounded px-1 ${c.botEnabled ? "bg-success/20 text-success-fg" : "bg-muted text-muted-foreground"}`}>Bot {c.botEnabled ? "ON" : "OFF"}</span>
+                      {c.assignedToId && <span className="rounded bg-info/20 px-1 text-info-fg">👤 {name.get(c.assignedToId) ?? "—"}</span>}
+                      {unread && <span className="rounded bg-warning/20 px-1 text-warning-fg">Nuevo</span>}
                     </span>
                   </Link>
                 </li>
@@ -104,7 +104,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
                 <b>{selected.contactName ?? `…${selected.waId.slice(-4)}`}</b>
                 <span className="text-muted-foreground">Bot {selected.botEnabled ? "ON" : "OFF"}{selected.assignedToId ? ` · asignada a ${name.get(selected.assignedToId) ?? "—"}` : ""}{selected.status === "CLOSED" ? " · cerrada" : ""}</span>
-                {selected.needsHuman && <span className="rounded bg-red-500/20 px-1 text-red-300">Necesita atención{selected.handoffReason ? `: ${selected.handoffReason}` : ""}</span>}
+                {selected.needsHuman && <span className="rounded bg-danger/20 px-1 text-danger-fg">Necesita atención{selected.handoffReason ? `: ${selected.handoffReason}` : ""}</span>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {selected.assignedToId !== user.id && op("Tomar conversación", "claim", "default")}
@@ -122,8 +122,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               <ul className="max-h-[48vh] space-y-2 overflow-y-auto rounded-lg border border-border p-3 text-sm">
                 {timeline.length === 0 && <li className="text-muted-foreground">Sin mensajes.</li>}
                 {timeline.map((e) => e.kind === "note" ? (
-                  <li key={`n${e.n.id}`} className="rounded-md border border-dashed border-amber-500/50 bg-amber-500/10 p-2">
-                    <span className="text-xs text-amber-300">📝 Nota interna (no se envía) · {e.n.authorId === "bot" ? "Bot" : name.get(e.n.authorId) ?? "—"} · {tm(e.n.createdAt)}</span><br />{e.n.body}
+                  <li key={`n${e.n.id}`} className="rounded-md border border-dashed border-warning/50 bg-warning/10 p-2">
+                    <span className="text-xs text-warning-fg">📝 Nota interna (no se envía) · {e.n.authorId === "bot" ? "Bot" : name.get(e.n.authorId) ?? "—"} · {tm(e.n.createdAt)}</span><br />{e.n.body}
                   </li>
                 ) : (
                   <li key={e.m.id} className={`max-w-[85%] rounded-lg p-2 ${e.m.direction === "IN" ? "bg-muted" : "ml-auto bg-primary/20"}`}>
@@ -136,7 +136,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                       ? <img src={`/whatsapp/inbox/media/${e.m.id}`} alt="Imagen recibida" className="my-1 max-h-48 rounded" />
                       : <a href={`/whatsapp/inbox/media/${e.m.id}`} className="my-1 block underline">📎 {e.m.mediaFilename ?? e.m.type.toLowerCase()}</a>)}
                     {e.m.type === "TEMPLATE" ? <span className="text-muted-foreground">[Plantilla {e.m.templateName}]</span> : e.m.body ? <span className="whitespace-pre-wrap">{e.m.body}</span> : null}
-                    {e.m.status === "FAILED" && <span className="block text-xs text-red-400">{e.m.errorDetail ?? "No se pudo enviar"}</span>}
+                    {e.m.status === "FAILED" && <span className="block text-xs text-danger-fg">{e.m.errorDetail ?? "No se pudo enviar"}</span>}
                   </li>
                 ))}
               </ul>
@@ -147,7 +147,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                   <textarea name="text" required maxLength={4096} rows={2} placeholder="Escribe un mensaje (al enviar, el bot se apaga en este chat)" className="min-h-12 flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm" />
                   <Button>Enviar</Button>
                 </form>
-              ) : <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-300">Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite enviar plantillas aprobadas. Cuando el cliente escriba, podrás responder.</p>}
+              ) : <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-fg">Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite enviar plantillas aprobadas. Cuando el cliente escriba, podrás responder.</p>}
               {open && (
                 <form action={sendFileAction} encType="multipart/form-data" className="flex flex-wrap items-center gap-2 text-sm">
                   {hidden("c", selected.id)}{hidden("f", filter)}
@@ -158,7 +158,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               )}
               <form action={addNoteAction} className="flex gap-2">
                 {hidden("c", selected.id)}{hidden("f", filter)}
-                <input name="body" required minLength={2} maxLength={2000} placeholder="Nota interna para el equipo (el cliente NO la ve)" className="h-9 flex-1 rounded-md border border-dashed border-amber-500/50 bg-transparent px-3 text-sm" />
+                <input name="body" required minLength={2} maxLength={2000} placeholder="Nota interna para el equipo (el cliente NO la ve)" className="h-9 flex-1 rounded-md border border-dashed border-warning/50 bg-transparent px-3 text-sm" />
                 <Button size="sm" variant="outline">Guardar nota</Button>
               </form>
             </>
@@ -182,10 +182,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                 return (
                   <section key={c.id} className="space-y-0.5 rounded-lg border border-border p-3">
                     <h3 className="font-semibold">{c.fullName}</h3>
-                    {(c.allergies || c.medicalAlerts) && <p className="text-amber-400">⚠ {[c.allergies, c.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+                    {(c.allergies || c.medicalAlerts) && <p className="text-warning-fg">⚠ {[c.allergies, c.medicalAlerts].filter(Boolean).join(" · ")}</p>}
                     <p>Guardería: {en ? `matriculado (${en.entryTime}–${en.exitTime})` : "sin matrícula activa"}</p>
                     <p>Cuponera: {c.prepaidMinutes} min</p>
-                    <p className={over.length ? "text-red-400" : ""}>Deuda vencida: {over.length ? formatSoles(over.reduce((n, i) => n + i.amountCents, 0)) : "ninguna"}</p>
+                    <p className={over.length ? "text-danger-fg" : ""}>Deuda vencida: {over.length ? formatSoles(over.reduce((n, i) => n + i.amountCents, 0)) : "ninguna"}</p>
                   </section>
                 );
               })}

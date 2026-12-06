@@ -8,7 +8,7 @@ import { db } from "./index";
  * Nota: findUnique no admite filtros extra; usar findFirst.
  */
 /** Modelos sin tenantId (globales). Cualquier otro modelo DEBE tener tenantId (lo verifica tests/tenant-scope.test.ts). */
-export const UNSCOPED_MODELS = ["Plan", "Tenant", "User", "ParentAuthEvent", "PaymentEvent"];
+export const UNSCOPED_MODELS = ["Plan", "Tenant", "User", "ParentAuthEvent", "PaymentEvent", "LoginAttempt"];
 
 export function tenantDb(tenantId: string) {
   if (!tenantId) throw new Error("tenantId requerido");

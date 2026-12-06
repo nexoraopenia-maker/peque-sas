@@ -55,7 +55,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
         {r.details && <p className="sm:col-span-2">Detalles: {r.details}</p>}
         {r.notes && <p className="sm:col-span-2">Observaciones: {r.notes}</p>}
         <p>Total: {formatSoles(r.totalAmountCents)} · Adelanto requerido: {formatSoles(r.advanceRequiredCents)}</p>
-        <p>Pagado: {formatSoles(r.advancePaidCents)} · <b className={balance > 0 ? "text-amber-300" : "text-green-300"}>Saldo: {formatSoles(balance)}</b></p>
+        <p>Pagado: {formatSoles(r.advancePaidCents)} · <b className={balance > 0 ? "text-warning-fg" : "text-success-fg"}>Saldo: {formatSoles(balance)}</b></p>
         <p>Recordatorio: {r.reminderSentAt ? `enviado ${when(r.reminderSentAt)}` : "pendiente"}</p>
       </section>
 
@@ -79,7 +79,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
       {canCharge && active && balance > 0 && (
         <section className="space-y-2 rounded-lg border border-border p-4">
           <h2 className="font-semibold">Cobrar (adelanto / abono / saldo)</h2>
-          {!openCash && <p className="text-sm text-amber-300">No hay turno de caja abierto: <Link href="/cash-register" className="underline">abrir turno</Link> para cobrar.</p>}
+          {!openCash && <p className="text-sm text-warning-fg">No hay turno de caja abierto: <Link href="/cash-register" className="underline">abrir turno</Link> para cobrar.</p>}
           <form action={payReservationAction} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
             <input name="payAmount" inputMode="decimal" required defaultValue={(Math.max(0, Math.min(balance, r.advanceRequiredCents - r.advancePaidCents) || balance) / 100).toFixed(2)} className={sel + " w-28"} aria-label="Monto a cobrar (S/)" />

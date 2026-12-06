@@ -73,7 +73,7 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
                   {a?.status === "ABSENT" && "Ausente"}
                   {a?.status === "PRESENT" && `Ingreso ${time(a.checkInAt)}${a.lateMinutes ? ` (tardanza ${a.lateMinutes} min)` : ""}${a.checkOutAt ? ` · Salida ${time(a.checkOutAt)} · Retiró ${a.pickedUpBy}` : ""}`}
                 </p>
-                {(en.child.allergies || en.child.medicalAlerts) && <p className="text-sm text-amber-400">⚠ {[en.child.allergies, en.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+                {(en.child.allergies || en.child.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[en.child.allergies, en.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {(!a || a.status === "ABSENT") && (

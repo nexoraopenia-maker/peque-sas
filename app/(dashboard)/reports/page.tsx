@@ -41,7 +41,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[["Ingresos cobrados", formatSoles(r.income.totalCents), `${r.income.salesCount} ventas`], ["Egresos", formatSoles(r.expenses.totalCents), `${r.expenses.count} gastos`],
               ["Utilidad", formatSoles(r.profitCents), r.profitCents < 0 ? "Pérdida en el periodo" : "Ingresos − egresos"], ["Margen", formatMargin(r.marginBp), "Utilidad / ingresos"]].map(([k, v, s]) => (
-              <div key={k} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className={"text-lg font-bold" + (k === "Utilidad" && r.profitCents < 0 ? " text-red-400" : "")}>{v}</p><p className="text-xs text-muted-foreground">{s}</p></div>
+              <div key={k} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className={"text-lg font-bold" + (k === "Utilidad" && r.profitCents < 0 ? " text-danger-fg" : "")}>{v}</p><p className="text-xs text-muted-foreground">{s}</p></div>
             ))}
           </section>
           <p className="flex flex-wrap gap-4 text-sm">
@@ -55,7 +55,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <thead className="text-left text-muted-foreground"><tr><th className="p-2">Periodo</th><th className="text-right">Ingresos</th><th className="text-right">Egresos</th><th className="text-right">Utilidad</th><th className="text-right">Margen</th></tr></thead>
               <tbody>{r.periods.map((p) => (
                 <tr key={p.key} className="border-t border-border"><td className="p-2">{p.label}</td><td className="text-right">{formatSoles(p.incomeCents)}</td><td className="text-right">{formatSoles(p.expenseCents)}</td>
-                  <td className={"text-right font-medium" + (p.profitCents < 0 ? " text-red-400" : "")}>{formatSoles(p.profitCents)}</td><td className="text-right">{formatMargin(p.marginBp)}</td></tr>
+                  <td className={"text-right font-medium" + (p.profitCents < 0 ? " text-danger-fg" : "")}>{formatSoles(p.profitCents)}</td><td className="text-right">{formatMargin(p.marginBp)}</td></tr>
               ))}</tbody>
             </table>
           </div>

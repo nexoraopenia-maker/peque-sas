@@ -18,8 +18,8 @@ export function FamilyForm() {
       <Input name="relationship" placeholder="Parentesco" />
       <Input name="allergies" placeholder="Alergias" />
       <Input name="medicalAlerts" placeholder="Alertas médicas" className="sm:col-span-2" />
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-2">{s.error}</p>}
-      {s?.ok && <p className="text-sm text-green-400 sm:col-span-2">Familia registrada</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-2">{s.error}</p>}
+      {s?.ok && <p className="text-sm text-success-fg sm:col-span-2">Familia registrada</p>}
       <Button disabled={pending} className="sm:col-span-2">{pending ? "Guardando…" : "Registrar familia"}</Button>
     </form>
   );
@@ -34,7 +34,7 @@ export function PickupForm({ childId }: { childId: string }) {
       <Input name="dni" placeholder="DNI" className="h-8 w-24" />
       <Input name="relationship" placeholder="Parentesco" className="h-8 w-28" />
       <Button size="sm" variant="outline" disabled={pending}>Autorizar</Button>
-      {s?.error && <span role="alert" className="text-xs text-red-400">{s.error}</span>}
+      {s?.error && <span role="alert" className="text-xs text-danger-fg">{s.error}</span>}
     </form>
   );
 }

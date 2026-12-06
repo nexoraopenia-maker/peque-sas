@@ -13,7 +13,7 @@ export function ParentLoginForm({ portalCode }: { portalCode: string }) {
         <input name="identifier" required inputMode="numeric" autoComplete="off" placeholder="8 dígitos (DNI) o 9 (celular)" className={input} /></label>
       <label className="text-sm">Código de acceso
         <input name="code" required inputMode="numeric" autoComplete="one-time-code" placeholder="8 dígitos entregados por el establecimiento" className={input + " font-mono"} /></label>
-      {s?.error && <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{s.error}</p>}
+      {s?.error && <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger-fg">{s.error}</p>}
       <button disabled={pending} className="h-11 rounded-md bg-primary font-medium text-primary-foreground disabled:opacity-50">{pending ? "Verificando…" : "Ingresar"}</button>
     </form>
   );

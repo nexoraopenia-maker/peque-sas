@@ -32,7 +32,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Gastos</h1>
       <ErrorBanner message={f.e} /><OkBanner message={f.ok} />
-      {!open && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">No hay turno de caja abierto: no se pueden pagar gastos con el efectivo del cajón.{canManage ? " Los pagos por otros medios sí se pueden registrar." : ""}</p>}
+      {!open && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">No hay turno de caja abierto: no se pueden pagar gastos con el efectivo del cajón.{canManage ? " Los pagos por otros medios sí se pueden registrar." : ""}</p>}
       <ExpenseForm canManage={canManage} back="/expenses" limitCents={limit} />
       {hasPermission(user.role, "settings:manage") && (
         <form action={setCashierLimitAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3 text-sm">

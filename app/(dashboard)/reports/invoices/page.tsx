@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 const ST = { PENDING: "Pendiente", ACCEPTED: "Aceptado", REJECTED: "Rechazado", FAILED: "Falló" } as const;
-const COLOR = { PENDING: "text-amber-300", ACCEPTED: "text-green-300", REJECTED: "text-red-300", FAILED: "text-red-300" } as const;
+const COLOR = { PENDING: "text-warning-fg", ACCEPTED: "text-success-fg", REJECTED: "text-danger-fg", FAILED: "text-danger-fg" } as const;
 const q = z.object({
   e: z.string().max(300).optional(), ok: z.string().max(200).optional(),
   status: z.enum(["PENDING", "ACCEPTED", "REJECTED", "FAILED"]).optional().catch(undefined),
@@ -34,8 +34,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Comprobantes electrónicos</h1>
       <ErrorBanner message={f.e} /><OkBanner message={f.ok} />
-      {!cfg?.enabled && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">La facturación electrónica no está activa. {cfg ? "" : "Configúrala en "}<Link href="/settings/sunat" className="underline">Facturación SUNAT</Link>.</p>}
-      {cfg?.provider === "MOCK" && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">Modo SIMULADO: los comprobantes no se envían a SUNAT ni tienen validez tributaria.</p>}
+      {!cfg?.enabled && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">La facturación electrónica no está activa. {cfg ? "" : "Configúrala en "}<Link href="/settings/sunat" className="underline">Facturación SUNAT</Link>.</p>}
+      {cfg?.provider === "MOCK" && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">Modo SIMULADO: los comprobantes no se envían a SUNAT ni tienen validez tributaria.</p>}
       <section className="grid gap-3 sm:grid-cols-4">
         {(["ACCEPTED", "PENDING", "REJECTED", "FAILED"] as const).map((s) => (
           <Link key={s} href={`/reports/invoices?status=${s}`} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{ST[s]}</p><p className={`text-lg font-bold ${COLOR[s]}`}>{n(s)}</p></Link>

@@ -33,8 +33,8 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
       </section>
 
       {(o.child.allergies || o.child.medicalAlerts) && (
-        <section className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          <h2 className="font-semibold text-amber-300">⚠ Alergias y alertas médicas</h2>
+        <section className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+          <h2 className="font-semibold text-warning-fg">⚠ Alergias y alertas médicas</h2>
           {o.child.allergies && <p>Alergias: {o.child.allergies}</p>}
           {o.child.medicalAlerts && <p>Alertas: {o.child.medicalAlerts}</p>}
         </section>

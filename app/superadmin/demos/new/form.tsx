@@ -16,7 +16,7 @@ export function DemoForm({ defaultExpiry }: { defaultExpiry: string }) {
     return (
       <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
         <p className="font-semibold">Demo creada (vence el {c.expiresAt}). {Object.entries(c.counts).map(([k, v]) => `${v} ${k}`).join(" · ")}</p>
-        <div className="rounded-md bg-amber-500/10 p-3">
+        <div className="rounded-md bg-warning/10 p-3">
           <p className="mb-2 font-semibold">Credenciales (se muestran UNA sola vez; cada usuario debe cambiarla en su primer ingreso):</p>
           {c.credentials.map((x) => <p key={x.email}>{x.role} · {x.name} · {x.email} · <code className="font-bold">{x.password}</code></p>)}
         </div>
@@ -43,7 +43,7 @@ export function DemoForm({ defaultExpiry }: { defaultExpiry: string }) {
       <div className="flex items-end gap-4 text-sm">
         <label className="flex items-center gap-1"><input type="checkbox" name="automationsEnabled" /> Automatizaciones (chatbot; requiere el módulo WhatsApp)</label>
       </div>
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-2">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-2">{s.error}</p>}
       <Button disabled={pending} className="sm:col-span-2 sm:w-fit">{pending ? "Creando…" : "Crear demo"}</Button>
     </form>
   );

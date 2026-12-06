@@ -5,6 +5,7 @@ import { BillingError } from "@/lib/billing/service";
 import { changeTenantPlan, createPlan, reactivateTenant, resetOwnerPassword, setDemoExpiry, suspendTenant } from "@/lib/superadmin/service";
 import { confirmReportedPayment, registerPayment, rejectReportedPayment } from "@/lib/subscriptions/service";
 import { createDemoTenant, type DemoResult } from "@/lib/superadmin/demo";
+import { createClient, reissueOwnerInvite, type ClientResult } from "@/lib/superadmin/onboarding";
 import { MODULE_KEYS } from "@/lib/superadmin/pure";
 import { done, doneOk } from "@/lib/utils/flow";
 
@@ -87,4 +88,29 @@ export async function createDemoAction(_p: DemoState, form: FormData): Promise<D
     if (e instanceof BillingError) return { error: e.message };
     throw e;
   }
+}
+
+type ClientState = { error?: string; created?: ClientResult } | undefined;
+/** Alta de un cliente real. El propietario recibe un enlace de activación (no se genera ninguna contraseña conocida). */
+export async function createClientAction(_p: ClientState, form: FormData): Promise<ClientState> {
+  const admin = await requireSuperAdmin();
+  try {
+    const created = await createClient(admin.id, {
+      name: text(form, "name"), businessType: text(form, "businessType"), legalName: text(form, "legalName"), ruc: text(form, "ruc"), address: text(form, "address"), phone: text(form, "phone"),
+      ownerName: text(form, "ownerName"), ownerEmail: text(form, "ownerEmail"), ownerPhone: text(form, "ownerPhone"), planId: text(form, "planId"),
+      modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), trialDays: text(form, "trialDays") || undefined,
+    });
+    revalidatePath(DASH);
+    return { created };
+  } catch (e) {
+    if (e instanceof BillingError) return { error: e.message };
+    throw e;
+  }
+}
+
+type InviteState = { error?: string; invite?: Awaited<ReturnType<typeof reissueOwnerInvite>> } | undefined;
+export async function reissueInviteAction(_p: InviteState, form: FormData): Promise<InviteState> {
+  const admin = await requireSuperAdmin();
+  try { return { invite: await reissueOwnerInvite(admin.id, id(form)) }; }
+  catch (e) { if (e instanceof BillingError) return { error: e.message }; throw e; }
 }

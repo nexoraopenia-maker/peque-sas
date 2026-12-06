@@ -44,7 +44,7 @@ export default async function SuperAdminDashboard({ searchParams }: { searchPara
               {tenants.map((t) => (
                 <tr key={t.id} className="border-t border-border">
                   <td className="p-2"><Link href={`/superadmin/tenants/${t.id}`} className="underline">{t.name}</Link></td>
-                  <td className={t.status === "SUSPENDED" || t.demoExpired ? "text-red-300" : t.status === "DEMO" ? "text-amber-300" : "text-green-300"}>{t.demoExpired ? "Demo vencida" : STATUS[t.status]}</td>
+                  <td className={t.status === "SUSPENDED" || t.demoExpired ? "text-danger-fg" : t.status === "DEMO" ? "text-warning-fg" : "text-success-fg"}>{t.demoExpired ? "Demo vencida" : STATUS[t.status]}</td>
                   <td>{t.planName}</td><td>{day(t.createdAt)}</td><td>{day(t.demoExpiresAt)}</td><td>{t.users}/{t.maxUsers}</td><td>{nf.format(t.salesMonth)}</td><td>{nf.format(t.tokensMonth)}</td><td>{mb(t.storageBytes)}/{t.storageMb} MB</td>
                 </tr>
               ))}

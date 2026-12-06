@@ -30,7 +30,7 @@ export default async function WhatsAppSettingsPage({ searchParams }: { searchPar
         <h2 className="font-semibold">Estado</h2>
         {!c ? <p>Sin configurar.</p> : (
           <>
-            <p>WhatsApp: <b className={c.enabled ? "text-green-300" : "text-amber-300"}>{c.enabled ? "Activo" : "Inactivo"}</b> · Última prueba: {c.lastTestAt ? `${when(c.lastTestAt)} — ${c.lastTestOk ? "correcta" : `falló (${c.lastTestError})`}` : "nunca"}</p>
+            <p>WhatsApp: <b className={c.enabled ? "text-success-fg" : "text-warning-fg"}>{c.enabled ? "Activo" : "Inactivo"}</b> · Última prueba: {c.lastTestAt ? `${when(c.lastTestAt)} — ${c.lastTestOk ? "correcta" : `falló (${c.lastTestError})`}` : "nunca"}</p>
             <p>Número: {c.displayPhoneNumber ?? "—"} · Nombre verificado: {c.verifiedName ?? "—"} · Calidad: {c.qualityRating ?? "—"} · Webhook suscrito: {c.subscribedAt ? when(c.subscribedAt) : "no"}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               <form action={testWhatsAppAction}><Button size="sm" variant="outline">Probar conexión con Meta</Button></form>
@@ -49,7 +49,7 @@ export default async function WhatsAppSettingsPage({ searchParams }: { searchPar
         <h2 className="font-semibold">Webhook (copiar en Meta)</h2>
         <p>URL de devolución de llamada: <code className="break-all font-mono">{webhook}</code></p>
         {c ? <p>Verify token: <code className="break-all font-mono">{c.verifyToken || "(no disponible: vuelve a generarlo)"}</code></p> : <p className="text-muted-foreground">Se genera al guardar la configuración.</p>}
-        {!base.startsWith("https://") && <p className="text-amber-300">APP_URL no es una URL https pública: Meta solo acepta webhooks https.</p>}
+        {!base.startsWith("https://") && <p className="text-warning-fg">APP_URL no es una URL https pública: Meta solo acepta webhooks https.</p>}
         {c && <form action={regenerateVerifyTokenAction}><Button size="sm" variant="outline">Generar nuevo verify token</Button></form>}
       </section>
 
@@ -84,7 +84,7 @@ export default async function WhatsAppSettingsPage({ searchParams }: { searchPar
                 {messages.map((m) => (
                   <tr key={m.id} className="border-t border-border">
                     <td className="p-2">{when(m.createdAt)}</td><td>{m.direction === "IN" ? "Entrada" : "Salida"}</td><td>…{m.conversation.waId.slice(-4)}</td>
-                    <td>{m.type}{m.templateName ? ` (${m.templateName})` : ""}</td><td>{m.purpose ?? "—"}</td><td className={m.status === "FAILED" ? "text-red-400" : ""}>{ST[m.status]}</td><td>{m.errorCode ? `${m.errorCode}: ${m.errorDetail ?? ""}` : ""}</td>
+                    <td>{m.type}{m.templateName ? ` (${m.templateName})` : ""}</td><td>{m.purpose ?? "—"}</td><td className={m.status === "FAILED" ? "text-danger-fg" : ""}>{ST[m.status]}</td><td>{m.errorCode ? `${m.errorCode}: ${m.errorDetail ?? ""}` : ""}</td>
                   </tr>
                 ))}
                 {messages.length === 0 && <tr><td className="p-2 text-muted-foreground" colSpan={7}>Sin mensajes todavía.</td></tr>}

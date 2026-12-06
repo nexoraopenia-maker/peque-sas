@@ -34,8 +34,8 @@ export default async function PortalHome() {
             <p className="text-sm">
               {o.openPlayground ? `🟢 En ludoteca desde las ${tm(o.openPlayground.checkInAt)}` : o.attendance?.status === "PRESENT" ? (o.attendance.checkOutAt ? `Guardería: salió a las ${tm(o.attendance.checkOutAt)}` : `🟢 En guardería desde las ${tm(o.attendance.checkInAt)}`) : o.attendance?.status === "ABSENT" ? "Guardería: ausente hoy" : "Hoy no está en el establecimiento"}
             </p>
-            {(k.allergies || k.medicalAlerts) && <p className="text-sm text-amber-400">⚠ {[k.allergies, k.medicalAlerts].filter(Boolean).join(" · ")}</p>}
-            {f.overdueCount > 0 && <p className="text-sm text-red-400">Mensualidades vencidas: {f.overdueCount} · {formatSoles(f.overdueCents)}</p>}
+            {(k.allergies || k.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[k.allergies, k.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+            {f.overdueCount > 0 && <p className="text-sm text-danger-fg">Mensualidades vencidas: {f.overdueCount} · {formatSoles(f.overdueCents)}</p>}
             {f.prepaidMinutes > 0 && <p className="text-sm text-muted-foreground">Cuponera: {f.prepaidMinutes} min disponibles</p>}
           </li>
         ))}

@@ -44,7 +44,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
           {doc ? (
             <>
               <p>{KIND_NAME[doc.kind]} {docNumber(doc.serie, doc.number)} · {doc.status === "ACCEPTED" ? "Aceptado" : doc.status === "REJECTED" ? "Rechazado" : doc.status === "FAILED" ? "Falló" : "Pendiente de envío (se reintenta solo)"}{doc.creditedAt ? " · anulado" : ""}</p>
-              {doc.lastError && <p className="text-xs text-red-300">{doc.lastError}</p>}
+              {doc.lastError && <p className="text-xs text-danger-fg">{doc.lastError}</p>}
               <p className="flex gap-4 underline">
                 {doc.pdf && canIssue && <Link href={`/reports/invoices/${doc.id}/file?kind=pdf`}>Descargar PDF</Link>}
                 {canManage && <Link href={`/reports/invoices/${doc.id}`}>Detalle</Link>}

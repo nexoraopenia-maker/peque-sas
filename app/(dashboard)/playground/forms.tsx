@@ -15,7 +15,7 @@ export function RateForm() {
       <Input name="priceCents" type="number" step="0.01" min="0" placeholder="Precio S/" required />
       <Input name="extraMinuteCents" type="number" step="0.01" min="0" placeholder="S/ por minuto extra" defaultValue="0" required />
       <Button disabled={pending}>Crear tarifa</Button>
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-5">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-5">{s.error}</p>}
     </form>
   );
 }
@@ -28,7 +28,8 @@ export function CheckInForm({ children, rates }: { children: { id: string; name:
       <select name="rateId" required className={sel}>{rates.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>
       <Input name="braceletCode" placeholder="Pulsera" required />
       <Button disabled={pending || !children.length || !rates.length}>Registrar ingreso</Button>
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-4">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-4">{s.error}</p>}
+      {s?.ok && <p role="status" className="text-sm text-success-fg sm:col-span-4">Ingreso registrado. Míralo en «Ver en vivo».</p>}
     </form>
   );
 }
@@ -45,8 +46,8 @@ export function IncidentForm({ childId, sessionId }: { childId: string; sessionI
       </select>
       <Input name="description" placeholder="Incidencia" required className="h-8 w-48" />
       <Button size="sm" variant="outline" disabled={pending}>Registrar</Button>
-      {s?.ok && <span className="text-xs text-green-400">Registrada</span>}
-      {s?.error && <span role="alert" className="text-xs text-red-400">{s.error}</span>}
+      {s?.ok && <span className="text-xs text-success-fg">Registrada</span>}
+      {s?.error && <span role="alert" className="text-xs text-danger-fg">{s.error}</span>}
     </form>
   );
 }

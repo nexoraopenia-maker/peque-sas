@@ -16,9 +16,9 @@ export function WorkerForm() {
         <option value="ADMIN">Administrador</option>
       </select>
       <Button disabled={pending}>Crear trabajador</Button>
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-4">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-4">{s.error}</p>}
       {s?.created && (
-        <p className="rounded-md bg-amber-500/10 p-3 text-sm sm:col-span-4">
+        <p className="rounded-md bg-warning/10 p-3 text-sm sm:col-span-4">
           Contraseña temporal de {s.created.email}: <code className="font-bold">{s.created.tempPassword}</code>
           <br />Se muestra una sola vez. Deberá cambiarla en su primer ingreso.
         </p>

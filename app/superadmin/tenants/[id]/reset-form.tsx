@@ -9,8 +9,8 @@ export function ResetOwnerForm({ tenantId }: { tenantId: string }) {
     <form action={action} className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <input type="hidden" name="tenantId" value={tenantId} />
       <Button size="sm" variant="outline" disabled={pending}>Restablecer contraseña del propietario</Button>
-      {s?.error && <p role="alert" className="text-red-400">{s.error}</p>}
-      {s?.reset && <p className="rounded-md bg-amber-500/10 p-3">Contraseña temporal de {s.reset.email}: <code className="font-bold">{s.reset.tempPassword}</code><br />Se muestra una sola vez y debe cambiarse al ingresar. Sus sesiones abiertas se cerraron.</p>}
+      {s?.error && <p role="alert" className="text-danger-fg">{s.error}</p>}
+      {s?.reset && <p className="rounded-md bg-warning/10 p-3">Contraseña temporal de {s.reset.email}: <code className="font-bold">{s.reset.tempPassword}</code><br />Se muestra una sola vez y debe cambiarse al ingresar. Sus sesiones abiertas se cerraron.</p>}
     </form>
   );
 }

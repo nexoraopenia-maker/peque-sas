@@ -32,12 +32,12 @@ export default async function InvoiceDetail({ params, searchParams }: { params: 
       <p className="text-sm"><Link href="/reports/invoices" className="underline">← Comprobantes</Link></p>
       <h1 className="text-2xl font-bold">{KIND_NAME[d.kind]} {docNumber(d.serie, d.number)}</h1>
       <ErrorBanner message={q.e} /><OkBanner message={q.ok} />
-      {d.provider === "MOCK" && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">SIMULADO: este comprobante no fue enviado a SUNAT y no tiene validez tributaria.</p>}
+      {d.provider === "MOCK" && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">SIMULADO: este comprobante no fue enviado a SUNAT y no tiene validez tributaria.</p>}
       <section className="space-y-1 rounded-lg border border-border p-3 text-sm">
         <p>Estado: <b>{ST[d.status]}</b>{d.creditedAt ? ` · anulado con nota de crédito el ${when(d.creditedAt)}` : ""} · Emisión: {d.issueDate} · Intentos: {d.attempts}</p>
         <p>Respuesta SUNAT/PSE: {d.responseCode ?? "—"} {d.responseDescription ?? ""}</p>
-        {d.lastError && <p className="text-red-300">Error: {d.lastError}</p>}
-        {d.status === "PENDING" && d.nextAttemptAt && <p className="text-amber-300">Próximo reintento automático: {when(d.nextAttemptAt)}</p>}
+        {d.lastError && <p className="text-danger-fg">Error: {d.lastError}</p>}
+        {d.status === "PENDING" && d.nextAttemptAt && <p className="text-warning-fg">Próximo reintento automático: {when(d.nextAttemptAt)}</p>}
         <p>Cliente: {d.customerName} ({d.customerDocType === "NONE" ? "sin documento" : `${d.customerDocType} ${d.customerDocNumber}`}){d.customerAddress ? ` · ${d.customerAddress}` : ""}</p>
         {orig && <p>Modifica: <Link className="underline" href={`/reports/invoices/${orig.id}`}>{docNumber(orig.serie, orig.number)}</Link> · Motivo: {d.creditNoteReason ? CREDIT_REASON_LABEL[d.creditNoteReason as keyof typeof CREDIT_REASON_LABEL] : ""} — {d.creditNoteReasonText}</p>}
         {nc && <p>Nota de crédito: <Link className="underline" href={`/reports/invoices/${nc.id}`}>{docNumber(nc.serie, nc.number)}</Link> ({ST[nc.status]})</p>}

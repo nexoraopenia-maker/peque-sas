@@ -18,7 +18,7 @@ export default async function ProductsPage() {
               <td className="p-2">{p.name}</td>
               <td>{p.sku ?? "—"}</td>
               <td>S/ {(p.priceCents / 100).toFixed(2)}</td>
-              <td className={p.stock <= p.minStock ? "font-bold text-amber-400" : ""}>{p.stock} {p.unit}{p.stock <= p.minStock && " ⚠"}</td>
+              <td className={p.stock <= p.minStock ? "font-bold text-warning-fg" : ""}>{p.stock} {p.unit}{p.stock <= p.minStock && " ⚠"}</td>
             </tr>
           ))}
         </tbody>

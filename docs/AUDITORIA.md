@@ -178,3 +178,23 @@ Un riesgo transversal para la Fase 2: **~130 clases de color fijas** (`text-ambe
 5. **Orden:** propongo hacer primero **P0 (puntos 1–6)** y luego Fase 2 → 3 → 4 → 5 → 6. La Fase 4 (alta de clientes reales) la adelantaría porque hoy no se puede incorporar a un cliente de pago.
 
 *Esta auditoría no sustituye pruebas de usuarios reales: conviene observar a una recepcionista registrando 5 ingresos y un cierre de caja para validar los conteos de la sección 2.6.*
+
+---
+
+## 9. Estado de ejecución del P0 (actualizado 06/12/2026)
+
+| # | Punto | Estado | Evidencia |
+|---|---|---|---|
+| 1 | Seguridad de login (S1–S3) | Hecho | Migración 0016; `lib/auth/throttle.ts`, `login-guard.ts`; 9 pruebas unitarias, 4 remotas y 2 en navegador (5 fallos limitan a esa IP y el dueño entra desde otra). Tiempo de respuesta uniforme **por construcción** (mismo bcrypt coste 12 para correos inexistentes), no medido |
+| 2 | Alta de clientes reales | Hecho (correo sin verificar con cuenta real) | Migración 0017; `/superadmin/clients/new`, `/activate/[token]`; 12 pruebas unitarias, 11 remotas y 1 en navegador. Resend implementado con `fetch` simulado, **no probado con una cuenta real** |
+| 3 | Carga / error / no encontrado, favicon, manifest | Hecho | `app/loading.tsx`, `error.tsx`, `not-found.tsx`, `global-error.tsx`, `icon.svg`, `manifest.ts`. La PWA instalable (service worker, íconos PNG) sigue en la Fase 6 |
+| 4 | Sistema de diseño base | Hecho (base; el rediseño visual es la Fase 2) | Tokens `success/warning/danger/info`; 0 colores fijos de estado en `app/` y `components/` (lo comprueba una prueba); componentes Field, Select, Card, Badge, Alert, Table, Modal, Toast, EmptyState, Skeleton, CopyLink. La paleta cálida y el modo claro por defecto **no se han tocado** (Fase 2) |
+| 5 | Pruebas en navegador | Hecho | Playwright + Chromium, 9 pruebas: login, límite de intentos, cambio obligatorio de contraseña, familia → tarifa → caja → ingreso → cobro → cierre, alta de cliente + activación, 404 de `/superadmin`, inactividad, página no encontrada |
+| 6 | Secretos e inactividad | Parcial: **la rotación la haces tú** | Historial de git sin secretos (verificado). Cierre por inactividad en navegador (15 min SuperAdmin, 30 min dueño/admin, 60 min recepción/docentes, aviso 60 s antes). Guía de rotación en `docs/DESPLIEGUE_VERCEL.md` §2b |
+
+### Hallazgos nuevos durante el P0
+- **La base de desarrollo y la de producción son la misma** (la demo y el usuario reales del propietario están en la base de `.env.local`). Incumple `claude.md` y es el riesgo principal: cualquier prueba remota o de navegador corre contra datos reales. Las pruebas filtran y borran solo por prefijo, pero conviene separarlas ya.
+- Al probar con navegador se detectó que **registrar un ingreso en ludoteca no mostraba confirmación de éxito** (corregido) y que los formularios de tarifa y de paquete comparten los mismos placeholders (confirma el hallazgo de etiquetas de la sección 2.3).
+- `npm audit --omit=dev`: antes 0; ahora el registro de avisos (más reciente) marca 3 altas por `effect` (dependencia del CLI de Prisma, ReDoS en `Schema.TemplateLiteral`; no está en la ruta de las peticiones) y una crítica de `cross-spawn` que se resolvió actualizando dentro de su rango. Corregir `effect` exige bajar Prisma a 6 (cambio incompatible): **no aplicado**.
+- Limitación conocida del cierre por inactividad: es del lado del navegador; si se cierra la pestaña sin salir, la cookie sigue válida hasta su vencimiento (8 h; 2 h SuperAdmin).
+- No hay `lint` configurado en el proyecto (ni ESLint ni script): la comprobación estática es `tsc --noEmit`. Añadir ESLint sería una dependencia nueva; pendiente de tu OK.

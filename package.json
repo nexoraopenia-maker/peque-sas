@@ -14,7 +14,8 @@
     "env:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/env-check.ts",
     "superadmin:create": "node --env-file=.env.local scripts/create-superadmin.mjs",
     "db:status": "node --env-file=.env.local scripts/db-migrate.mjs --status",
-    "test:remote": "RUN_REMOTE_TESTS=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run remote --no-file-parallelism"
+    "test:remote": "RUN_REMOTE_TESTS=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run remote --no-file-parallelism",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
@@ -37,6 +38,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

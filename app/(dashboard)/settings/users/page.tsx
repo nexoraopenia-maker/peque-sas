@@ -14,7 +14,7 @@ export default async function UsersPage() {
         {users.map((u) => (
           <li key={u.id} className="flex items-center justify-between p-4">
             <div>
-              <p className="font-medium">{u.name} {!u.isActive && <span className="text-xs text-red-400">(inactivo)</span>}</p>
+              <p className="font-medium">{u.name} {!u.isActive && <span className="text-xs text-danger-fg">(inactivo)</span>}</p>
               <p className="text-sm text-muted-foreground">{u.email} · {u.role}</p>
             </div>
             {u.id !== user.id && u.role !== "OWNER" && (

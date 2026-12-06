@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireBillingUser } from "@/lib/rbac";
 import { logoutAction } from "@/actions/auth";
+import { IdleLogout } from "@/components/dashboard/idle-logout";
+import { idleMinutes } from "@/lib/auth/idle";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,7 @@ export default async function BillingLayout({ children }: { children: React.Reac
   const { user, locked } = await requireBillingUser();
   return (
     <div className="min-h-screen">
+      <IdleLogout minutes={idleMinutes(user.role)} />
       <header className="flex flex-wrap items-center gap-4 border-b border-border px-4 py-3 text-sm">
         <b>PequesSaaS · Suscripción</b>
         {!locked && <Link href="/dashboard" className="underline">← Volver al panel</Link>}

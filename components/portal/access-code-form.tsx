@@ -11,9 +11,9 @@ export function AccessCodeForm({ guardianId, enabled, waActive = false }: { guar
       <input type="hidden" name="guardianId" value={guardianId} />
       {waActive && <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="sendWhatsApp" defaultChecked /> Enviar por WhatsApp</label>}
       <button disabled={pending} className="h-7 rounded-md border border-input px-2 text-xs">Código de acceso al portal</button>
-      {s?.error && <span role="alert" className="text-xs text-red-400">{s.error}</span>}
+      {s?.error && <span role="alert" className="text-xs text-danger-fg">{s.error}</span>}
       {s?.code && (
-        <span className="rounded-md bg-amber-500/10 p-2 text-xs">
+        <span className="rounded-md bg-warning/10 p-2 text-xs">
           Código de {s.guardianName}: <b className="font-mono text-base">{formatAccessCode(s.code)}</b> · vale {s.minutes} min y se usa una sola vez · portal: <b className="font-mono">{s.portalCode}</b>
           <br />{s.whatsapp ?? "Se muestra una sola vez: entrégaselo al apoderado."}
         </span>

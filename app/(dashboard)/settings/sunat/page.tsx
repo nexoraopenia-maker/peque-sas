@@ -24,9 +24,9 @@ export default async function SunatSettingsPage({ searchParams }: { searchParams
         <h2 className="font-semibold">Estado</h2>
         {!c ? <p>Sin configurar.</p> : (
           <>
-            <p>Proveedor: <b>{c.provider === "MOCK" ? "SIMULADO (sin validez tributaria)" : "Nubefact"}</b> · Facturación: <b className={c.enabled ? "text-green-300" : "text-amber-300"}>{c.enabled ? "Activa" : "Inactiva"}</b></p>
+            <p>Proveedor: <b>{c.provider === "MOCK" ? "SIMULADO (sin validez tributaria)" : "Nubefact"}</b> · Facturación: <b className={c.enabled ? "text-success-fg" : "text-warning-fg"}>{c.enabled ? "Activa" : "Inactiva"}</b></p>
             <p>Última prueba: {c.lastTestAt ? `${when(c.lastTestAt)} — ${c.lastTestOk ? "correcta" : `falló (${c.lastTestError})`}` : "nunca"}</p>
-            {c.provider === "MOCK" && <p className="text-amber-300">Modo simulado: los comprobantes NO se envían a SUNAT y no tienen validez tributaria. Úsalo solo para pruebas y demos.</p>}
+            {c.provider === "MOCK" && <p className="text-warning-fg">Modo simulado: los comprobantes NO se envían a SUNAT y no tienen validez tributaria. Úsalo solo para pruebas y demos.</p>}
             <div className="flex flex-wrap gap-2 pt-1">
               <form action={testSunatAction}><Button size="sm" variant="outline">Probar conexión</Button></form>
               <form action={toggleSunatAction}><input type="hidden" name="enable" value={String(!c.enabled)} />

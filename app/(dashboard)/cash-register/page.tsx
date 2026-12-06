@@ -44,7 +44,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
       <ErrorBanner message={e} />
       <OkBanner message={ok} />
       {lastDiff != null && Math.abs(lastDiff) > 500 && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">
           El último cierre tuvo una diferencia de {formatSoles(lastDiff)} (mayor a S/ 5.00).{" "}
           {alert ? (alert.status === "FAILED" ? `El aviso por WhatsApp al propietario falló: ${alert.errorDetail ?? "error"}.` : "Se avisó al propietario por WhatsApp.") : "No se envió aviso por WhatsApp (WhatsApp no está activo o falta el teléfono del propietario)."}
         </p>
@@ -120,7 +120,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
                 <tr key={h.id} className="border-t border-border">
                   <td className="p-2">{when(h.closedAt)}</td><td>{who.get(h.closedById ?? "") ?? "—"}</td>
                   <td>{formatSoles(h.expectedCashCents ?? 0)}</td><td>{formatSoles(h.declaredCashCents ?? 0)}</td>
-                  <td className={(h.differenceCents ?? 0) !== 0 ? "font-bold text-amber-400" : ""}>{formatSoles(h.differenceCents ?? 0)}</td>
+                  <td className={(h.differenceCents ?? 0) !== 0 ? "font-bold text-warning-fg" : ""}>{formatSoles(h.differenceCents ?? 0)}</td>
                   <td>{formatSoles(h.cashSalesCents ?? 0)}</td><td>{formatSoles(h.yapePlinSalesCents ?? 0)}</td><td>{formatSoles(h.cardSalesCents ?? 0)}</td><td>{formatSoles(h.transferSalesCents ?? 0)}</td>
                 </tr>
               ))}

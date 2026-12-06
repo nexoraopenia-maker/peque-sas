@@ -5,6 +5,7 @@ import { getTenantDetail, listPlans } from "@/lib/superadmin/service";
 import { changePlanAction, confirmPaymentAction, reactivateTenantAction, registerPaymentAction, rejectPaymentAction, setDemoExpiryAction, suspendTenantAction } from "@/actions/superadmin";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ResetOwnerForm } from "./reset-form";
+import { ReinviteForm } from "./reinvite-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -27,8 +28,9 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       <section className="space-y-1 rounded-lg border border-border p-3 text-sm">
         <p>Estado: <b>{expired ? "Demo vencida" : t.status === "SUSPENDED" ? "Suspendido" : t.status === "DEMO" ? "Demo" : "Activo"}</b> · Tipo: {t.businessType} · Alta: {when(t.createdAt)}</p>
         <p>Plan: <b>{t.plan.name}</b> · {t.plan.maxUsers} usuarios · {t.plan.storageMb} MB · bot {t.plan.botMonthlyReplies}/mes · Módulos: {modules}</p>
+        {(t.legalName || t.ruc || t.address || t.phone) && <p>Negocio: {[t.legalName, t.ruc && `RUC ${t.ruc}`, t.address, t.phone].filter(Boolean).join(" · ")}</p>}
         {t.demoExpiresAt && <p>Vence la demo: {when(t.demoExpiresAt)}</p>}
-        {t.suspendedAt && <p className="text-red-300">Suspendido el {when(t.suspendedAt)}: {t.suspendedReason}</p>}
+        {t.suspendedAt && <p className="text-danger-fg">Suspendido el {when(t.suspendedAt)}: {t.suspendedReason}</p>}
         <p>Uso: {d.counts.sales} ventas · {d.counts.documents} comprobantes · {d.tokensMonth} tokens IA este mes · {(d.storageBytes / 1024 / 1024).toFixed(2)} MB · {d.counts.children} menores y {d.counts.guardians} apoderados (solo conteos)</p>
       </section>
       <section className="rounded-lg border border-border p-3 text-sm">
@@ -70,7 +72,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
             <p className="flex flex-wrap justify-between gap-2"><span>{i.planName} · {when(i.periodStart)} → {when(i.periodEnd)}</span><span><b>S/ {(i.amountCents / 100).toFixed(2)}</b> · {i.status === "PAID" ? `Pagado ${i.method ?? ""} (${i.provider ?? ""})` : i.status === "VOID" ? "Anulado" : "Pendiente"}</span></p>
             {i.status === "PENDING" && i.reportedAt && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-amber-300">Reportado: {i.reportedMethod} · ref. {i.reportedRef}</span>
+                <span className="text-warning-fg">Reportado: {i.reportedMethod} · ref. {i.reportedRef}</span>
                 <form action={confirmPaymentAction}><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} /><Button size="sm">Confirmar pago</Button></form>
                 <form action={rejectPaymentAction} className="flex items-center gap-1"><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="invoiceId" value={i.id} /><Input name="reason" required minLength={3} maxLength={200} placeholder="Motivo" className="w-48" /><Button size="sm" variant="destructive">Rechazar</Button></form>
               </div>
@@ -85,6 +87,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
           </div>
         ))}
       </section>
+      {d.users.some((u) => u.role === "OWNER" && u.mustChangePassword) && !t.plan.isDemo ? <ReinviteForm tenantId={t.id} /> : null}
       <ResetOwnerForm tenantId={t.id} />
       <section className="rounded-lg border border-border p-3 text-sm">
         <h2 className="mb-1 font-semibold">Historial de acciones de SuperAdmin</h2>

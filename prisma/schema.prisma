@@ -208,6 +208,11 @@ model Tenant {
   provisionedById String?
   // Quién suspendió: ADMIN (SuperAdmin, bloqueo total) o BILLING (impago: el propietario solo accede a /billing para pagar)
   suspensionSource String?
+  // Datos del negocio (alta de cliente real). El RUC es único entre establecimientos.
+  legalName     String?
+  ruc           String?      @unique
+  address       String?
+  phone         String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -268,6 +273,7 @@ model Tenant {
   sunatDocuments         SunatDocument[]
   subscription           Subscription?
   saasInvoices           SaasInvoice[]
+  userInvites            UserInvite[]
 }
 
 model User {
@@ -289,6 +295,7 @@ model User {
   updatedAt          DateTime  @updatedAt
 
   auditLogs                   AuditLog[]
+  invites                     UserInvite[]
   stockMovements              StockMovement[]
   checkIns                    PlaygroundSession[]  @relation("CheckedInBy")
   checkOuts                   PlaygroundSession[]  @relation("CheckedOutBy")
@@ -910,6 +917,33 @@ model ParentAuthEvent {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// Invitación de activación de cuenta (P0.2): enlace de un solo uso. Solo se guarda el hash SHA-256 del token.
+model UserInvite {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tenantId])
+}
+
+// Intentos fallidos de inicio de sesión (P0.1). `key` es un HMAC de IP/correo: no guarda datos personales. Global (sin tenantId).
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([createdAt])
 }
 
 // ===== WhatsApp Meta Cloud API (Fase 11) =====

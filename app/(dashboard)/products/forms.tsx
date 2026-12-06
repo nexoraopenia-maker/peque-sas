@@ -12,7 +12,7 @@ export function ProductForm() {
       <Input name="sku" placeholder="SKU" />
       <Input name="priceCents" type="number" step="0.01" min="0" placeholder="Precio S/" required />
       <Input name="minStock" type="number" min="0" placeholder="Stock mínimo" defaultValue={0} required />
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-5">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-5">{s.error}</p>}
       <Button disabled={pending} className="sm:col-span-5">Crear producto</Button>
     </form>
   );
@@ -34,7 +34,7 @@ export function MovementForm({ products }: { products: { id: string; name: strin
       <Input name="quantity" type="number" min="0" placeholder="Cantidad" required />
       <Input name="reason" placeholder="Motivo" />
       <Button disabled={pending || products.length === 0}>Registrar</Button>
-      {s?.error && <p role="alert" className="text-sm text-red-400 sm:col-span-5">{s.error}</p>}
+      {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-5">{s.error}</p>}
     </form>
   );
 }

@@ -31,8 +31,22 @@ Define cada variable en Vercel → Settings → Environment Variables, **por ent
 | `PAYMENT_PROVIDER` | Sí | `NONE` (solo pagos manuales), `MERCADOPAGO` en producción. **`MOCK` está prohibido en producción** |
 | `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` | Con `MERCADOPAGO` | Cobro en línea y verificación de la firma de avisos |
 | `BILLING_MANUAL_INSTRUCTIONS` | Recomendada | A qué Yape/Plin/cuenta deben pagar los propietarios |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Opcionales (juntas) | Correo de invitaciones de activación (Resend). Sin ellas la invitación se comparte como enlace copiable / WhatsApp. `EMAIL_FROM` debe ser de un dominio verificado en Resend |
 
 Verificación **sin mostrar valores**: `npm run env:check` (usa `.env.local`) o, para producción, `NODE_ENV=production node --env-file=<archivo> scripts/env-check.ts`. En producción además valida: base no local, `APP_URL` https, sin `MOCK`, secretos de Mercado Pago presentes. Al arrancar, `instrumentation.ts` registra en los logs los errores de configuración (nunca valores).
+
+## 2b. Rotación de secretos (qué rotar y cómo)
+Rota estos valores si alguna vez se mostraron en un chat, captura, log o repositorio. Orden recomendado y efecto de cada uno:
+
+| Secreto | Cómo rotarlo | Efecto |
+|---|---|---|
+| `TURSO_AUTH_TOKEN` | `turso db tokens create <base>` → actualizar Vercel y `.env.local` → `turso db tokens invalidate <base>` (revoca los anteriores) | Ninguno para los usuarios; hasta actualizar Vercel la app no conecta |
+| `AUTH_SECRET` | Generar uno nuevo (`openssl rand -base64 48`) y actualizar Vercel y `.env.local` | Cierra **todas** las sesiones. **Las credenciales de WhatsApp y SUNAT guardadas por establecimiento (cifradas con este valor) dejan de poder leerse: hay que volver a guardarlas.** Los códigos del portal de padres vigentes también dejan de servir |
+| `CRON_SECRET` | Nuevo valor (`openssl rand -hex 32`) en Vercel (los crons de Vercel lo usan solos) | Ninguno |
+| Contraseña temporal del SuperAdmin | Cambiarla en el primer ingreso (el sistema lo exige) | — |
+| `RESEND_API_KEY`, `MERCADOPAGO_*`, `META_*`, `ANTHROPIC_API_KEY` | En el panel de cada proveedor | Rotar si alguna vez se compartieron |
+
+**Desarrollo y producción deben usar bases distintas con tokens distintos** (así lo exige `claude.md`). Si hoy comparten base, crea la de producción (§1), migra, y deja `.env.local` apuntando a una base de desarrollo propia: las pruebas remotas y las de navegador (`npm run test:remote`, `npm run test:e2e`) crean y borran datos con prefijo, pero **no deben ejecutarse contra una base con clientes reales**.
 
 ## 3. Despliegue
 1. Repositorio: `.gitignore` ya excluye `.env*` (salvo `.env.example`), `.vercel` y `lib/generated`. Verifica con `git status` que no hay secretos antes de subir.

@@ -18,7 +18,7 @@ export default async function SandboxPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-bold">Pasarela de pruebas (sandbox)</h1>
-      <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">SIMULADO: no se cobra dinero real.</p>
+      <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">SIMULADO: no se cobra dinero real.</p>
       <p>{inv.planName} · {formatSoles(inv.amountCents)}</p>
       <form action={sandboxPayAction}><input type="hidden" name="invoiceId" value={inv.id} /><Button>Simular pago aprobado</Button></form>
     </div>

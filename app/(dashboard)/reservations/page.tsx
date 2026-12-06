@@ -14,8 +14,8 @@ export const dynamic = "force-dynamic";
 const VIEWS = { day: "Día", week: "Semana", month: "Mes", agenda: "Agenda" } as const;
 type View = keyof typeof VIEWS;
 const COLOR: Record<ReservationStatus, string> = {
-  PENDING: "bg-amber-500/20 text-amber-300", CONFIRMED: "bg-green-500/20 text-green-300",
-  COMPLETED: "bg-sky-500/20 text-sky-300", CANCELLED: "bg-zinc-500/20 text-zinc-400 line-through", NO_SHOW: "bg-red-500/20 text-red-300",
+  PENDING: "bg-warning/20 text-warning-fg", CONFIRMED: "bg-success/20 text-success-fg",
+  COMPLETED: "bg-info/20 text-info-fg", CANCELLED: "bg-muted text-muted-foreground line-through", NO_SHOW: "bg-danger/20 text-danger-fg",
 };
 
 type Item = { id: string; date: string; startTime: string; endTime: string; serviceType: keyof typeof SERVICE_LABEL; status: ReservationStatus; contactName: string; attendees: number; totalAmountCents: number; advancePaidCents: number };
@@ -89,7 +89,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="space-y-2">
             <h2 className="font-semibold">Reservas del día</h2>
-            {(blocksByDate.get(date) ?? []).map((b) => <p key={b.id} className="rounded bg-zinc-500/20 px-2 py-1 text-sm">🚫 {b.startTime}–{b.endTime} {b.reason}{b.spaceId ? " (espacio)" : " (todo el local)"}</p>)}
+            {(blocksByDate.get(date) ?? []).map((b) => <p key={b.id} className="rounded bg-muted px-2 py-1 text-sm">🚫 {b.startTime}–{b.endTime} {b.reason}{b.spaceId ? " (espacio)" : " (todo el local)"}</p>)}
             {(byDate.get(date) ?? []).map((r) => <Chip key={r.id} r={r} long />)}
             {!(byDate.get(date) ?? []).length && <p className="text-sm text-muted-foreground">Sin reservas.</p>}
           </section>
@@ -105,7 +105,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
                     const blocked = (blocksByDate.get(date) ?? []).some((b) => !b.spaceId && b.startTime < e && b.endTime > s);
                     return (
                       <tr key={s} className="border-t border-border"><td className="py-1">{s}–{e}</td>
-                        <td className={blocked ? "text-zinc-400" : free === 0 ? "text-red-400" : free <= capacity * 0.25 ? "text-amber-300" : "text-green-300"}>{blocked ? "Bloqueado" : `${free} libres`}</td></tr>
+                        <td className={blocked ? "text-muted-foreground" : free === 0 ? "text-danger-fg" : free <= capacity * 0.25 ? "text-warning-fg" : "text-success-fg"}>{blocked ? "Bloqueado" : `${free} libres`}</td></tr>
                     );
                   })}
                 </tbody>
@@ -120,7 +120,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
           {weekDays(date).map((d, i) => (
             <section key={d} className={`min-h-24 space-y-1 rounded-lg border p-2 ${d === today ? "border-primary" : "border-border"}`}>
               <Link href={link("day", d)} className="block text-xs font-semibold underline">{DAY_NAMES[i]} {d.slice(8)}</Link>
-              {(blocksByDate.get(d) ?? []).map((b) => <p key={b.id} className="rounded bg-zinc-500/20 px-1 text-xs">🚫 {b.reason}</p>)}
+              {(blocksByDate.get(d) ?? []).map((b) => <p key={b.id} className="rounded bg-muted px-1 text-xs">🚫 {b.reason}</p>)}
               {(byDate.get(d) ?? []).map((r) => <Chip key={r.id} r={r} />)}
             </section>
           ))}

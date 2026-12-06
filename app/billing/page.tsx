@@ -19,7 +19,7 @@ function Bar({ label, used, max, fmt = String }: { label: string; used: number; 
   const p = pctUsed(used, max);
   return (
     <div className="space-y-1 text-sm">
-      <p className="flex justify-between"><span>{label}</span><span className={p >= 100 ? "text-red-300" : p >= 80 ? "text-amber-300" : "text-muted-foreground"}>{fmt(used)} / {fmt(max)}</span></p>
+      <p className="flex justify-between"><span>{label}</span><span className={p >= 100 ? "text-danger-fg" : p >= 80 ? "text-warning-fg" : "text-muted-foreground"}>{fmt(used)} / {fmt(max)}</span></p>
       <div className="h-2 rounded bg-muted"><div className={`h-2 rounded ${p >= 100 ? "bg-red-400" : p >= 80 ? "bg-amber-400" : "bg-green-400"}`} style={{ width: `${p}%` }} /></div>
     </div>
   );
@@ -37,7 +37,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Suscripción y uso del plan</h1>
       <ErrorBanner message={q.e} /><OkBanner message={q.ok} />
-      {locked && <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">El acceso de tu establecimiento está bloqueado por falta de pago. Paga el cobro pendiente para reactivarlo; tus datos están a salvo.</p>}
+      {locked && <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger-fg">El acceso de tu establecimiento está bloqueado por falta de pago. Paga el cobro pendiente para reactivarlo; tus datos están a salvo.</p>}
       <section className="space-y-1 rounded-lg border border-border p-3 text-sm">
         <p>Plan: <b>{v.tenant?.plan.name}</b>{v.tenant && v.tenant.plan.priceCents > 0 ? ` · ${formatSoles(v.tenant.plan.priceCents)} cada ${v.tenant.plan.billingPeriodDays} días` : " · sin cobro"}</p>
         {v.sub ? (
@@ -59,8 +59,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <p className="flex flex-wrap justify-between gap-2"><span>{i.planName} · {day(i.periodStart)} al {day(i.periodEnd)}</span><span><b>{formatSoles(i.amountCents)}</b> · {ST[i.status]}{i.paidAt ? ` el ${day(i.paidAt)}${i.method ? ` (${i.method})` : ""}` : ""}</span></p>
             {i.status === "PENDING" && (
               <div className="space-y-2">
-                {i.rejectedReason && <p className="text-red-300">Tu pago reportado fue rechazado: {i.rejectedReason}</p>}
-                {i.reportedAt && <p className="text-amber-300">Pago reportado ({i.reportedMethod}, ref. {i.reportedRef}): pendiente de confirmación.</p>}
+                {i.rejectedReason && <p className="text-danger-fg">Tu pago reportado fue rechazado: {i.rejectedReason}</p>}
+                {i.reportedAt && <p className="text-warning-fg">Pago reportado ({i.reportedMethod}, ref. {i.reportedRef}): pendiente de confirmación.</p>}
                 <div className="flex flex-wrap items-end gap-3">
                   {gw && <form action={startCheckoutAction}><input type="hidden" name="invoiceId" value={i.id} /><Button size="sm">Pagar en línea (tarjeta / Yape)</Button></form>}
                   <form action={reportPaymentAction} className="flex flex-wrap items-end gap-2">

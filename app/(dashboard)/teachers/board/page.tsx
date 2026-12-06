@@ -55,7 +55,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               <header>
                 <h2 className="text-xl font-bold">{p.child.fullName}</h2>
                 {(p.child.allergies || p.child.medicalAlerts) && (
-                  <p className="mt-1 rounded-lg bg-amber-500/15 p-2 text-base font-semibold text-amber-300">⚠ {[p.child.allergies, p.child.medicalAlerts].filter(Boolean).join(" · ")}</p>
+                  <p className="mt-1 rounded-lg bg-warning/15 p-2 text-base font-semibold text-warning-fg">⚠ {[p.child.allergies, p.child.medicalAlerts].filter(Boolean).join(" · ")}</p>
                 )}
               </header>
 

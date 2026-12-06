@@ -28,7 +28,7 @@ export default async function ChildProfilePage({ params, searchParams }: { param
       <ErrorBanner message={e} />
       <section className="rounded-lg border border-border p-4 text-sm">
         <p>Nacimiento: {child.birthDate ? child.birthDate.toISOString().slice(0, 10) : "—"}</p>
-        <p className="text-amber-400">Alergias: {v(child.allergies) || "—"} · Alertas médicas: {v(child.medicalAlerts) || "—"}</p>
+        <p className="text-warning-fg">Alergias: {v(child.allergies) || "—"} · Alertas médicas: {v(child.medicalAlerts) || "—"}</p>
         <p>Apoderados: {child.guardians.map((g) => `${g.guardian.fullName}${g.guardian.phone ? ` (${g.guardian.phone})` : ""}${g.canPickup ? "" : " [no recoge]"}`).join(", ")}</p>
         <p>Autorizados a recoger: {child.authorizedPickups.map((a) => a.fullName).join(", ") || "—"}</p>
       </section>

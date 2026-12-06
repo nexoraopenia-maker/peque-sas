@@ -57,7 +57,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
         </p>
       </div>
       <ErrorBanner message={e} />
-      {canCharge && !openCash && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">No hay turno de caja abierto: no se puede cobrar la salida. <Link href="/cash-register" className="underline">Abrir turno</Link></p>}
+      {canCharge && !openCash && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">No hay turno de caja abierto: no se puede cobrar la salida. <Link href="/cash-register" className="underline">Abrir turno</Link></p>}
       {sessions.length === 0 && <p className="text-sm text-muted-foreground">No hay menores presentes.</p>}
       <ul className="grid gap-3 md:grid-cols-2">
         {sessions.map((s) => {
@@ -77,7 +77,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                 Entrada {s.checkInAt.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" })} · Transcurrido {formatDuration(elapsedMs(s, now))} ·
                 Contratado {s.contractedMinutes}m · {remainingMs(s, now) >= 0 ? "Restan" : "Excedido"} {formatDuration(Math.abs(remainingMs(s, now)))}
               </p>
-              {(s.child.allergies || s.child.medicalAlerts) && <p className="text-sm text-amber-400">⚠ {[s.child.allergies, s.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+              {(s.child.allergies || s.child.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[s.child.allergies, s.child.medicalAlerts].filter(Boolean).join(" · ")}</p>}
               <IncidentForm childId={s.childId} sessionId={s.id} />
 
               {canCharge && (
@@ -109,7 +109,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                   <PromoFields withGuardian={false} />
                   <PaymentFields />
                   <Button size="sm" disabled={options.length === 0 || !openCash}>Cobrar y dar salida</Button>
-                  {options.length === 0 && <p className="text-xs text-amber-400">Sin apoderado ni persona autorizada a recoger</p>}
+                  {options.length === 0 && <p className="text-xs text-warning-fg">Sin apoderado ni persona autorizada a recoger</p>}
                 </form>
               )}
             </li>

@@ -93,7 +93,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
               </div>
             )}
             {(c.allergies || c.medicalAlerts) && (
-              <p className="mt-1 text-sm text-amber-400">⚠ {[c.allergies, c.medicalAlerts].filter(Boolean).join(" · ")}</p>
+              <p className="mt-1 text-sm text-warning-fg">⚠ {[c.allergies, c.medicalAlerts].filter(Boolean).join(" · ")}</p>
             )}
           </li>
         ))}
