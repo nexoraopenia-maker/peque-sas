@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { BillingError } from "@/lib/billing/errors";
 import { retryBusy, type Tx } from "@/lib/billing/service";
 import { audit } from "@/lib/audit";
+import { tableExists } from "@/lib/db/schema";
 import { applyExtension, validateExtension } from "./extend-pure";
 
 /**
@@ -13,6 +14,7 @@ import { applyExtension, validateExtension } from "./extend-pure";
  */
 export async function extendSession(i: { tenantId: string; userId: string; sessionId: string; rateId: string; idempotencyKey: string }): Promise<{ duplicate: boolean; contractedMinutes: number; basePriceCents: number; minutes: number; priceCents: number }> {
   if (!/^[\w-]{8,64}$/.test(i.idempotencyKey)) throw new BillingError("Solicitud inválida");
+  if (!(await tableExists("PlaygroundExtension"))) throw new BillingError("Ampliar el tiempo aún no está disponible: falta aplicar la migración 0018 en la base de datos");
   const run = () => retryBusy(() => db.$transaction(async (tx: Tx) => {
     const session = await tx.playgroundSession.findFirst({ where: { id: i.sessionId, tenantId: i.tenantId, status: "OPEN" } });
     if (!session) throw new BillingError("La sesión no está abierta");

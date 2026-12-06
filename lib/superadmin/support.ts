@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { assertSuperAdmin } from "./service";
+import { tableExists } from "@/lib/db/schema";
 
 /** Sesiones de soporte (impersonación) de un cliente con su línea de tiempo: quién, cuándo, por qué y qué hizo. Solo SuperAdmin. */
 export type SupportEvent = { at: Date; kind: "VIEW" | "ACTION" | "BLOCKED" | "AUDIT"; label: string };
@@ -11,6 +12,7 @@ export type SupportSession = {
 
 export async function listSupportSessions(actorId: string, tenantId: string, limit = 10): Promise<SupportSession[]> {
   await assertSuperAdmin(actorId);
+  if (!(await tableExists("Impersonation")) || !(await tableExists("ImpersonationEvent"))) return [];   // migración 0020 sin aplicar
   const rows = await db.impersonation.findMany({ where: { tenantId }, orderBy: { startedAt: "desc" }, take: limit, include: { superAdmin: { select: { name: true, email: true } }, targetUser: { select: { name: true, email: true, role: true } } } });
   const out: SupportSession[] = [];
   for (const r of rows) {

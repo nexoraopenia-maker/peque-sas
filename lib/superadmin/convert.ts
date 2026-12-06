@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { syncSubscription } from "@/lib/subscriptions/service";
 import { moduleSet } from "@/lib/plans/modules";
 import { assertSuperAdmin } from "./service";
+import { tableExists } from "@/lib/db/schema";
 import { DEMO_EMAIL_DOMAIN, isDemoChildName, isDemoGuardian, isDemoProduct, isDemoStaff, type PurgeCounts } from "./convert-pure";
 import { DEMO_PRODUCTS } from "./pure";
 
@@ -53,12 +54,18 @@ export async function previewDemoConversion(actorId: string, tenantId: string): 
 }
 
 async function userReferenced(tx: Tx, id: string): Promise<boolean> {
-  const r = await tx.$queryRaw<{ n: number | bigint }[]>`SELECT (
-      (SELECT COUNT(*) FROM "StockMovement" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "PlaygroundSession" WHERE "checkedInById" = ${id} OR "checkedOutById" = ${id}) +
-      (SELECT COUNT(*) FROM "AuthorizedPickup" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "PlaygroundIncident" WHERE "reportedById" = ${id}) +
-      (SELECT COUNT(*) FROM "PlaygroundExtension" WHERE "createdById" = ${id}) + (SELECT COUNT(*) FROM "UserInvite" WHERE "userId" = ${id}) +
-      (SELECT COUNT(*) FROM "Impersonation" WHERE "targetUserId" = ${id})) AS n`;
-  return Number(r[0]?.n ?? 0) > 0;
+  // Una consulta por tabla, y solo de las tablas que existen (0018 y 0020 pueden no estar aplicadas); los nombres son constantes del código
+  const checks: [string, string][] = [
+    ["StockMovement", `"createdById" = ?`], ["PlaygroundSession", `"checkedInById" = ? OR "checkedOutById" = ?`], ["AuthorizedPickup", `"createdById" = ?`],
+    ["PlaygroundIncident", `"reportedById" = ?`], ["PlaygroundExtension", `"createdById" = ?`], ["UserInvite", `"userId" = ?`], ["Impersonation", `"targetUserId" = ?`],
+  ];
+  for (const [table, cond] of checks) {
+    if (!(await tableExists(table, tx as never))) continue;
+    const params = cond.split("?").length - 1;
+    const r = await tx.$queryRawUnsafe<{ n: number | bigint }[]>(`SELECT COUNT(*) AS n FROM "${table}" WHERE ${cond}`, ...Array(params).fill(id));
+    if (Number(r[0]?.n ?? 0) > 0) return true;
+  }
+  return false;
 }
 
 export type ConvertResult = PurgeCounts & { deactivatedStaff: number; planName: string };
@@ -82,7 +89,7 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     const counts = { activity: 0 };
     const n = (r: { count: number }) => { counts.activity += r.count; };
     // 1) lo que cuelga de las sesiones y de los menores
-    await tx.playgroundExtension.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });
+    if (await tableExists("PlaygroundExtension", tx as never)) await tx.playgroundExtension.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });   // 0018 puede no estar aplicada
     await tx.playgroundConsumption.deleteMany({ where: { tenantId: tid, OR: [{ sessionId: { in: sessions } }, { productId: ps }] } });
     const sales = (await tx.sale.findMany({ where: { tenantId: tid, OR: [{ childId: kids }, { playgroundSessionId: { in: sessions } }] }, select: { id: true } })).map((s) => s.id);
     await tx.saleItem.deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });

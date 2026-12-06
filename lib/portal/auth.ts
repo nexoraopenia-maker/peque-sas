@@ -4,6 +4,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { tenantHasModule } from "@/lib/plans/modules";
+import { ensureSchemaFlags } from "@/lib/db/schema";
 import { retryBusy } from "@/lib/billing/service";
 import {
   CODE_TTL_MS, FAIL_WINDOW_MS, MAX_CODE_ATTEMPTS, MAX_FAILS_PER_IDENTIFIER, MAX_FAILS_PER_PORTAL, generateAccessCode, hashAccessCode,
@@ -16,6 +17,7 @@ export const GENERIC_LOGIN_ERROR = "Los datos o el código no son correctos, o e
 
 /** Staff: genera un código de un solo uso para un apoderado. Se muestra UNA vez; solo se guarda su HMAC. */
 export async function issueAccessCode(i: { tenantId: string; guardianId: string; createdById: string }) {
+  await ensureSchemaFlags();
   const tenant = await db.tenant.findUnique({ where: { id: i.tenantId }, select: { portalEnabled: true, portalCode: true, modules: true } });
   if (!tenant?.portalEnabled || !tenant.portalCode || !tenantHasModule(tenant.modules, "PARENT_PORTAL")) throw new PortalError("El portal de padres no está habilitado para este establecimiento");
   const g = await db.guardian.findFirst({ where: { id: i.guardianId, tenantId: i.tenantId } });
@@ -49,6 +51,7 @@ export type LoginResult = { ok: true; token: GuardianToken } | { ok: false; erro
  * el apoderado o el código existen). Los intentos se limitan por (portal+identificador) y por portal.
  */
 export async function loginWithCode(i: { portalCode: string; identifier: string; code: string }): Promise<LoginResult> {
+  await ensureSchemaFlags();
   const fail = (error = GENERIC_LOGIN_ERROR): LoginResult => ({ ok: false, error });
   const portalCode = normalizePortalCode(i.portalCode);
   const id = normalizeIdentifier(i.identifier);
@@ -92,6 +95,7 @@ export async function loginWithCode(i: { portalCode: string; identifier: string;
 
 /** Carga el apoderado de un token verificando que siga vigente (no bloqueado, mismo tenant, versión de sesión y portal activo). */
 export async function loadGuardian(t: GuardianToken) {
+  await ensureSchemaFlags();
   const g = await db.guardian.findFirst({ where: { id: t.gid, tenantId: t.tid }, include: { tenant: true } });
   if (!g || g.portalBlocked || g.portalSessionVersion !== t.sv) return null;
   // Sin el módulo «Portal de padres» (Fase 3) las sesiones abiertas dejan de servir en la siguiente petición

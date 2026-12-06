@@ -32,9 +32,28 @@ export const MODULE_LABEL = Object.fromEntries(MODULES.map((m) => [m.key, m.labe
 export const isModuleKey = (v: unknown): v is ModuleKey => typeof v === "string" && BY_KEY.has(v as ModuleKey);
 export const moduleLabel = (k: ModuleKey) => BY_KEY.get(k)!.label;
 
+/**
+ * Módulos nuevos que antes del módulo-por-cliente (migración 0019) estaban disponibles para todos. Solo se usa mientras esa migración no está aplicada
+ * (ver lib/db/schema.ts): equivale a lo que la migración agrega, salvo REPORTS y AUTOMATIONS, que dependían de banderas del plan.
+ */
+const LEGACY_ALWAYS: ModuleKey[] = ["RESERVATIONS", "INVENTORY", "EXPENSES", "MARKETING", "PARENT_PORTAL", "STAFF", "REPORTS"];
+export function upgradeLegacyModules(keys: Iterable<ModuleKey>, flags: { reportsEnabled?: boolean; automationsEnabled?: boolean } = {}): Set<ModuleKey> {
+  const s = new Set(keys);
+  for (const k of LEGACY_ALWAYS) if (k !== "REPORTS") s.add(k);
+  if (flags.reportsEnabled !== false) s.add("REPORTS");
+  if (s.has("DAYCARE")) { s.add("TEACHER_BOARD"); s.add("SUBSCRIPTIONS"); }
+  if (flags.automationsEnabled === true && s.has("WHATSAPP")) s.add("AUTOMATIONS");
+  return s;
+}
+let legacyMode = false;
+/** Lo activa/desactiva lib/db/schema.ts según la base de datos tenga o no la migración 0019. */
+export function setLegacyModulesMode(on: boolean) { legacyMode = on; }
+export const isLegacyModulesMode = () => legacyMode;
+
 /** Claves válidas y sin repetir de lo guardado en `Tenant.modules` (Json): lo desconocido se ignora, nunca da acceso. */
 export function moduleSet(modules: unknown): Set<ModuleKey> {
-  return new Set(Array.isArray(modules) ? modules.filter(isModuleKey) : []);
+  const s = new Set<ModuleKey>(Array.isArray(modules) ? modules.filter(isModuleKey) : []);
+  return legacyMode && Array.isArray(modules) ? upgradeLegacyModules(s) : s;
 }
 export const tenantHasModule = (modules: unknown, key: ModuleKey): boolean => moduleSet(modules).has(key);
 

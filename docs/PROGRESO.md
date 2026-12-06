@@ -67,3 +67,10 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 `lib/security/cron.ts` valida `CRON_SECRET` (comparación en tiempo constante; rechaza secretos ausentes o de menos de 16 caracteres). `vercel.json` declara los crons `/api/cron/reservation-reminders` (diario, 14:00 UTC = 09:00 Lima), que envía los recordatorios de reservas del día siguiente, y `/api/cron/marketing` (diario, 15:00 UTC), que vence puntos y continúa campañas; ambos idempotentes. Cualquier nuevo job debe añadirse con su Route Handler protegido con `isAuthorizedCron` y su entrada en `crons`.
 
 `/api/cron/sunat` (cada 15 min) reintenta comprobantes electrónicos pendientes; los planes Hobby de Vercel solo admiten crons diarios (ver `docs/SUNAT_FACTURACION.md` §4).
+
+## Corrección: error al iniciar sesión el SuperAdmin en producción (digest 53660808)
+- **Causa raíz:** el commit 87eaf32 se desplegó con la base de producción en la migración 0017. `loginAction` → `endAllForSuperAdmin` consultaba la tabla `Impersonation` (migración 0020, no aplicada) y la excepción tumbaba la pantalla.
+- **Corrección:** `lib/db/schema.ts` (`tableExists`, `migrationApplied`, `schemaStatus`) protege toda lectura de tablas nuevas (0018 y 0020); los pasos accesorios del login/cierre de sesión van en `safely()` (un fallo se registra sin datos sensibles y no bloquea); sin la 0019 los clientes conservan lo que usaban; aviso visible en el layout del SuperAdmin; `/api/health` informa las migraciones pendientes.
+- **Pruebas:** `tests/schema-compat.test.ts` reproduce producción (base con solo 0001–0017) y comprueba login/cierre, ficha de clientes, cobro de ludoteca, compatibilidad de módulos y activación automática al migrar; otra prueba exige que `EXPECTED_MIGRATIONS` coincida con `prisma/migrations`.
+- **Lección de implementación:** dentro de una transacción, `tableExists` debe recibir el cliente `tx`; con el cliente global la consulta espera la conexión de la propia transacción y se bloquea (lo detectó la suite remota).
+- **Pendiente (requiere autorización):** aplicar 0018, 0019 y 0020 a la base de producción.

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { tenantHasModule } from "@/lib/plans/modules";
+import { ensureSchemaFlags } from "@/lib/db/schema";
 import { PortalError, issueAccessCode } from "./auth";
 import { FAIL_WINDOW_MS, MAX_REQUESTS_PER_IDENTIFIER, MAX_REQUESTS_PER_PORTAL, REQUEST_COOLDOWN_MS, normalizeIdentifier, normalizePortalCode, requestKeys } from "./identity";
 import { canDeliverPortalCode, notifyPortalCode } from "@/lib/whatsapp/notify";
@@ -14,6 +15,7 @@ export const REQUEST_MESSAGE = "Si los datos coinciden y el establecimiento tien
  * límite (por identificador y por portal), exista o no el apoderado, para impedir abuso del WhatsApp del establecimiento.
  */
 export async function requestCodeViaWhatsApp(i: { portalCode: string; identifier: string; fetchImpl?: Fetch }): Promise<{ limited: boolean }> {
+  await ensureSchemaFlags();
   const portalCode = normalizePortalCode(i.portalCode);
   const id = normalizeIdentifier(i.identifier);
   const keys = requestKeys(portalCode, id ? id.value : i.identifier.trim().slice(0, 40));

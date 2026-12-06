@@ -7,6 +7,7 @@ import { settleTime } from "./money";
 import { extraMinutes } from "@/lib/playground/time";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { baseRateDescription } from "@/lib/playground/extend-pure";
+import { extendedMinutesFor } from "@/lib/playground/extension-read";
 
 
 /**
@@ -280,7 +281,7 @@ async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
   const name = new Map(products.map((p) => [p.id, p.name]));
   const extra = extraMinutes(session, now);
   const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
-  const extended = (await tx.playgroundExtension.findMany({ where: { tenantId, sessionId }, select: { minutes: true } })).reduce((n, x) => n + x.minutes, 0);
+  const extended = await extendedMinutesFor(tenantId, sessionId, tx as never);   // tolera que la migración 0018 aún no esté aplicada
   const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
   if (extra > 0) items.push({ kind: "EXTRA_MINUTES", description: `Minutos excedidos`, quantity: extra, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
   if (t.prepaidCreditCents > 0) items.push({ kind: "PREPAID_CREDIT", description: `Cuponera: ${t.prepaidMinutesUsed} min`, quantity: t.prepaidMinutesUsed, unitPriceCents: 0, totalCents: -t.prepaidCreditCents });

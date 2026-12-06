@@ -6,6 +6,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { db } from "@/lib/db";
 import { BillingError } from "@/lib/billing/errors";
 import { COOKIE, verifyToken } from "./token";
+import { tableExists } from "@/lib/db/schema";
 
 /**
  * Impersonación («modo soporte») del SuperAdmin (Fase 4). Reglas:
@@ -52,6 +53,7 @@ async function assertSuperAdmin(id: string) {
 export type StartInput = { superAdminId: string; tenantId: string; userId: string; reason: string; minutes: number; mode: ImpMode; now?: Date };
 /** Inicia una sesión de soporte (no toca cookies: la acción que llama coloca la cookie con `signImpToken`). */
 export async function startImpersonation(i: StartInput): Promise<{ id: string; expiresAt: Date }> {
+  if (!(await tableExists("Impersonation"))) throw new BillingError("Las sesiones de soporte aún no están disponibles: falta aplicar la migración 0020 en la base de datos");
   const sa = await assertSuperAdmin(i.superAdminId);
   const now = i.now ?? new Date();
   const reason = i.reason.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
@@ -97,6 +99,7 @@ export const readImpersonation = cache(async (): Promise<ImpersonationInfo | nul
   if (!raw) return null;                                     // camino rápido: casi todas las peticiones salen aquí sin consultar la base
   const tok = await verifyImpToken(raw);
   if (!tok) return null;
+  if (!(await tableExists("Impersonation"))) return null;     // migración 0020 sin aplicar: no hay sesiones de soporte que validar
   const id = tok.id;
   const row = await db.impersonation.findFirst({ where: { id }, include: { superAdmin: { select: { id: true, name: true, isActive: true, role: true, tenantId: true, sessionVersion: true } } } });
   if (!row || row.endedAt) return null;
@@ -134,6 +137,7 @@ export async function impersonationAuditMeta(): Promise<Record<string, string>> 
 
 /** Termina todas las sesiones de soporte abiertas de un SuperAdmin (al cerrar su sesión). */
 export async function endAllForSuperAdmin(superAdminId: string, reason: EndReason) {
+  if (!(await tableExists("Impersonation"))) return;           // nada que cerrar si la tabla aún no existe
   const open = await db.impersonation.findMany({ where: { superAdminId, endedAt: null }, select: { id: true } });
   for (const o of open) await endImpersonation(o.id, reason);
 }

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { forbidden, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { readSession } from "@/lib/auth/session";
+import { ensureSchemaFlags } from "@/lib/db/schema";
 import { IMPERSONATION_DENIED_PERMISSIONS, readImpersonation, requestInfo, logImpersonationRequest } from "@/lib/auth/impersonation";
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
 import { featureEnabled, type Feature } from "@/lib/plans/pure";
@@ -18,6 +19,7 @@ export class ForbiddenError extends Error {
  * pero solo la pantalla /billing lo pide así; todo lo demás recibe null (acceso bloqueado hasta pagar).
  */
 const load = cache(async (allowBilling: boolean) => {
+  await ensureSchemaFlags();          // si la base va por detrás del código (módulos sin migrar), se degrada en lugar de romper
   const s = await readSession();
   if (!s) return null;
   // Sesión de soporte (impersonación, Fase 4): el SuperAdmin ve y opera como el usuario elegido, con límites. La cookie de su propia sesión

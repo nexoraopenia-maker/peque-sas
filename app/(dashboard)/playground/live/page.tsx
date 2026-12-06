@@ -10,6 +10,7 @@ import { PromoFields } from "@/components/dashboard/promo-fields";
 import { addConsumptionAction, checkOutAction, extendSessionAction } from "@/actions/playground";
 import { randomUUID } from "node:crypto";
 import { Modal } from "@/components/ui/modal";
+import { extendedMinutesOpenSessions } from "@/lib/playground/extension-read";
 import { IncidentForm } from "../forms";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
@@ -31,12 +32,10 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const hasInventory = tenantHasModule(mu.tenant?.modules, "INVENTORY");
   const canExtend = hasPermission(user.role, "playground:extend"); // recepción, administrador y dueño; las docentes no
   const tdb = tenantDb(tenantId);
-  const [rates, extRows] = await Promise.all([
+  const [rates, extended] = await Promise.all([
     tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
-    tdb.playgroundExtension.findMany({ where: { session: { status: "OPEN" } }, select: { sessionId: true, minutes: true } }),
+    extendedMinutesOpenSessions(tenantId),     // tolera que la migración 0018 aún no esté aplicada
   ]);
-  const extended = new Map<string, number>();
-  for (const x of extRows) extended.set(x.sessionId, (extended.get(x.sessionId) ?? 0) + x.minutes);
   const [sessions, products, openCash] = await Promise.all([
     tdb.playgroundSession.findMany({
       where: { status: "OPEN" },
