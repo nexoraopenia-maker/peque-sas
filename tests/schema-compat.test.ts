@@ -29,7 +29,7 @@ describe("la lista de migraciones esperadas coincide con la carpeta", () => {
   });
 });
 
-describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 0021", () => {
+describe("código nuevo sobre una base SIN las migraciones 0018 a 0022", () => {
   beforeAll(async () => {
     process.env.TURSO_DATABASE_URL = url; delete process.env.TURSO_AUTH_TOKEN;
     process.env.AUTH_SECRET = process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32 ? process.env.AUTH_SECRET : "x".repeat(40);
@@ -46,7 +46,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 00
   });
   afterAll(() => { raw.close(); rmSync(dir, { recursive: true, force: true }); });
 
-  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018, 0019, 0020 y 0021", async () => {
+  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018 a 0022", async () => {
     const { tableExists, schemaStatus, migrationApplied, __resetSchemaCache } = await import("@/lib/db/schema");
     __resetSchemaCache();
     expect(await tableExists("LoginAttempt")).toBe(true);
@@ -55,7 +55,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 00
     expect(await tableExists("PlaygroundExtension")).toBe(false);
     expect(await migrationApplied("0019_modules")).toBe(false);
     expect(await migrationApplied("0017_onboarding")).toBe(true);
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations"], expected: 21, applied: 17 });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations", "0022_pickup_incidents"], expected: 22, applied: 17 });
   });
 
   it("iniciar y cerrar sesión del SuperAdmin ya no depende de la tabla de sesiones de soporte (causa del error en producción)", async () => {
@@ -117,8 +117,49 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 00
     expect(await res.json()).toMatchObject({ skipped: "MIGRATION_0021_PENDING" });
   });
 
+  it("Fase 6a: con 0018–0021 pero SIN la 0022 (el estado real de producción tras la Fase 5) el retiro, las incidencias y las alertas siguen funcionando y nada falla", async () => {
+    await applyMigrations(migDirs.filter((m) => m >= "0018" && m < "0022"));
+    const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
+    __resetSchemaCache();
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0022_pickup_incidents"] });
+    // datos que ya existen en producción: una regla de la Fase 5, una persona autorizada y una incidencia
+    await raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","templateName","params","updatedAt") VALUES ('ar1',?,'TIME_ALERT',1,'tpl_viva','{"recipient":"INTERNAL","internalPhone":"955000111","windowMinutes":7}',?)`, args: [T, now] });
+    await raw.execute({ sql: `INSERT INTO "AuthorizedPickup" ("id","tenantId","childId","fullName","dni","isActive","createdById","createdAt") VALUES ('ap1',?,'c1','Tía Rosa','12345678',1,?,?)`, args: [T, owner, now] });
+    await raw.execute({ sql: `INSERT INTO "PlaygroundIncident" ("id","tenantId","childId","type","description","reportedById","createdAt") VALUES ('inc1',?,'c1','FALL','se cayó del tobogán',?,?)`, args: [T, owner, now] });
+    // la CHECK de la 0021 no admite las reglas nuevas: por eso la pantalla las bloquea hasta migrar
+    await expect(raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","updatedAt") VALUES ('ar2',?,'INCIDENT_ALERT',1,?)`, args: [T, now] })).rejects.toThrow(/CHECK/i);
+    const { ruleSchemaReady } = await import("@/lib/automations/store");
+    const { ruleDef } = await import("@/lib/automations/rules");
+    expect(await ruleSchemaReady(ruleDef("INCIDENT_ALERT"))).toBe(false);
+    expect(await ruleSchemaReady(ruleDef("TIME_ALERT"))).toBe(true);                    // las reglas de la Fase 5 no dependen de la 0022
+    // retiro: se valida la persona autorizada (sin tabla de vigencias) y la bitácora se omite sin error
+    const { resolvePickup } = await import("@/lib/safety/pickup");
+    expect(await resolvePickup(T, "c1", { kind: "AUTHORIZED", id: "ap1" })).toMatchObject({ kind: "AUTHORIZED", name: "Tía Rosa", dni: "12345678" });
+    const { recordPickupEvent } = await import("@/lib/safety/events");
+    expect(await recordPickupEvent({ tenantId: T, childId: "c1", source: "PLAYGROUND", refId: sessionId, outcome: "RELEASED", personKind: "AUTHORIZED", recordedById: owner })).toBeNull();
+    const { logDenied } = await import("@/lib/safety/denied");
+    const scheduled: unknown[] = [];
+    expect(await logDenied({ tenantId: T, userId: owner, childId: "c1", source: "PLAYGROUND", refId: sessionId, personName: "Desconocido", note: "x" }, (f) => scheduled.push(f))).toBeNull();
+    expect(scheduled).toHaveLength(0);
+    const { notifyPickupDenied, notifyIncidentAlert } = await import("@/lib/automations/alerts");
+    expect(await notifyPickupDenied({ tenantId: T, eventId: "e", childId: "c1", personName: "x" })).toEqual({ sent: 0 });
+    expect(await notifyIncidentAlert({ tenantId: T, kind: "PLAYGROUND", incidentId: "inc1", childId: "c1", type: "FALL", severity: "HIGH" })).toEqual({ sent: 0 });
+    // incidencias: se listan como «Leve»; lo que necesita la 0022 explica qué falta y no cambia nada
+    const svc = await import("@/lib/incidents/service");
+    const list = await svc.listIncidents(T, ["PLAYGROUND", "DAYCARE"]);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: "inc1", kind: "PLAYGROUND", severity: "LOW", notifiedAt: null, revisions: 0, description: "se cayó del tobogán" });
+    expect(await svc.saveDetail(T, owner, "PLAYGROUND", "inc1", { severity: "HIGH" })).toBe(false);
+    await expect(svc.editDescription(T, owner, "PLAYGROUND", "inc1", "texto nuevo")).rejects.toThrow(/migración 0022/);
+    await expect(svc.markParentNotified(T, owner, "PLAYGROUND", "inc1")).rejects.toThrow(/migración 0022/);
+    await expect(svc.sendParentNotice(T, owner, "PLAYGROUND", "inc1")).rejects.toThrow(/migración 0022/);
+    expect((await svc.listIncidents(T, ["PLAYGROUND"]))[0]!.description).toBe("se cayó del tobogán");
+    const { expiredIds } = await import("@/lib/safety/validity");
+    expect((await expiredIds(T, ["ap1"], "2099-01-01")).size).toBe(0);
+  });
+
   it("al aplicar las migraciones TODO se activa solo, sin redeploy (la comprobación se renueva)", async () => {
-    await applyMigrations(migDirs.filter((m) => m >= "0018"));
+    await applyMigrations(migDirs.filter((m) => m >= "0022"));            // 0018–0021 ya se aplicaron en la prueba anterior
     const { __resetSchemaCache, schemaStatus, tableExists, ensureSchemaFlags } = await import("@/lib/db/schema");
     const { isLegacyModulesMode, tenantHasModule } = await import("@/lib/plans/modules");
     __resetSchemaCache();                                                               // en producción esto lo hace el paso de 30 s
@@ -141,5 +182,26 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 00
     expect(await automationsReady()).toBe(true);
     const { runSlot } = await import("@/lib/automations/run");
     expect(await runSlot("morning")).toMatchObject({ slot: "morning", results: [] });
+    // Fase 6a: la reconstrucción de AutomationRule CONSERVÓ la regla existente y ahora admite las nuevas
+    const kept = await raw.execute({ sql: `SELECT "enabled","templateName","params" FROM "AutomationRule" WHERE "id" = 'ar1'` });
+    expect(kept.rows).toHaveLength(1);
+    expect(Number(kept.rows[0]!.enabled)).toBe(1); expect(kept.rows[0]!.templateName).toBe("tpl_viva"); expect(JSON.parse(String(kept.rows[0]!.params))).toMatchObject({ windowMinutes: 7 });
+    await raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","updatedAt") VALUES ('ar2',?,'INCIDENT_ALERT',1,?)`, args: [T, now] });
+    await expect(raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","updatedAt") VALUES ('ar3',?,'NO_EXISTE',1,?)`, args: [T, now] })).rejects.toThrow(/CHECK/i);
+    await expect(raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","updatedAt") VALUES ('ar4',?,'TIME_ALERT',1,?)`, args: [T, now] })).rejects.toThrow(/UNIQUE/i);   // el índice único sobrevivió
+    const { ruleSchemaReady } = await import("@/lib/automations/store");
+    const { ruleDef } = await import("@/lib/automations/rules");
+    expect(await ruleSchemaReady(ruleDef("INCIDENT_ALERT"))).toBe(true);
+    // …y retiro e incidencias pasan a registrar de verdad
+    const { recordPickupEvent } = await import("@/lib/safety/events");
+    const evId = await recordPickupEvent({ tenantId: T, childId: "c1", source: "PLAYGROUND", refId: sessionId, outcome: "DENIED", personKind: "UNKNOWN", personName: "Alguien", note: "prueba", recordedById: owner });
+    expect(evId).toBeTruthy();
+    await expect(raw.execute({ sql: `UPDATE "PickupEvent" SET "note" = 'alterado' WHERE "id" = ?`, args: [evId!] })).rejects.toThrow(/inmutable/);
+    const svc = await import("@/lib/incidents/service");
+    expect(await svc.saveDetail(T, owner, "PLAYGROUND", "inc1", { severity: "HIGH" })).toBe(true);
+    expect(await svc.editDescription(T, owner, "PLAYGROUND", "inc1", "se cayó del tobogán y se raspó")).toBe(true);
+    const [after] = await svc.listIncidents(T, ["PLAYGROUND"]);
+    expect(after).toMatchObject({ severity: "HIGH", revisions: 1, description: "se cayó del tobogán y se raspó" });
+    await expect(raw.execute({ sql: `UPDATE "IncidentRevision" SET "previousDescription" = 'alterado'` })).rejects.toThrow(/inmutable/);
   });
 });

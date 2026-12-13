@@ -31,6 +31,7 @@ export function IncidentForm({ childId, sessionId }: { childId: string; sessionI
         <option value="FALL">Caída</option><option value="ALLERGY">Alergia</option><option value="BEHAVIOR">Conducta</option>
         <option value="HEALTH">Salud</option><option value="OTHER">Otro</option>
       </select></Field>
+      <Field label="Gravedad"><select name="severity" defaultValue="LOW" className={sel + " h-8"}><option value="LOW">Leve</option><option value="MEDIUM">Media</option><option value="HIGH">Grave</option></select></Field>
       <Field label="Incidencia"><Input name="description" required className="h-8 w-48" /></Field>
       <Button size="sm" variant="outline" disabled={pending}>Registrar</Button>
       {s?.ok && <span className="text-xs text-success-fg">Registrada</span>}

@@ -7,10 +7,10 @@ import type { Feature } from "@/lib/plans/pure";
  * al navegador solo llegan los enlaces permitidos. Ocultar un enlace NO es la protección: cada ruta y acción sigue autorizando en servidor.
  */
 export type NavGroupKey = "operacion" | "finanzas" | "clientes" | "configuracion";
-export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "sunat" | "portal" | "users" | "billing";
+export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing";
 export type NavAccent = "playground" | "daycare" | "reservations" | "cash" | "clients" | "settings";
 
-export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; feature?: Feature };
+export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; /** basta con UNO de estos módulos (p. ej. Incidencias: ludoteca o guardería) */ anyModule?: ModuleKey[]; feature?: Feature };
 export type NavLink = Pick<NavItem, "href" | "label" | "icon" | "accent">;
 export type NavSection = { key: NavGroupKey; label: string; items: NavLink[] };
 
@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/playground", label: "Ludoteca", icon: "playground", group: "operacion", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
   { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "TEACHER_BOARD" },
+  { href: "/incidents", label: "Incidencias y retiros", icon: "incidents", group: "operacion", accent: "daycare", perm: "incidents:view", anyModule: ["PLAYGROUND", "DAYCARE"] },
   { href: "/reservations", label: "Reservas", icon: "reservations", group: "operacion", accent: "reservations", perm: "reservations:read", module: "RESERVATIONS" },
   { href: "/cash-register", label: "Caja", icon: "cash", group: "finanzas", accent: "cash", perm: "cash:use" },
   { href: "/subscriptions", label: "Mensualidades", icon: "invoices", group: "finanzas", accent: "cash", perm: "cash:use", module: "SUBSCRIPTIONS" },
@@ -45,7 +46,7 @@ export type NavContext = { role: Role; modules: unknown; features: Record<Featur
 
 export function allowedItems(ctx: NavContext, items: NavItem[] = NAV_ITEMS): NavItem[] {
   // rol + módulo del permiso (tenantCan) + módulo propio del elemento (para permisos compartidos, p. ej. «settings:limited»)
-  return items.filter((i) => tenantCan(ctx.role, ctx.modules, i.perm) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.feature || ctx.features[i.feature]));
+  return items.filter((i) => tenantCan(ctx.role, ctx.modules, i.perm) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.anyModule || i.anyModule.some((m) => tenantHasModule(ctx.modules, m))) && (!i.feature || ctx.features[i.feature]));
 }
 
 /** Secciones con sus enlaces permitidos; las secciones vacías no se muestran. */

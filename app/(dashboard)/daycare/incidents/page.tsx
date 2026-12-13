@@ -27,13 +27,14 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
       <form action={createIncidentAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
         <Field label="Menor"><select name="childId" required className={sel}>{enrolled.map((en) => <option key={en.childId} value={en.childId}>{en.child.fullName}</option>)}</select></Field>
         <Field label="Tipo"><select name="type" className={sel}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+        <Field label="Gravedad"><select name="severity" defaultValue="LOW" className={sel}><option value="LOW">Leve</option><option value="MEDIUM">Media</option><option value="HIGH">Grave</option></select></Field>
         <Field label="Descripción"><Input name="description" required className="sm:col-span-2" /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="parentNotified" /> Se avisó al apoderado</label>
         <Button className="sm:col-span-3">Registrar incidencia</Button>
       </form>
       <ul className="divide-y divide-border rounded-lg border border-border text-sm">
         {incidents.map((i) => (
-          <li key={i.id} className="p-3"><b>{i.child.fullName}</b> · {i.date} · {TYPES[i.type]} · {i.description} {i.parentNotified ? "· apoderado avisado" : ""}</li>
+          <li key={i.id} className="p-3"><b>{i.child.fullName}</b> · {i.date} · {TYPES[i.type]} · {i.description} {i.parentNotified ? "· apoderado avisado" : ""} · <Link href="/incidents" className="underline">gestionar</Link></li>
         ))}
         {incidents.length === 0 && <li className="p-3 text-muted-foreground">Sin incidencias.</li>}
       </ul>

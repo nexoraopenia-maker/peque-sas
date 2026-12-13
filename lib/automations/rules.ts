@@ -10,8 +10,10 @@ import { addDays, weekday } from "@/lib/reservations/calendar";
  *  - FREQUENT: necesita frecuencia de minutos (alerta «faltan 5 minutos»). NO va en vercel.json de Hobby; el endpoint
  *    /api/cron/time-alerts (protegido con CRON_SECRET) queda listo para Vercel Pro o para invocarlo desde fuera.
  */
-export type RuleKey = "ENTRY_EXIT_NOTICE" | "DAILY_PARENT_REPORT" | "TUITION_REMINDER" | "BIRTHDAY_GREETING" | "POST_EVENT_SURVEY" | "WEEKLY_OWNER_REPORT" | "TIME_ALERT";
-export type Trigger = "EVENT" | "MORNING" | "EVENING" | "FREQUENT";
+export type RuleKey = "ENTRY_EXIT_NOTICE" | "DAILY_PARENT_REPORT" | "TUITION_REMINDER" | "BIRTHDAY_GREETING" | "POST_EVENT_SURVEY" | "WEEKLY_OWNER_REPORT" | "TIME_ALERT"
+  | "PICKUP_DENIED_ALERT" | "INCIDENT_ALERT" | "INCIDENT_PARENT_NOTICE";
+/** MANUAL: la dispara una persona con un botón (no corre sola); el interruptor de la regla habilita el botón. */
+export type Trigger = "EVENT" | "MORNING" | "EVENING" | "FREQUENT" | "MANUAL";
 export type Slot = "morning" | "evening";
 
 export type ParamDef =
@@ -35,6 +37,8 @@ export type RuleDef = {
   params: ParamDef[];
   /** Ejemplo del texto cuando no hay plantilla (solo llega dentro de la ventana de 24 h de WhatsApp). */
   example: string;
+  /** Migración que crea lo que necesita la regla (se comprueba con la base real: sin ella la regla no se puede encender). */
+  needsMigration?: "0022_pickup_incidents";
 };
 
 export const RULES: RuleDef[] = [
@@ -113,6 +117,33 @@ export const RULES: RuleDef[] = [
       { name: "windowMinutes", label: "Avisar cuando falten (minutos)", type: "int", default: 5, min: 1, max: 15 },
     ],
     example: "Hola {destinatario}, a {menor} (pulsera 12) le quedan 5 min en {establecimiento}.",
+  },
+  {
+    key: "PICKUP_DENIED_ALERT", label: "Alerta de retiro denegado", trigger: "EVENT", channel: "WHATSAPP", modules: [], needsMigration: "0022_pickup_incidents",
+    description: "Avisa al propietario cuando el personal registra un intento de retiro no autorizado (o con documento que no coincide).",
+    when: "Al registrar el intento denegado (no usa cron).",
+    audience: "El propietario: se envía al «teléfono del propietario» de la configuración de WhatsApp. No se avisa a ningún apoderado.",
+    templateVars: ["Nombre del establecimiento", "Nombre del menor (primer nombre)", "Persona que intentó retirar", "Hora (HH:mm)"],
+    params: [],
+    example: "Alerta en {establecimiento}: se denegó el retiro de {menor} a {persona} a las 17:05. Revisa la bitácora de retiros.",
+  },
+  {
+    key: "INCIDENT_ALERT", label: "Alerta de incidencia al propietario", trigger: "EVENT", channel: "WHATSAPP", modules: [], needsMigration: "0022_pickup_incidents",
+    description: "Avisa al propietario cuando se registra una incidencia de la gravedad elegida o mayor.",
+    when: "Al registrar la incidencia (no usa cron).",
+    audience: "El propietario: se envía al «teléfono del propietario» de la configuración de WhatsApp. No incluye la descripción de la incidencia (queda en el sistema).",
+    templateVars: ["Nombre del establecimiento", "Nombre del menor (primer nombre)", "Tipo de incidencia", "Gravedad"],
+    params: [{ name: "minSeverity", label: "Avisar desde la gravedad", type: "select", default: "HIGH", options: [{ value: "MEDIUM", label: "Media o grave" }, { value: "HIGH", label: "Solo grave" }] }],
+    example: "Alerta en {establecimiento}: incidencia {tipo} grave de {menor}. Revisa Incidencias.",
+  },
+  {
+    key: "INCIDENT_PARENT_NOTICE", label: "Aviso de incidencia al apoderado", trigger: "MANUAL", channel: "WHATSAPP", modules: [], needsMigration: "0022_pickup_incidents",
+    description: "Habilita el botón «Avisar por WhatsApp» en Incidencias y deja registrado quién avisó y cuándo.",
+    when: "Solo cuando una persona del equipo pulsa el botón (no corre sola).",
+    audience: "Los apoderados con teléfono (máximo 2) del menor de esa incidencia. El mensaje NO cuenta lo ocurrido: invita a consultar el portal o llamar al centro.",
+    templateVars: ["Nombre del apoderado", "Nombre del menor (primer nombre)", "Tipo de incidencia", "Nombre del establecimiento"],
+    params: [],
+    example: "Hola {apoderado}, hubo una incidencia ({tipo}) con {menor} en {establecimiento}. Te contamos los detalles por llamada o en el portal.",
   },
 ];
 

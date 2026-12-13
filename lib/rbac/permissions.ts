@@ -13,6 +13,7 @@ export type Permission =
   | "teacherboard:use"
   | "whatsapp:use" | "whatsapp:configure"
   | "automations:manage"
+  | "incidents:view"
   | "settings:manage" | "settings:limited"
   | "users:manage"
   | "inventory:manage"
@@ -32,13 +33,13 @@ const R = (...p: Permission[]) => new Set<Permission>(p);
 // SUPERADMIN opera en un contexto separado: no hereda permisos de tenant.
 export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   SUPERADMIN: R(),
-  OWNER: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
+  OWNER: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
     "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
-  ADMIN: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
+  ADMIN: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
     "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
-  RECEPTION: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
+  RECEPTION: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
     "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue"),
-  TEACHER: R("dashboard:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance"),
+  TEACHER: R("dashboard:view", "incidents:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance"),
 };
 
 export const hasPermission = (role: Role, perm: Permission) => ROLE_PERMISSIONS[role].has(perm);
@@ -63,7 +64,7 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "sunat:issue": "SUNAT", "sunat:manage": "SUNAT",
 };
 /** Permisos del núcleo: no dependen de ningún módulo (lista explícita para que una prueba detecte permisos nuevos sin clasificar). */
-export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "families:read", "families:write", "cash:use", "settings:manage", "settings:limited"];
+export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "settings:manage", "settings:limited"];
 
 /** ¿El rol tiene el permiso Y el establecimiento tiene el módulo que lo habilita? (usar en pantallas y rutas; la autorización real es la del servidor) */
 export const tenantCan = (role: Role, modules: unknown, perm: Permission) => hasPermission(role, perm) && (!PERMISSION_MODULE[perm] || tenantHasModule(modules, PERMISSION_MODULE[perm]!));

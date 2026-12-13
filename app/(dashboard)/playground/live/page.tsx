@@ -15,6 +15,9 @@ import { IncidentForm } from "../forms";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
+import { DenyPickupForm, PickupVerifyFields } from "@/components/dashboard/pickup-fields";
+import { expiredIds } from "@/lib/safety/validity";
+import { limaDate } from "@/lib/utils/date";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
@@ -54,6 +57,8 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
     getOpenSession(tenantId),
   ]);
   const now = new Date();
+  // personas autorizadas con la vigencia vencida no se ofrecen (el servidor también las rechaza)
+  const expired = await expiredIds(tenantId, sessions.flatMap((x) => x.child.authorizedPickups.map((a) => a.id)), limaDate());
   const quotes = new Map<string, PlaygroundQuote>(
     await Promise.all(sessions.map(async (s) => [s.id, await quotePlayground(tenantId, s.id, now)] as const)),
   );
@@ -77,7 +82,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           const q = quotes.get(s.id)!;
           const options = [
             ...s.child.guardians.map((g) => ({ value: `G:${g.guardianId}`, label: `${g.guardian.fullName} (apoderado)` })),
-            ...s.child.authorizedPickups.map((a) => ({ value: `A:${a.id}`, label: `${a.fullName} (autorizado${a.relationship ? `, ${a.relationship}` : ""})` })),
+            ...s.child.authorizedPickups.filter((a) => !expired.has(a.id)).map((a) => ({ value: `A:${a.id}`, label: `${a.fullName} (autorizado${a.relationship ? `, ${a.relationship}` : ""})` })),
           ];
           return (
             <li key={s.id} className="space-y-2 rounded-lg border border-border p-4">
@@ -134,12 +139,14 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
                     <option value="" disabled>¿Quién retira?</option>
                     {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select></Field>
+                  <PickupVerifyFields />
                   <PromoFields withGuardian={false} />
                   <PaymentFields />
                   <Button size="sm" disabled={options.length === 0 || !openCash}>Cobrar y dar salida</Button>
                   {options.length === 0 && <p className="text-xs text-warning-fg">Sin apoderado ni persona autorizada a recoger</p>}
                 </form>
               )}
+              <DenyPickupForm source="PLAYGROUND" refId={s.id} />
             </li>
           );
         })}

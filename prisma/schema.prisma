@@ -279,6 +279,10 @@ model Tenant {
   impersonationEvents    ImpersonationEvent[]
   automationRules        AutomationRule[]
   automationRuns         AutomationRun[]
+  pickupEvents           PickupEvent[]
+  pickupValidities       AuthorizedPickupValidity[]
+  incidentDetails        IncidentDetail[]
+  incidentRevisions      IncidentRevision[]
 }
 
 model User {
@@ -1632,4 +1636,78 @@ model AutomationRun {
 
   @@unique([tenantId, ruleKey, targetKey])
   @@index([createdAt])
+}
+
+// ===== Fase 6a: retiro e incidentes =====
+// Todo en tablas NUEVAS (no se añaden columnas a AuthorizedPickup ni a las tablas de incidencias): así el código nuevo sigue funcionando
+// antes de aplicar la migración 0022 y las consultas de Prisma sobre los modelos existentes no cambian.
+
+// Bitácora INMUTABLE de retiros: cada entrega (RELEASED) y cada intento denegado (DENIED). refId = sesión de ludoteca o asistencia de guardería.
+// verification: NONE (apoderado sin verificar), DNI_PARTIAL (últimos dígitos comparados con el DNI registrado; no se guardan) o MANUAL (confirmación del personal).
+model PickupEvent {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  childId      String
+  source       String
+  refId        String
+  outcome      String
+  personKind   String
+  personRefId  String?
+  personName   String?
+  verification String   @default("NONE")
+  note         String?
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, childId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+// Vigencia opcional de una persona autorizada a recoger (YYYY-MM-DD, hora de Lima). Sin fila = sin vencimiento.
+model AuthorizedPickupValidity {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  tenant             Tenant   @relation(fields: [tenantId], references: [id])
+  authorizedPickupId String
+  validUntil         String
+  updatedById        String
+  updatedAt          DateTime @updatedAt
+
+  @@unique([tenantId, authorizedPickupId])
+}
+
+// Datos adicionales de una incidencia (de ludoteca o guardería): gravedad y aviso al apoderado (quién, cuándo y cómo).
+// kind = PLAYGROUND | DAYCARE; incidentId apunta a PlaygroundIncident o DaycareIncident (validado en servidor).
+model IncidentDetail {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+  kind               String
+  incidentId         String
+  severity           String    @default("LOW")
+  parentNotifiedAt   DateTime?
+  parentNotifiedById String?
+  parentNoticeMethod String?
+  followUp           String?
+  updatedById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([tenantId, kind, incidentId])
+  @@index([tenantId, severity])
+}
+
+// Historial de ediciones de la descripción (inmutable): las incidencias se corrigen, nunca se borran.
+model IncidentRevision {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  tenant              Tenant   @relation(fields: [tenantId], references: [id])
+  kind                String
+  incidentId          String
+  previousDescription String
+  editedById          String
+  createdAt           DateTime @default(now())
+
+  @@index([tenantId, kind, incidentId])
 }

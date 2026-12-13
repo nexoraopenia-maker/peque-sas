@@ -72,6 +72,7 @@ export const incidentSchema = z.object({
   sessionId: z.string().optional().transform((v) => (v ? v : undefined)),
   type: z.enum(["FALL", "ALLERGY", "BEHAVIOR", "HEALTH", "OTHER"]),
   description: z.string().trim().min(3).max(1000),
+  severity: z.enum(["LOW", "MEDIUM", "HIGH"]).catch("LOW"),
 });
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -91,6 +92,7 @@ export const daycareIncidentSchema = z.object({
   type: z.enum(["FALL", "ALLERGY", "BEHAVIOR", "HEALTH", "OTHER"]),
   description: z.string().trim().min(3).max(1000),
   parentNotified: z.string().optional().transform((v) => v === "on"),
+  severity: z.enum(["LOW", "MEDIUM", "HIGH"]).catch("LOW"),
 });
 
 export const daycareProfileSchema = z.object({

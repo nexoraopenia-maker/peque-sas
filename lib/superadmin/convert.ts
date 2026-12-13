@@ -58,6 +58,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
   const checks: [string, string][] = [
     ["StockMovement", `"createdById" = ?`], ["PlaygroundSession", `"checkedInById" = ? OR "checkedOutById" = ?`], ["AuthorizedPickup", `"createdById" = ?`],
     ["PlaygroundIncident", `"reportedById" = ?`], ["PlaygroundExtension", `"createdById" = ?`], ["UserInvite", `"userId" = ?`], ["Impersonation", `"targetUserId" = ?`],
+    ["PickupEvent", `"recordedById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;
@@ -101,6 +102,17 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     n(await tx.daycareAttendance.deleteMany({ where: { tenantId: tid, childId: kids } }));
     n(await tx.daycareInvoice.deleteMany({ where: { tenantId: tid, childId: kids } }));
     n(await tx.enrollment.deleteMany({ where: { tenantId: tid, childId: kids } }));
+    // Fase 6a (migración 0022, puede no estar aplicada): bitácora de retiros, vigencias y detalle/historial de incidencias de los menores de ejemplo
+    if (await tableExists("PickupEvent", tx as never)) {
+      const authorized = (await tx.authorizedPickup.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((x) => x.id);
+      const incidents = { PLAYGROUND: (await tx.playgroundIncident.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((x) => x.id), DAYCARE: (await tx.daycareIncident.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((x) => x.id) };
+      n(await tx.pickupEvent.deleteMany({ where: { tenantId: tid, childId: kids } }));
+      await tx.authorizedPickupValidity.deleteMany({ where: { tenantId: tid, authorizedPickupId: { in: authorized } } });
+      for (const kind of ["PLAYGROUND", "DAYCARE"] as const) {
+        await tx.incidentRevision.deleteMany({ where: { tenantId: tid, kind, incidentId: { in: incidents[kind] } } });
+        await tx.incidentDetail.deleteMany({ where: { tenantId: tid, kind, incidentId: { in: incidents[kind] } } });
+      }
+    }
     for (const m of ["daycareLog", "daycareIncident", "daycareNotification", "daycareProfile", "playgroundIncident", "authorizedPickup", "prepaidLedger"] as const) n(await (tx[m] as unknown as { deleteMany: (a: object) => Promise<{ count: number }> }).deleteMany({ where: { tenantId: tid, childId: kids } }));
     // 2) apoderados: lo que cuelga de ellos
     for (const m of ["loyaltyLedger", "consentEvent", "campaignRecipient", "parentAccessCode"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, guardianId: gs } });

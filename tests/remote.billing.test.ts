@@ -35,7 +35,7 @@ run("Fase 8: caja, cuponeras y cobros (Turso remoto)", () => {
   afterAll(async () => {
     const ids = [A, B];
     const w = { where: { tenantId: { in: ids } } };
-    await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.prepaidLedger.deleteMany(w);
+    await db.pickupEvent.deleteMany(w); await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.prepaidLedger.deleteMany(w);
     await db.playgroundConsumption.deleteMany(w); await db.playgroundSession.deleteMany(w); await db.playgroundRate.deleteMany(w);
     await db.daycareInvoice.deleteMany(w); await db.enrollment.deleteMany(w); await db.stockMovement.deleteMany(w);
     await db.product.deleteMany(w); await db.prepaidPackage.deleteMany(w); await db.cashRegisterSession.deleteMany(w);

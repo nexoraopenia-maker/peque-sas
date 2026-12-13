@@ -2,13 +2,16 @@ import { requirePermission } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { tenantDb } from "@/lib/db/tenant";
 import { FamilyForm, PickupForm } from "./form";
-import { revokeAuthorizedPickupAction } from "@/actions/pickups";
+import { revokeAuthorizedPickupAction, setCanPickupAction, setPickupValidityAction } from "@/actions/pickups";
+import { validityMap } from "@/lib/safety/validity";
+import { isStillValid } from "@/lib/safety/verify";
+import { limaDate } from "@/lib/utils/date";
 import { randomUUID } from "node:crypto";
 import { sellPackageAction } from "@/actions/prepaid";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { formatSoles } from "@/lib/billing/money";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
-import { ErrorBanner } from "@/components/dashboard/banner";
+import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { AccessCodeForm } from "@/components/portal/access-code-form";
 import { loadActive } from "@/lib/whatsapp/service";
 import { setConsentAction } from "@/actions/marketing";
@@ -24,7 +27,7 @@ import Link from "next/link";
 
 const PAGE_SIZE = 20;
 
-export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ e?: string; q?: string; page?: string }> }) {
+export default async function FamiliesPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; q?: string; page?: string }> }) {
   const { user, tenantId } = await requirePermission("families:read");
   const sp = await searchParams;
   const e = sp.e;
@@ -49,12 +52,15 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
     total = await tdb.child.count();
     children = await tdb.child.findMany({ orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, include });
   }
+  const validity = await validityMap(tenantId, children.flatMap((c) => c.authorizedPickups.map((a) => a.id)));
+  const todayLima = limaDate();
+  const canWrite = hasPermission(user.role, "families:write");
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (n: number) => `/families?${new URLSearchParams({ ...(q ? { q } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Familias</h1>
-      <ErrorBanner message={e} />
+      <ErrorBanner message={e} /><OkBanner message={sp.ok} />
       <form method="GET" action="/families" role="search" className="flex flex-wrap items-end gap-2">
         <Field label="Buscar familia" hint="Menor, apoderado, DNI o teléfono. No importan las tildes ni las mayúsculas." className="min-w-64 flex-1"><Input name="q" defaultValue={q} autoComplete="off" /></Field>
         <Button type="submit">Buscar</Button>
@@ -100,14 +106,34 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
               </div>
             )}
             <div className="mt-2 text-sm">
-              <p className="text-muted-foreground">Autorizados a recoger: {c.guardians.filter((g) => g.canPickup).map((g) => g.guardian.fullName).join(", ") || "—"}</p>
-              {c.authorizedPickups.map((a) => (
-                <form key={a.id} action={revokeAuthorizedPickupAction} className="flex items-center gap-2">
-                  <input type="hidden" name="id" value={a.id} />
-                  <span>{a.fullName}{a.relationship ? ` (${a.relationship})` : ""}{a.dni ? ` · DNI ${a.dni}` : ""}</span>
-                  {hasPermission(user.role, "families:write") && <button className="text-xs underline">Quitar</button>}
+              <p className="text-muted-foreground">Quién puede recoger al menor:</p>
+              {c.guardians.map((g) => (
+                <form key={g.guardianId} action={setCanPickupAction} className="flex flex-wrap items-center gap-2" data-testid={`guardian-pickup-${g.guardianId}`}>
+                  <input type="hidden" name="childId" value={c.id} /><input type="hidden" name="guardianId" value={g.guardianId} /><input type="hidden" name="allow" value={g.canPickup ? "0" : "1"} />
+                  <span>{g.guardian.fullName} (apoderado): <b className={g.canPickup ? "" : "text-warning-fg"}>{g.canPickup ? "puede recoger" : "no puede recoger"}</b></span>
+                  {canWrite && <button className="text-xs underline">{g.canPickup ? "Quitar permiso de recoger" : "Permitir recoger"}</button>}
                 </form>
               ))}
+              {c.authorizedPickups.map((a) => {
+                const until = validity.get(a.id), valid = isStillValid(until, todayLima);
+                return (
+                  <div key={a.id} className="flex flex-wrap items-center gap-2" data-testid={`authorized-${a.id}`}>
+                    <form action={revokeAuthorizedPickupAction} className="flex items-center gap-2">
+                      <input type="hidden" name="id" value={a.id} />
+                      <span>{a.fullName}{a.relationship ? ` (${a.relationship})` : ""}{a.dni ? ` · DNI ${a.dni}` : " · sin DNI registrado"}</span>
+                      {canWrite && <button className="text-xs underline">Quitar</button>}
+                    </form>
+                    <span className={valid ? "text-muted-foreground" : "font-medium text-danger-fg"}>{until ? (valid ? `vigente hasta ${until}` : `venció el ${until}: no puede recoger`) : "sin vencimiento"}</span>
+                    {canWrite && (
+                      <form action={setPickupValidityAction} className="flex items-center gap-1">
+                        <input type="hidden" name="id" value={a.id} />
+                        <label className="flex items-center gap-1 text-xs"><span>Vigente hasta</span><input type="date" name="validUntil" defaultValue={until ?? ""} className="h-8 rounded-md border border-input bg-background px-2 text-xs" /></label>
+                        <button className="text-xs underline">Guardar</button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
               {hasPermission(user.role, "families:write") && <PickupForm childId={c.id} />}
             </div>
             {sellPackages && (

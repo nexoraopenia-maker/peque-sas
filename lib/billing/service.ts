@@ -7,6 +7,7 @@ import { settleTime } from "./money";
 import { extraMinutes } from "@/lib/playground/time";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { baseRateDescription } from "@/lib/playground/extend-pure";
+import { recordPickupEvent } from "@/lib/safety/events";
 import { extendedMinutesFor } from "@/lib/playground/extension-read";
 
 
@@ -299,7 +300,7 @@ export const quotePlayground = (tenantId: string, sessionId: string, now = new D
  * La sesión tiene como máximo UNA venta (único tenantId+playgroundSessionId): imposible cobrarla dos veces.
  */
 export async function checkoutPlayground(i: {
-  tenantId: string; userId: string; sessionId: string; pay: Payment; pickup: { kind: string; refId: string; name: string }; promo?: PromoInput;
+  tenantId: string; userId: string; sessionId: string; pay: Payment; pickup: { kind: string; refId: string; name: string; verification?: "NONE" | "DNI_PARTIAL" | "MANUAL" }; promo?: PromoInput;
 }) {
   return transact(async (tx) => {
     const now = new Date();
@@ -316,6 +317,9 @@ export async function checkoutPlayground(i: {
       data: { status: "CLOSED", checkOutAt: now, amountCents: totalCents, pickedUpBy: i.pickup.name, pickupKind: i.pickup.kind, pickupRefId: i.pickup.refId, checkedOutById: i.userId },
     });
     if (r.count !== 1) throw new BillingError("La sesión ya estaba cerrada");
+    // Bitácora inmutable de retiros (migración 0022), en la MISMA transacción: no puede haber salida sin su registro ni al revés
+    await recordPickupEvent({ tenantId: i.tenantId, childId: session.childId, source: "PLAYGROUND", refId: session.id, outcome: "RELEASED", personKind: i.pickup.kind === "GUARDIAN" ? "GUARDIAN" : "AUTHORIZED",
+      personRefId: i.pickup.refId, personName: i.pickup.name, verification: i.pickup.verification ?? "NONE", recordedById: i.userId }, tx as never);
     return { saleId, totalCents, prepaidMinutesUsed: q.prepaidMinutesUsed };
   });
 }

@@ -7,6 +7,8 @@ import { ErrorBanner } from "@/components/dashboard/banner";
 import { Button } from "@/components/ui/button";
 import { checkInAction, checkOutAction, markAbsentAction } from "@/actions/daycare";
 import { Field } from "@/components/ui/field";
+import { DenyPickupForm, PickupVerifyFields } from "@/components/dashboard/pickup-fields";
+import { expiredIds } from "@/lib/safety/validity";
 
 export const dynamic = "force-dynamic";
 const time = (d: Date | null) => (d ? d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }) : "—");
@@ -33,6 +35,7 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
     }),
     tdb.daycareAttendance.findMany({ where: { date: today } }),
   ]);
+  const expired = await expiredIds(tenantId, enrollments.flatMap((x) => x.child.authorizedPickups.map((p) => p.id)), today);
   const byChild = new Map(attendances.map((a) => [a.childId, a]));
   const present = attendances.filter((a) => a.status === "PRESENT").length;
   const absent = attendances.filter((a) => a.status === "ABSENT").length;
@@ -60,7 +63,7 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
           const a = byChild.get(en.childId);
           const options = [
             ...en.child.guardians.map((g) => ({ v: `G:${g.guardianId}`, l: `${g.guardian.fullName} (apoderado)` })),
-            ...en.child.authorizedPickups.map((p) => ({ v: `A:${p.id}`, l: `${p.fullName} (autorizado${p.relationship ? `, ${p.relationship}` : ""})` })),
+            ...en.child.authorizedPickups.filter((p) => !expired.has(p.id)).map((p) => ({ v: `A:${p.id}`, l: `${p.fullName} (autorizado${p.relationship ? `, ${p.relationship}` : ""})` })),
           ];
           return (
             <li key={en.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -90,9 +93,11 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
                       <option value="" disabled>¿Quién retira?</option>
                       {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                     </select></Field>
+                    <PickupVerifyFields />
                     <Button size="sm" variant="outline" disabled={options.length === 0}>Salida</Button>
                   </form>
                 )}
+                {a?.status === "PRESENT" && !a.checkOutAt && <DenyPickupForm source="DAYCARE" refId={a.id} />}
               </div>
             </li>
           );

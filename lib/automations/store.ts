@@ -9,6 +9,12 @@ import { paramsOf, type Params, type RuleKey } from "./rules";
  */
 export const automationsReady = async () => (await tableExists("AutomationRule")) && (await tableExists("AutomationRun"));
 
+/** ¿Existe en la base lo que la regla necesita? (las reglas de la Fase 6a requieren la migración 0022, que también reconstruye AutomationRule con sus claves) */
+export async function ruleSchemaReady(def: { needsMigration?: string }): Promise<boolean> {
+  if (!(await automationsReady())) return false;
+  return def.needsMigration ? tableExists("PickupEvent") : true;
+}
+
 export type RuleRow = { key: RuleKey; enabled: boolean; templateName: string | null; params: Params; lastRunAt: Date | null; lastSummary: string | null };
 
 export async function loadRules(tenantId: string): Promise<Map<RuleKey, RuleRow>> {

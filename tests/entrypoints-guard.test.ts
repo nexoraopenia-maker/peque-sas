@@ -14,7 +14,7 @@ import { CORE_PERMISSIONS, PERMISSION_MODULE } from "@/lib/rbac/permissions";
 const CORE_ACTIONS: Record<string, string[]> = {
   "actions/cash.ts": ["openCashAction", "closeCashAction"],
   "actions/families.ts": ["createFamilyAction"],
-  "actions/pickups.ts": ["addAuthorizedPickupAction", "revokeAuthorizedPickupAction"],
+  "actions/pickups.ts": ["addAuthorizedPickupAction", "revokeAuthorizedPickupAction", "setCanPickupAction", "setPickupValidityAction"],
   "actions/expenses.ts": ["createExpenseAction", "voidExpenseAction"],      // requieren expenses:* → módulo Gastos (los comprueba requirePermission)
   "actions/sunat.ts": [],
   "actions/billing.ts": ["startCheckoutAction", "reportPaymentAction", "sandboxPayAction"], // suscripción propia del cliente: núcleo

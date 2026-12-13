@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { done, doneOk } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 import { isRuleKey, normalizeParams, normalizeTemplateName, ruleAvailable, ruleDef } from "@/lib/automations/rules";
-import { automationsReady, saveRule } from "@/lib/automations/store";
+import { automationsReady, ruleSchemaReady, saveRule } from "@/lib/automations/store";
 
 const BACK = "/settings/automations";
 
@@ -22,6 +22,7 @@ export async function saveAutomationRuleAction(form: FormData) {
   const t = await db.tenant.findFirst({ where: { id: tenantId }, select: { modules: true } });
   if (!t || !ruleAvailable(t.modules, def)) done(BACK, "Esta automatización necesita módulos que tu establecimiento no tiene contratados");
   if (!(await automationsReady())) done(BACK, "Falta aplicar la migración 0021 en la base de datos: aún no se pueden guardar automatizaciones");
+  if (!(await ruleSchemaReady(def))) done(BACK, "Esta automatización necesita la migración 0022 en la base de datos: aún no se puede guardar");
   const tpl = normalizeTemplateName(form.get("templateName"));
   if (!tpl.ok) done(BACK, tpl.error);
   // Los interruptores sin marcar no viajan en el formulario: se leen explícitamente (la casilla ausente = apagada)

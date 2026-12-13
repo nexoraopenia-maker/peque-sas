@@ -6,10 +6,12 @@ import { NAV_ITEMS, allowedItems } from "@/lib/nav";
 import { readFileSync } from "node:fs";
 
 describe("catálogo de reglas", () => {
-  it("hay exactamente las 7 reglas aprobadas, con clave única y la restricción SQL de la migración 0021 coincide", () => {
-    expect(RULE_KEYS.sort()).toEqual(["BIRTHDAY_GREETING", "DAILY_PARENT_REPORT", "ENTRY_EXIT_NOTICE", "POST_EVENT_SURVEY", "TIME_ALERT", "TUITION_REMINDER", "WEEKLY_OWNER_REPORT"]);
-    const sql = readFileSync("prisma/migrations/0021_automations/migration.sql", "utf8");
+  it("hay exactamente las 10 reglas (7 de la Fase 5 y 3 de la 6a), con clave única, y la restricción SQL de la migración vigente coincide", () => {
+    expect([...RULE_KEYS].sort()).toEqual(["BIRTHDAY_GREETING", "DAILY_PARENT_REPORT", "ENTRY_EXIT_NOTICE", "INCIDENT_ALERT", "INCIDENT_PARENT_NOTICE", "PICKUP_DENIED_ALERT", "POST_EVENT_SURVEY", "TIME_ALERT", "TUITION_REMINDER", "WEEKLY_OWNER_REPORT"]);
+    const sql = readFileSync("prisma/migrations/0022_pickup_incidents/migration.sql", "utf8");     // la 0022 reconstruye AutomationRule con TODAS las claves
     for (const k of RULE_KEYS) expect(sql, k).toContain(`'${k}'`);
+    const sql21 = readFileSync("prisma/migrations/0021_automations/migration.sql", "utf8");
+    for (const k of RULE_KEYS.filter((k) => !["PICKUP_DENIED_ALERT", "INCIDENT_ALERT", "INCIDENT_PARENT_NOTICE"].includes(k))) expect(sql21, k).toContain(`'${k}'`);
     expect(isRuleKey("NOPE")).toBe(false);
   });
   it("respeta Vercel Hobby: solo hay franjas diarias (mañana/tarde) y la alerta frecuente NO está en vercel.json", () => {

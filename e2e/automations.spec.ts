@@ -111,3 +111,25 @@ test("sin permiso o sin el módulo: 403 real y sin enlace en el menú", async ({
   await expect(page.getByRole("complementary", { name: "Navegación principal" }).getByRole("link", { name: "Automatizaciones" })).toHaveCount(0);
   expect((await page.goto("/settings/automations"))?.status()).toBe(403);
 });
+
+test("Fase 6a: las reglas de retiro e incidencias dicen a quién avisan, se pueden encender y la de apoderado se usa con un botón", async ({ page }) => {
+  await login(page, S().auto);
+  await page.goto("/settings/automations");
+  const p = rule(page, "PICKUP_DENIED_ALERT"), i = rule(page, "INCIDENT_ALERT"), n = rule(page, "INCIDENT_PARENT_NOTICE");
+  for (const r of [p, i, n]) { await expect(r).toBeVisible(); await expect(r.getByText("Apagada")).toBeVisible(); await expect(r.getByText("Requiere la migración 0022")).toHaveCount(0); }
+  await expect(p.getByTestId("audience-PICKUP_DENIED_ALERT")).toContainText("propietario");
+  await expect(i.getByTestId("audience-INCIDENT_ALERT")).toContainText("No incluye la descripción");
+  await expect(n.getByTestId("audience-INCIDENT_PARENT_NOTICE")).toContainText("NO cuenta lo ocurrido");
+  await expect(n.getByText("Se usa con un botón")).toBeVisible();
+  await i.getByLabel("Avisar desde la gravedad").selectOption("MEDIUM");
+  await i.getByLabel("Plantilla de Meta (nombre)").fill("alerta_incidencia");
+  await i.getByLabel("Encender esta automatización").check();
+  await i.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("«Alerta de incidencia al propietario» encendida y guardada.")).toBeVisible();
+  const i2 = rule(page, "INCIDENT_ALERT");
+  await expect(i2.getByText("Encendida")).toBeVisible();
+  await expect(i2.getByLabel("Avisar desde la gravedad")).toHaveValue("MEDIUM");
+  await i2.getByLabel("Encender esta automatización").uncheck();
+  await i2.getByRole("button", { name: "Guardar" }).click();
+  await expect(rule(page, "INCIDENT_ALERT").getByText("Apagada")).toBeVisible();
+});

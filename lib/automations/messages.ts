@@ -32,6 +32,16 @@ export const surveyMsg = (i: { contact: string; service: string; tenant: string;
 export const timeAlertMsg = (i: { recipient: string; child: string; minutes: number; bracelet: string; tenant: string }): Msg =>
   ({ vars: [i.recipient, i.child, String(i.minutes), i.bracelet, i.tenant], text: `Hola ${i.recipient}, a ${i.child} (pulsera ${i.bracelet}) le quedan ${i.minutes} min en ${i.tenant}.` });
 
+export const pickupDeniedMsg = (i: { tenant: string; child: string; person: string; time: string }): Msg =>
+  ({ vars: [i.tenant, i.child, i.person, i.time], text: `Alerta en ${i.tenant}: se denegó el retiro de ${i.child} a ${i.person} a las ${i.time}. Revisa la bitácora de retiros.` });
+
+export const incidentAlertMsg = (i: { tenant: string; child: string; type: string; severity: string }): Msg =>
+  ({ vars: [i.tenant, i.child, i.type, i.severity], text: `Alerta en ${i.tenant}: incidencia ${i.type} (${i.severity}) de ${i.child}. Revisa Incidencias.` });
+
+/** No cuenta lo ocurrido (dato de un menor por WhatsApp): invita a llamar o a ver el portal. */
+export const incidentNoticeMsg = (i: { guardian: string; child: string; type: string; tenant: string }): Msg =>
+  ({ vars: [i.guardian, i.child, i.type, i.tenant], text: `Hola ${i.guardian}, hubo una incidencia (${i.type}) con ${i.child} en ${i.tenant}. Te contamos los detalles por llamada o en el portal.` });
+
 // ---------- Correo semanal al propietario ----------
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 

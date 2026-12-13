@@ -19,6 +19,14 @@ Todas están **apagadas por defecto** (sin fila en `AutomationRule` = apagada) y
 | `WEEKLY_OWNER_REPORT` reporte semanal | **lunes** por la mañana (semana anterior lun–dom, Lima) | Reportes | usuarios **OWNER** del establecimiento, por correo (Resend) |
 | `TIME_ALERT` «faltan N minutos» | **frecuente** (ver más abajo) | Ludoteca | a elección: **apoderado** (plantilla) o **aviso interno** al teléfono del equipo |
 
+Fase 6a (requieren la migración 0022; ver `docs/RETIRO_INCIDENTES.md`):
+
+| Regla | Cuándo | Quién recibe |
+|---|---|---|
+| `PICKUP_DENIED_ALERT` alerta de retiro denegado | al registrar el intento (evento) | el propietario (teléfono de la configuración de WhatsApp) |
+| `INCIDENT_ALERT` alerta de incidencia | al registrarla, desde la gravedad elegida (por omisión, grave) | el propietario; sin la descripción |
+| `INCIDENT_PARENT_NOTICE` aviso al apoderado | manual: botón «Avisar por WhatsApp» en Incidencias | apoderados con teléfono (máx. 2); no cuenta lo ocurrido |
+
 `TIME_ALERT`: en `/settings/automations` se elige el destinatario y la pantalla muestra, con la configuración vigente, quién lo recibe («APODERADO …» o
 «AVISO INTERNO …» con las 3 últimas cifras del teléfono). En aviso interno el teléfono es el indicado en la regla o, si está vacío, el
 «teléfono del propietario» de la configuración de WhatsApp. Solo avisa mientras faltan entre 0 (exclusivo) y N minutos (1–15, por omisión 5); un tiempo

@@ -70,6 +70,16 @@ run("Fase 4: clientes, conversión de demos, exportación y sesiones de soporte 
       // Un usuario de ejemplo que dejó un rastro REAL (movimiento de stock del producto propio) → se desactiva, no se borra
       await db.stockMovement.create({ data: { tenantId: T, productId: realP.id, type: "IN", quantity: 1, stockAfter: 5, reason: "ajuste", createdById: demoStaff[0]!.id } });
       await db.stockMovement.create({ data: { tenantId: T, productId: demoProduct.id, type: "OUT", quantity: 1, stockAfter: 59, reason: "venta demo", createdById: owner.id } });
+      // Fase 6a: retiros e incidencias de un menor de ejemplo (se borran) y de un menor REAL (se conservan)
+      const demoInc = await db.playgroundIncident.create({ data: { tenantId: T, childId: demoChild.id, type: "FALL", description: "caída de ejemplo", reportedById: owner.id } });
+      const realInc = await db.playgroundIncident.create({ data: { tenantId: T, childId: realC.id, type: "FALL", description: "incidencia real", reportedById: owner.id } });
+      for (const [kidId, inc] of [[demoChild.id, demoInc.id], [realC.id, realInc.id]] as const) {
+        await db.pickupEvent.create({ data: { tenantId: T, childId: kidId, source: "PLAYGROUND", refId: "r", outcome: "DENIED", personKind: "UNKNOWN", recordedById: owner.id } });
+        await db.incidentDetail.create({ data: { tenantId: T, kind: "PLAYGROUND", incidentId: inc, severity: "HIGH" } });
+        await db.incidentRevision.create({ data: { tenantId: T, kind: "PLAYGROUND", incidentId: inc, previousDescription: "v1", editedById: owner.id } });
+      }
+      const demoAuth = await db.authorizedPickup.create({ data: { tenantId: T, childId: demoChild.id, fullName: "Autorizado demo", createdById: owner.id } });
+      await db.authorizedPickupValidity.create({ data: { tenantId: T, authorizedPickupId: demoAuth.id, validUntil: "2099-01-01", updatedById: owner.id } });
       const configBefore = [await db.playgroundRate.count({ where: { tenantId: T } }), await db.prepaidPackage.count({ where: { tenantId: T } }), await db.reservationSpace.count({ where: { tenantId: T } })];
       expect(configBefore).toEqual([DEMO_RATES.length, DEMO_PACKAGES.length, DEMO_SPACES.length]);
 
@@ -91,6 +101,8 @@ run("Fase 4: clientes, conversión de demos, exportación y sesiones de soporte 
       expect(await db.enrollment.count({ where: { tenantId: T } })).toBe(0);
       expect(await db.daycareAttendance.count({ where: { tenantId: T } })).toBe(0);
       expect(await db.reservation.count({ where: { tenantId: T } })).toBe(0);
+      expect([await db.pickupEvent.count({ where: { tenantId: T, childId: demoChild.id } }), await db.incidentDetail.count({ where: { tenantId: T, incidentId: demoInc.id } }), await db.incidentRevision.count({ where: { tenantId: T, incidentId: demoInc.id } }), await db.authorizedPickupValidity.count({ where: { tenantId: T } })]).toEqual([0, 0, 0, 0]);
+      expect([await db.pickupEvent.count({ where: { tenantId: T, childId: realC.id } }), await db.incidentDetail.count({ where: { tenantId: T, incidentId: realInc.id } }), await db.incidentRevision.count({ where: { tenantId: T, incidentId: realInc.id } })]).toEqual([1, 1, 1]);   // lo del menor real se conserva
       // Lo real, lo mezclado y la configuración siguen
       for (const [m, id] of [["guardian", realG.id], ["child", realC.id], ["product", realP.id], ["child", mixC.id], ["guardian", mixG.id]] as const) expect(await (db[m] as unknown as { count: (a: object) => Promise<number> }).count({ where: { tenantId: T, id } }), `${m} ${id}`).toBe(1);
       expect(await db.childGuardian.count({ where: { tenantId: T, childId: realC.id, guardianId: mixG.id } })).toBe(1);

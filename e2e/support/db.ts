@@ -126,3 +126,38 @@ export async function cleanup(tag: string, startedAt: string) {
   c.close();
   if (pending.length) throw new Error(`Limpieza incompleta (${pending.length} sentencias): ${String(lastErr).slice(0, 200)}`);
 }
+
+/**
+ * Fase 6a: escenario de retiro e incidentes en el establecimiento «Automatizaciones» de la siembra (tiene Ludoteca y Guardería).
+ * Un menor en ludoteca con apoderado (DNI 40111222), otro apoderado SIN permiso de recoger y dos personas autorizadas
+ * (una con DNI 45678901 y otra sin DNI); un segundo menor en ludoteca; un menor presente en guardería; una incidencia; y caja abierta.
+ */
+export async function seedPickupScenario(tag: string) {
+  const c = client(), at = now();
+  const one = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; if (!r) throw new Error(`no encontrado: ${args[0]}`); return String(r.id); };
+  const tenantId = await one(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Automatizaciones`]);
+  const owner = await one(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-auto@example.test`]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const id = () => randomUUID();
+  const rate = id(), g1 = id(), g2 = id(), k1 = id(), k2 = id(), k3 = id(), enr = id();
+  const stmts = [
+    { sql: `INSERT INTO "PlaygroundRate" ("id","tenantId","name","minutes","priceCents","extraMinuteCents") VALUES (?,?,?,?,?,?)`, args: [rate, tenantId, "30 minutos", 30, 1000, 40] },
+    { sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","dni","phone","phoneDigits","updatedAt") VALUES (?,?,?,?,?,?,?)`, args: [g1, tenantId, "María Pérez Retiro", "40111222", "987100001", "987100001", at] },
+    { sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","dni","phone","phoneDigits","updatedAt") VALUES (?,?,?,?,?,?,?)`, args: [g2, tenantId, "Pedro Soto Retiro", "40111223", "987100002", "987100002", at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [k1, tenantId, "Luis Retiro", at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [k2, tenantId, "Teo Denegado", at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [k3, tenantId, "Ana Guardería", at] },
+    { sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,1)`, args: [tenantId, k1, g1, "Madre"] },
+    { sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,0)`, args: [tenantId, k1, g2, "Padre"] },
+    { sql: `INSERT INTO "AuthorizedPickup" ("id","tenantId","childId","fullName","dni","relationship","isActive","createdById","createdAt") VALUES (?,?,?,?,?,?,1,?,?)`, args: [id(), tenantId, k1, "Tía Rosa", "45678901", "Tía", owner, at] },
+    { sql: `INSERT INTO "AuthorizedPickup" ("id","tenantId","childId","fullName","dni","relationship","isActive","createdById","createdAt") VALUES (?,?,?,?,NULL,?,1,?,?)`, args: [id(), tenantId, k3, "Vecina Ana", "Vecina", owner, at] },
+    { sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,?,'OPEN',?,30,1000,40,?)`, args: [id(), tenantId, k1, rate, "7", new Date(Date.now() - 10 * 60_000).toISOString(), owner] },
+    { sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,?,'OPEN',?,30,1000,40,?)`, args: [id(), tenantId, k2, rate, "8", new Date(Date.now() - 5 * 60_000).toISOString(), owner] },
+    { sql: `INSERT INTO "Enrollment" ("id","tenantId","childId","schoolYear","startDate","createdById","createdAt") VALUES (?,?,?,?,?,?,?)`, args: [enr, tenantId, k3, 2026, "2026-03-01", owner, at] },
+    { sql: `INSERT INTO "DaycareAttendance" ("id","tenantId","childId","enrollmentId","date","status","checkInAt") VALUES (?,?,?,?,?,'PRESENT',?)`, args: [id(), tenantId, k3, enr, today, at] },
+    { sql: `INSERT INTO "PlaygroundIncident" ("id","tenantId","childId","type","description","reportedById","createdAt") VALUES (?,?,?,?,?,?,?)`, args: [id(), tenantId, k1, "FALL", "se cayó del tobogán", owner, at] },
+    { sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") VALUES (?,?,?,?)`, args: [id(), tenantId, 0, owner] },
+  ];
+  await c.batch(stmts, "write");
+  c.close();
+}

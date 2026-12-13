@@ -6,7 +6,11 @@ import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { checkInSchema, incidentSchema, rateSchema } from "@/lib/validation/schemas";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
-import { parsePickup, resolvePickupName } from "@/lib/safety/pickup";
+import { parsePickup, resolvePickup } from "@/lib/safety/pickup";
+import { verifyMessage, verifyPickup } from "@/lib/safety/verify";
+import { logDenied } from "@/lib/safety/denied";
+import { saveDetail } from "@/lib/incidents/service";
+import { notifyIncidentAlert } from "@/lib/automations/alerts";
 import { audit } from "@/lib/audit";
 import { notifyEntryExit } from "@/lib/automations/events";
 import { BillingError, addConsumption, checkoutPlayground } from "@/lib/billing/service";
@@ -81,11 +85,20 @@ export async function checkOutAction(form: FormData) {
   const session = await tdb.playgroundSession.findFirst({ where: { id: sessionId, status: "OPEN" } });
   if (!session) done(LIVE, "Sesión no encontrada o ya cerrada");
   // Solo apoderados con permiso de recoger o personas autorizadas activas de ESTE menor
-  const name = await resolvePickupName(tenantId, session.childId, choice);
-  if (!name) done(LIVE, "La persona no está autorizada para retirar a este menor");
+  const who = await resolvePickup(tenantId, session.childId, choice);
+  if (!who) {
+    await logDenied({ tenantId, userId: user.id, childId: session.childId, source: "PLAYGROUND", refId: sessionId, note: "Persona no autorizada o autorización vencida" });
+    done(LIVE, "La persona no está autorizada (o su autorización venció) para retirar a este menor");
+  }
+  // Verificación del documento: el DNI tecleado se compara y se descarta (solo se guarda el método usado)
+  const ver = verifyPickup({ kind: who.kind, storedDni: who.dni, typed: String(form.get("docDigits") ?? ""), confirmed: form.get("docConfirmed") === "on" });
+  if (!ver.ok) {
+    if (ver.reason === "DNI_MISMATCH") await logDenied({ tenantId, userId: user.id, childId: session.childId, source: "PLAYGROUND", refId: sessionId, person: who, note: "El DNI no coincide con el registrado" });
+    done(LIVE, verifyMessage(ver.reason, Boolean(who.dni)));
+  }
   let saleId: string;
   try {
-    ({ saleId } = await checkoutPlayground({ tenantId, userId: user.id, sessionId, pay, pickup: { kind: choice.kind, refId: choice.id, name }, promo: promoFromForm(form) }));
+    ({ saleId } = await checkoutPlayground({ tenantId, userId: user.id, sessionId, pay, pickup: { kind: choice.kind, refId: choice.id, name: who.name, verification: ver.method }, promo: promoFromForm(form) }));
   } catch (e) {
     if (e instanceof BillingError) done(LIVE, e.message);
     throw e;
@@ -117,7 +130,7 @@ export async function createIncidentAction(_p: State, form: FormData): Promise<S
   const { user, tenantId } = await requirePermission("playground:use");
   const parsed = incidentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Describe la incidencia (mínimo 3 caracteres)" };
-  const { childId, sessionId, type, description } = parsed.data;
+  const { childId, sessionId, type, description, severity } = parsed.data;
   const tdb = tenantDb(tenantId);
 
   if (!(await tdb.child.findFirst({ where: { id: childId } }))) return { error: "Menor no válido" };
@@ -125,7 +138,10 @@ export async function createIncidentAction(_p: State, form: FormData): Promise<S
 
   const inc = await tdb.playgroundIncident.create({ data: { childId, sessionId, type, description, reportedById: user.id } as never });
   // Sin texto de la incidencia en auditoría: contiene datos de un menor
-  await audit({ tenantId, actorId: user.id, action: "playground.incident.create", entity: "PlaygroundIncident", entityId: inc.id, metadata: { type } });
+  await audit({ tenantId, actorId: user.id, action: "playground.incident.create", entity: "PlaygroundIncident", entityId: inc.id, metadata: { type, severity } });
+  // Gravedad (migración 0022; sin ella se omite) y alerta al propietario si corresponde, fuera de la respuesta
+  await saveDetail(tenantId, user.id, "PLAYGROUND", inc.id, { severity }).catch(() => false);
+  if (severity !== "LOW") after(() => notifyIncidentAlert({ tenantId, kind: "PLAYGROUND", incidentId: inc.id, childId, type, severity }));
   revalidatePath("/playground/live");
   revalidatePath("/playground/history");
   return { ok: true };

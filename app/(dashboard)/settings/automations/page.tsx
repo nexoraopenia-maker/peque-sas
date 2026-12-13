@@ -2,7 +2,7 @@ import { requirePermission, requireFeature } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { saveAutomationRuleAction } from "@/actions/automations";
 import { RULES, defaultParams, ruleAvailable, type ParamDef, type Params, type RuleDef } from "@/lib/automations/rules";
-import { automationsReady, loadRules, sentLast7Days } from "@/lib/automations/store";
+import { automationsReady, loadRules, ruleSchemaReady, sentLast7Days } from "@/lib/automations/store";
 import { loadActive } from "@/lib/whatsapp/service";
 import { emailConfigured } from "@/lib/email/resend";
 import { MODULE_LABEL } from "@/lib/plans/modules";
@@ -44,6 +44,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const rules = ready ? await loadRules(tenantId) : new Map();
   const sent7 = await sentLast7Days(tenantId);
   const mailOk = emailConfigured();
+  const schemaOk = new Map(await Promise.all(RULES.map(async (r) => [r.key, await ruleSchemaReady(r)] as const)));
 
   return (
     <div className="space-y-6">
@@ -71,6 +72,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         const available = tenant ? ruleAvailable(tenant.modules, def) : false;
         const missing = def.modules.filter((m) => !(tenant && ruleAvailable(tenant.modules, { ...def, modules: [m] })));
         const enabled = Boolean(row?.enabled);
+        const needsMig = !schemaOk.get(def.key) && ready;       // la migración 0022 aún no está aplicada
+        const usable = available && ready && !needsMig;
         return (
           <form key={def.key} action={saveAutomationRuleAction} data-testid={`rule-${def.key}`} className="space-y-3 rounded-lg border border-border p-4">
             <input type="hidden" name="ruleKey" value={def.key} />
@@ -79,6 +82,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <Badge tone={enabled ? "success" : "neutral"}>{enabled ? "Encendida" : "Apagada"}</Badge>
               {def.trigger === "FREQUENT" && <Badge tone="warning">No corre en Vercel Hobby</Badge>}
               {!available && <Badge tone="danger">No disponible en tu plan</Badge>}
+              {needsMig && <Badge tone="warning">Requiere la migración 0022</Badge>}
+              {def.trigger === "MANUAL" && <Badge>Se usa con un botón</Badge>}
             </div>
             <p className="text-sm">{def.description}</p>
             <dl className="grid gap-1 text-sm sm:grid-cols-[9rem_1fr]">
@@ -98,9 +103,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             )}
             {def.params.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{def.params.map((pd) => <ParamField key={pd.name} def={pd} value={p[pd.name] ?? pd.default} />)}</div>}
 
-            <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="enabled" defaultChecked={enabled} disabled={!available || !ready} className="size-4" /> Encender esta automatización</label>
+            <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="enabled" defaultChecked={enabled} disabled={!usable} className="size-4" /> Encender esta automatización</label>
             <div className="flex flex-wrap items-center gap-3">
-              <Button disabled={!available || !ready}>Guardar</Button>
+              <Button disabled={!usable}>Guardar</Button>
               <span className="text-xs text-muted-foreground">Última ejecución: {when(row?.lastRunAt ?? null)}{row?.lastSummary ? ` — ${row.lastSummary}` : ""} · Enviados en 7 días: {sent7.get(def.key) ?? 0}</span>
             </div>
           </form>
