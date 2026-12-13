@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { daycareIncidentSchema, daycareProfileSchema, enrollmentSchema } from "@/lib/validation/schemas";
@@ -9,6 +10,7 @@ import { parsePickup, resolvePickupName } from "@/lib/safety/pickup";
 import { checkOutSchema } from "@/lib/validation/schemas";
 import { done } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
+import { notifyEntryExit } from "@/lib/automations/events";
 
 const isUnique = (e: unknown) => /UNIQUE|constraint/i.test(e instanceof Error ? e.message : "");
 
@@ -70,6 +72,8 @@ export async function checkInAction(form: FormData) {
     done("/daycare", isUnique(e) ? "Ya existe un registro de hoy" : "No se pudo registrar el ingreso");
   }
   await audit({ tenantId, actorId: user.id, action: "daycare.checkin", entity: "Child", entityId: childId, metadata: { late } });
+  // Aviso al apoderado (regla «Aviso de ingreso y salida»): fuera de la respuesta y sin poder fallar el registro
+  after(() => notifyEntryExit({ tenantId, childId, kind: "ENTRY", source: "DAYCARE", refId: `${childId}:${date}`, at: now }));
   revalidatePath("/daycare");
   done("/daycare");
 }
@@ -114,6 +118,7 @@ export async function checkOutAction(form: FormData) {
   // Si quedó una siesta abierta, se cierra con la salida
   await tdb.daycareLog.updateMany({ where: { childId: att.childId, kind: "NAP", endedAt: null }, data: { endedAt: now } });
   await audit({ tenantId, actorId: user.id, action: "daycare.checkout", entity: "Child", entityId: att.childId, metadata: { pickupKind: choice.kind } });
+  after(() => notifyEntryExit({ tenantId, childId: att.childId, kind: "EXIT", source: "DAYCARE", refId: att.id, at: now }));
   revalidatePath("/daycare");
   done("/daycare");
 }

@@ -29,7 +29,7 @@ describe("la lista de migraciones esperadas coincide con la carpeta", () => {
   });
 });
 
-describe("código nuevo sobre una base SIN las migraciones 0018, 0019 y 0020", () => {
+describe("código nuevo sobre una base SIN las migraciones 0018, 0019, 0020 y 0021", () => {
   beforeAll(async () => {
     process.env.TURSO_DATABASE_URL = url; delete process.env.TURSO_AUTH_TOKEN;
     process.env.AUTH_SECRET = process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32 ? process.env.AUTH_SECRET : "x".repeat(40);
@@ -46,7 +46,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019 y 0020", (
   });
   afterAll(() => { raw.close(); rmSync(dir, { recursive: true, force: true }); });
 
-  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018, 0019 y 0020", async () => {
+  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018, 0019, 0020 y 0021", async () => {
     const { tableExists, schemaStatus, migrationApplied, __resetSchemaCache } = await import("@/lib/db/schema");
     __resetSchemaCache();
     expect(await tableExists("LoginAttempt")).toBe(true);
@@ -55,7 +55,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019 y 0020", (
     expect(await tableExists("PlaygroundExtension")).toBe(false);
     expect(await migrationApplied("0019_modules")).toBe(false);
     expect(await migrationApplied("0017_onboarding")).toBe(true);
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation"], expected: 20, applied: 17 });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations"], expected: 21, applied: 17 });
   });
 
   it("iniciar y cerrar sesión del SuperAdmin ya no depende de la tabla de sesiones de soporte (causa del error en producción)", async () => {
@@ -99,6 +99,24 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019 y 0020", (
     expect(moduleSet("basura").size).toBe(0);                                                                                // datos inválidos no dan acceso
   });
 
+  it("Fase 5: sin la migración 0021 las automatizaciones no hacen nada y NADA falla (cron, avisos de ingreso/salida y pantalla)", async () => {
+    const { automationsReady, loadRules, loadRule, sentLast7Days } = await import("@/lib/automations/store");
+    expect(await automationsReady()).toBe(false);
+    expect(await loadRules(T)).toEqual(new Map());
+    expect(await loadRule(T, "TIME_ALERT")).toBeNull();
+    expect((await sentLast7Days(T)).size).toBe(0);
+    const { runSlot, runTimeAlerts } = await import("@/lib/automations/run");
+    for (const slot of ["morning", "evening"] as const) expect(await runSlot(slot)).toMatchObject({ skipped: "MIGRATION_0021_PENDING", results: [] });
+    expect(await runTimeAlerts()).toMatchObject({ skipped: "MIGRATION_0021_PENDING", results: [] });
+    const { notifyEntryExit } = await import("@/lib/automations/events");
+    expect(await notifyEntryExit({ tenantId: T, childId: "c1", kind: "ENTRY", source: "PLAYGROUND", refId: sessionId })).toEqual({ sent: 0 });
+    const { GET } = await import("@/app/api/cron/automations/morning/route");
+    process.env.CRON_SECRET = "c".repeat(32);
+    const res = await GET(new Request("http://x/api/cron/automations/morning", { headers: { authorization: `Bearer ${"c".repeat(32)}` } }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ skipped: "MIGRATION_0021_PENDING" });
+  });
+
   it("al aplicar las migraciones TODO se activa solo, sin redeploy (la comprobación se renueva)", async () => {
     await applyMigrations(migDirs.filter((m) => m >= "0018"));
     const { __resetSchemaCache, schemaStatus, tableExists, ensureSchemaFlags } = await import("@/lib/db/schema");
@@ -118,5 +136,10 @@ describe("código nuevo sobre una base SIN las migraciones 0018, 0019 y 0020", (
     expect(r).toMatchObject({ duplicate: false, contractedMinutes: 60 });                // ahora sí amplía
     const { quotePlayground } = await import("@/lib/billing/service");
     expect((await quotePlayground(T, sessionId, AT_45)).items[0]!.description).toBe("Tarifa 60 min (incluye +30 min ampliados)");
+    // y las automatizaciones empiezan a poder usarse (sin reglas encendidas, el cron responde vacío y sin error)
+    const { automationsReady } = await import("@/lib/automations/store");
+    expect(await automationsReady()).toBe(true);
+    const { runSlot } = await import("@/lib/automations/run");
+    expect(await runSlot("morning")).toMatchObject({ slot: "morning", results: [] });
   });
 });

@@ -48,7 +48,7 @@ run("Fase 3: módulos por cliente (base de pruebas)", () => {
   it("dependencias: activar sin el requerido se rechaza con un mensaje claro y no cambia nada", async () => {
     await expect(set(["PLAYGROUND", "SUBSCRIPTIONS"])).rejects.toThrow(/«Mensualidades» requiere «Guardería». Activa «Guardería» primero/);
     await expect(set(["PLAYGROUND", "TEACHER_BOARD"])).rejects.toThrow(/«Pizarra» requiere «Guardería»/);
-    await expect(set(["PLAYGROUND", "AUTOMATIONS"])).rejects.toThrow(/«Automatizaciones \(chatbot con IA\)» requiere «WhatsApp»/);
+    await expect(set(["PLAYGROUND", "AUTOMATIONS"])).rejects.toThrow(/«Automatizaciones \(chatbot y avisos\)» requiere «WhatsApp»/);
     expect(await mods(A)).toEqual(["PLAYGROUND"]);
     expect(await db.auditLog.count({ where: { tenantId: A, action: { startsWith: "superadmin.module." } } })).toBe(0);
   });

@@ -12,6 +12,7 @@ export type Permission =
   | "playground:use" | "playground:extend"
   | "teacherboard:use"
   | "whatsapp:use" | "whatsapp:configure"
+  | "automations:manage"
   | "settings:manage" | "settings:limited"
   | "users:manage"
   | "inventory:manage"
@@ -32,7 +33,7 @@ const R = (...p: Permission[]) => new Set<Permission>(p);
 export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   SUPERADMIN: R(),
   OWNER: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
-    "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
+    "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
   ADMIN: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
     "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
   RECEPTION: R("dashboard:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
@@ -52,6 +53,7 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "playground:use": "PLAYGROUND", "playground:extend": "PLAYGROUND",
   "teacherboard:use": "TEACHER_BOARD",
   "whatsapp:use": "WHATSAPP", "whatsapp:configure": "WHATSAPP",
+  "automations:manage": "AUTOMATIONS",
   "users:manage": "STAFF",
   "inventory:manage": "INVENTORY",
   "daycare:manage": "DAYCARE", "daycare:attendance": "DAYCARE",

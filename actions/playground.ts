@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
@@ -7,6 +8,7 @@ import { checkInSchema, incidentSchema, rateSchema } from "@/lib/validation/sche
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
 import { parsePickup, resolvePickupName } from "@/lib/safety/pickup";
 import { audit } from "@/lib/audit";
+import { notifyEntryExit } from "@/lib/automations/events";
 import { BillingError, addConsumption, checkoutPlayground } from "@/lib/billing/service";
 import { voucherFromForm, toSale } from "@/lib/sunat/form";
 import { issueAfterSale } from "@/lib/sunat/service";
@@ -52,6 +54,7 @@ export async function checkInAction(_p: State, form: FormData): Promise<State> {
     });
     if (!id) return { error: "Aforo completo" };
     await audit({ tenantId, actorId: user.id, action: "playground.checkin", entity: "PlaygroundSession", entityId: id });
+    after(() => notifyEntryExit({ tenantId, childId, kind: "ENTRY", source: "PLAYGROUND", refId: id }));   // aviso al apoderado, fuera de la respuesta
   } catch (e) {
     if (/UNIQUE|constraint/i.test(e instanceof Error ? e.message : "")) {
       return { error: "El menor ya tiene una sesión abierta o la pulsera está en uso" };
@@ -88,6 +91,7 @@ export async function checkOutAction(form: FormData) {
     throw e;
   }
   await audit({ tenantId, actorId: user.id, action: "playground.checkout", entity: "PlaygroundSession", entityId: sessionId, metadata: { pickupKind: choice.kind, saleId } });
+  after(() => notifyEntryExit({ tenantId, childId: session.childId, kind: "EXIT", source: "PLAYGROUND", refId: sessionId }));
   const warn = await issueAfterSale({ tenantId, userId: user.id, saleId, choice: voucherFromForm(form) });
   revalidatePath(LIVE);
   toSale(saleId, warn);

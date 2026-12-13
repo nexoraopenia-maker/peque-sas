@@ -6,4 +6,5 @@ export const EXPECTED_MIGRATIONS = [
   "0001_init", "0002_playground", "0003_playground_safety", "0004_daycare", "0005_billing", "0006_reservations", "0007_parent_portal", "0008_whatsapp",
   "0009_chatbot_inbox", "0010_bot_handled", "0011_marketing_loyalty", "0012_expenses", "0013_sunat", "0014_superadmin", "0015_billing", "0016_login_throttle",
   "0017_onboarding", "0018_playground_extension", "0019_modules", "0020_impersonation",
+  "0021_automations",
 ] as const;

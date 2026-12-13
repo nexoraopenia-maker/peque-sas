@@ -7,7 +7,7 @@ import type { Feature } from "@/lib/plans/pure";
  * al navegador solo llegan los enlaces permitidos. Ocultar un enlace NO es la protección: cada ruta y acción sigue autorizando en servidor.
  */
 export type NavGroupKey = "operacion" | "finanzas" | "clientes" | "configuracion";
-export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "sunat" | "portal" | "users" | "billing";
+export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "sunat" | "portal" | "users" | "billing";
 export type NavAccent = "playground" | "daycare" | "reservations" | "cash" | "clients" | "settings";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; feature?: Feature };
@@ -34,6 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/whatsapp/inbox", label: "Bandeja WhatsApp", icon: "inbox", group: "clientes", accent: "clients", perm: "whatsapp:use", feature: "WHATSAPP" },
   { href: "/settings/whatsapp", label: "WhatsApp", icon: "whatsapp", group: "configuracion", accent: "settings", perm: "whatsapp:configure", feature: "WHATSAPP" },
   { href: "/settings/whatsapp/bot", label: "Chatbot", icon: "bot", group: "configuracion", accent: "settings", perm: "whatsapp:configure", feature: "WHATSAPP" },
+  { href: "/settings/automations", label: "Automatizaciones", icon: "automations", group: "configuracion", accent: "settings", perm: "automations:manage", feature: "AUTOMATIONS" },
   { href: "/settings/sunat", label: "Facturación SUNAT", icon: "sunat", group: "configuracion", accent: "settings", perm: "settings:manage", feature: "SUNAT" },
   { href: "/settings/portal", label: "Portal de padres", icon: "portal", group: "configuracion", accent: "settings", perm: "settings:limited", module: "PARENT_PORTAL" },
   { href: "/settings/users", label: "Trabajadores", icon: "users", group: "configuracion", accent: "settings", perm: "users:manage" },

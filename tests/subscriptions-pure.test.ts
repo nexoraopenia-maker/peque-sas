@@ -183,10 +183,12 @@ describe("configuración de despliegue en Vercel", () => {
       expect(read(file), file).toContain("isAuthorizedCron");
     }
   });
-  it("vercel.json (plan Hobby) solo usa crons diarios; vercel.pro.json frecuencia mayor para SUNAT", () => {
+  it("vercel.json (plan Hobby) solo usa crons diarios; vercel.pro.json frecuencia mayor para SUNAT y la alerta de tiempo (Fase 5)", () => {
     for (const c of cronsOf("vercel.json")) expect(c.schedule, c.path).toMatch(/^\d{1,2} \d{1,2} \* \* \*$/);          // minuto y hora fijos: una vez al día
     expect(cronsOf("vercel.pro.json").find((c) => c.path === "/api/cron/sunat")!.schedule).toBe("*/15 * * * *");
-    expect(cronsOf("vercel.json").map((c) => c.path).sort()).toEqual(cronsOf("vercel.pro.json").map((c) => c.path).sort());
+    // Pro = Hobby + la alerta «faltan N minutos», que necesita frecuencia de minutos y por eso NO puede estar en Hobby (el despliegue fallaría)
+    expect(cronsOf("vercel.json").map((c) => c.path).concat("/api/cron/time-alerts").sort()).toEqual(cronsOf("vercel.pro.json").map((c) => c.path).sort());
+    expect(cronsOf("vercel.pro.json").find((c) => c.path === "/api/cron/time-alerts")!.schedule).toBe("*/5 * * * *");
     expect(cronsOf("vercel.json").map((c) => c.path)).toContain("/api/cron/billing");
   });
   it("la región de las funciones coincide con la de Turso (us-east-1 = iad1)", () => expect(JSON.parse(read("vercel.json")).regions).toEqual(["iad1"]));

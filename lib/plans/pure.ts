@@ -2,7 +2,7 @@ import { tenantHasModule } from "./modules";
 
 // Lógica pura de límites y funciones por plan (sin BD) para poder probarla.
 export type Feature = "WHATSAPP" | "SUNAT" | "REPORTS" | "AUTOMATIONS";
-export const FEATURE_LABEL: Record<Feature, string> = { WHATSAPP: "WhatsApp", SUNAT: "Facturación electrónica SUNAT", REPORTS: "Reportes financieros", AUTOMATIONS: "Automatizaciones (chatbot)" };
+export const FEATURE_LABEL: Record<Feature, string> = { WHATSAPP: "WhatsApp", SUNAT: "Facturación electrónica SUNAT", REPORTS: "Reportes financieros", AUTOMATIONS: "Automatizaciones (chatbot y avisos)" };
 
 export type PlanView = { reportsEnabled: boolean; automationsEnabled: boolean };
 /**

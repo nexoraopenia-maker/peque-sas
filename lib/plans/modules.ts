@@ -21,7 +21,7 @@ export const MODULES: ModuleDef[] = [
   { key: "SUNAT", label: "Comprobantes electrónicos (SUNAT)", description: "Boletas y facturas electrónicas, notas de crédito y reintentos.", requires: [] },
   { key: "MARKETING", label: "Marketing y fidelización", description: "Cupones, puntos y campañas segmentadas.", requires: [] },
   { key: "WHATSAPP", label: "WhatsApp", description: "Número propio, bandeja de conversaciones y chatbot.", requires: [] },
-  { key: "AUTOMATIONS", label: "Automatizaciones (chatbot con IA)", description: "Respuestas automáticas del chatbot; consume cupo mensual de respuestas.", requires: ["WHATSAPP"] },
+  { key: "AUTOMATIONS", label: "Automatizaciones (chatbot y avisos)", description: "Chatbot con IA (consume cupo mensual de respuestas) y avisos automáticos a padres y propietario: ingreso/salida, reporte diario, mensualidades, cumpleaños, encuestas y reporte semanal.", requires: ["WHATSAPP"] },
   { key: "PARENT_PORTAL", label: "Portal de padres", description: "Acceso de los apoderados a sus hijos, pagos y reservas.", requires: [] },
   { key: "STAFF", label: "Trabajadores", description: "Alta de personal, roles y permisos (dentro del tope de usuarios del plan).", requires: [] },
 ];

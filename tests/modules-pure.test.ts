@@ -28,7 +28,7 @@ describe("dependencias y mensajes", () => {
   it("activar Mensualidades sin Guardería: pide activar Guardería primero", () => {
     expect(explainChange(["PLAYGROUND"], ["PLAYGROUND", "SUBSCRIPTIONS"])).toEqual(["«Mensualidades» requiere «Guardería». Activa «Guardería» primero."]);
     expect(explainChange([], ["TEACHER_BOARD"])).toEqual(["«Pizarra» requiere «Guardería». Activa «Guardería» primero."]);
-    expect(explainChange([], ["AUTOMATIONS"])).toEqual(["«Automatizaciones (chatbot con IA)» requiere «WhatsApp». Activa «WhatsApp» primero."]);
+    expect(explainChange([], ["AUTOMATIONS"])).toEqual(["«Automatizaciones (chatbot y avisos)» requiere «WhatsApp». Activa «WhatsApp» primero."]);
   });
   it("desactivar Guardería con dependientes activos: explica cuáles y qué hacer", () => {
     expect(explainChange(["DAYCARE", "SUBSCRIPTIONS"], ["SUBSCRIPTIONS"])).toEqual(["No se puede desactivar «Guardería» mientras «Mensualidades» esté activo. Desactívalo primero."]);

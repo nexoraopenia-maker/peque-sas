@@ -16,7 +16,7 @@ export const client = () => {
 const now = () => new Date().toISOString();
 
 type Cred = { email: string; password: string };
-export type Seed = { tag: string; tenantName: string; planName: string; ludTenantName: string; owner: Cred; victim: Cred; idle: Cred; sa: Cred; teacher: Cred; reception: Cred; lud: Cred; startedAt: string };
+export type Seed = { tag: string; tenantName: string; planName: string; ludTenantName: string; autoTenantName: string; auto: Cred; autoAdmin: Cred; owner: Cred; victim: Cred; idle: Cred; sa: Cred; teacher: Cred; reception: Cred; lud: Cred; startedAt: string };
 // Módulos del establecimiento principal de prueba: todo MENOS WhatsApp, Automatizaciones y SUNAT (así se prueba también lo que no se contrata)
 const MAIN_MODULES = MODULE_KEYS.filter((m) => !["WHATSAPP", "AUTOMATIONS", "SUNAT"].includes(m));
 // Plantilla «Solo ludoteca» (espejo de lib/plans/templates.ts; una prueba de navegador comprueba lo que ve este cliente)
@@ -27,7 +27,10 @@ export async function seed(tag: string): Promise<Seed> {
   const planId = randomUUID(), tenantId = randomUUID(), planName = `${tag}-plan`, tenantName = `${tag} Centro`;
   const pw = (n: string) => `E2e-${n}-${randomUUID().slice(0, 8)}-Aa1`;
   const ludTenantName = `${tag} Ludoteca`, ludPlanId = randomUUID(), ludTenantId = randomUUID();
-  const s: Seed = { tag, tenantName, planName, ludTenantName, startedAt: now(),
+  const autoTenantName = `${tag} Automatizaciones`, autoPlanId = randomUUID(), autoTenantId = randomUUID();
+  const AUTO_MODULES = [...MAIN_MODULES, "WHATSAPP", "AUTOMATIONS"];
+  const s: Seed = { tag, tenantName, planName, ludTenantName, autoTenantName, startedAt: now(),
+    auto: { email: `${tag}-auto@example.test`, password: pw("aut") }, autoAdmin: { email: `${tag}-autoadm@example.test`, password: pw("aad") },
     owner: { email: `${tag}-owner@example.test`, password: pw("own") }, victim: { email: `${tag}-victim@example.test`, password: pw("vic") },
     idle: { email: `${tag}-idle@example.test`, password: pw("idl") }, sa: { email: `${tag}-sa@example.test`, password: pw("sa") },
     teacher: { email: `${tag}-teacher@example.test`, password: pw("tea") }, reception: { email: `${tag}-recep@example.test`, password: pw("rec") }, lud: { email: `${tag}-lud@example.test`, password: pw("lud") } };
@@ -36,6 +39,9 @@ export async function seed(tag: string): Promise<Seed> {
   // Segundo establecimiento: «Solo ludoteca» (sin guardería, pizarra, mensualidades, reservas, marketing, portal, WhatsApp ni SUNAT)
   await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [ludPlanId, `${tag}-plan-lud`, JSON.stringify(LUDOTECA_MODULES), 5, 0, now()] });
   await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [ludTenantId, ludTenantName, "ludoteca", "ACTIVE", ludPlanId, JSON.stringify(LUDOTECA_MODULES), now(), now()] });
+  // Tercer establecimiento: con WhatsApp y Automatizaciones (Fase 5), sin WhatsApp configurado todavía
+  await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [autoPlanId, `${tag}-plan-auto`, JSON.stringify(AUTO_MODULES), 5, 0, now()] });
+  await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [autoTenantId, autoTenantName, "ludoteca", "ACTIVE", autoPlanId, JSON.stringify(AUTO_MODULES), now(), now()] });
   const user = async (email: string, name: string, role: string, tenant: string | null, password: string, must: number) =>
     c.execute({ sql: `INSERT INTO "User" ("id","tenantId","email","name","passwordHash","role","mustChangePassword","isActive","failedLogins","sessionVersion","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,1,0,0,?,?)`, args: [randomUUID(), tenant, email, name, await hash(password), role, must, now(), now()] });
   await user(s.owner.email, "Dueña E2E", "OWNER", tenantId, s.owner.password, 1);
@@ -44,6 +50,8 @@ export async function seed(tag: string): Promise<Seed> {
   await user(s.teacher.email, "Docente E2E", "TEACHER", tenantId, s.teacher.password, 0);
   await user(s.reception.email, "Recepción E2E", "RECEPTION", tenantId, s.reception.password, 0);
   await user(s.lud.email, "Dueña Ludoteca E2E", "OWNER", ludTenantId, s.lud.password, 0);
+  await user(s.auto.email, "Dueña Automatizaciones E2E", "OWNER", autoTenantId, s.auto.password, 0);
+  await user(s.autoAdmin.email, "Admin Automatizaciones E2E", "ADMIN", autoTenantId, s.autoAdmin.password, 0);
   await user(s.sa.email, "SuperAdmin E2E", "SUPERADMIN", null, s.sa.password, 0);
   c.close();
   return s;

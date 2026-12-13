@@ -75,7 +75,7 @@ test("(b)(e) el SuperAdmin ve los interruptores, la plantilla actual y las depen
   await expect(panel.getByText("«Pizarra» requiere «Guardería». Activa «Guardería» primero.")).toBeVisible();
   await box("Pizarra").uncheck();
   await box("Automatizaciones").check();
-  await expect(panel.getByText(/«Automatizaciones \(chatbot con IA\)» requiere «WhatsApp»/)).toBeVisible();
+  await expect(panel.getByText(/«Automatizaciones \(chatbot y avisos\)» requiere «WhatsApp»/)).toBeVisible();
   await box("Automatizaciones").uncheck();
   // Activando también Guardería queda válido
   await box("Guardería").check();

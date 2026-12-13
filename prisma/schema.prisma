@@ -277,6 +277,8 @@ model Tenant {
   playgroundExtensions   PlaygroundExtension[]
   impersonations         Impersonation[]
   impersonationEvents    ImpersonationEvent[]
+  automationRules        AutomationRule[]
+  automationRuns         AutomationRun[]
 }
 
 model User {
@@ -1596,4 +1598,38 @@ model PaymentEvent {
   processedAt DateTime?
 
   @@unique([provider, eventId])
+}
+
+// Fase 5: automatizaciones por establecimiento. Una fila por regla configurada (sin fila = apagada por defecto). El catálogo de reglas vive en
+// lib/automations/rules.ts; aquí solo se guarda el interruptor, la plantilla de Meta, los parámetros y el resumen de la última ejecución.
+model AutomationRule {
+  id           String    @id @default(cuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+  ruleKey      String
+  enabled      Boolean   @default(false)
+  templateName String?
+  params       Json?
+  lastRunAt    DateTime?
+  lastSummary  String?
+  updatedById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([tenantId, ruleKey])
+}
+
+// Idempotencia: cada aviso se «reclama» insertando (tenantId, ruleKey, targetKey) ANTES de enviarlo; la clave única impide el doble envío
+// aunque el cron se repita o dos ejecuciones coincidan. Si el envío falla, el reclamo se libera para reintentar. Se depura a los 60 días.
+model AutomationRun {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  ruleKey   String
+  targetKey String
+  status    String   @default("CLAIMED")
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, ruleKey, targetKey])
+  @@index([createdAt])
 }
