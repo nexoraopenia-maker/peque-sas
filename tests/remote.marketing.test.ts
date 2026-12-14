@@ -1,7 +1,7 @@
 import { expectDbRejection } from "./support/db-errors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { BillingError, checkoutPlayground, closeCashSession, openCashSession, posSale, sellPrepaidPackage } from "@/lib/billing/service";
+import { checkoutPlayground, closeCashSession, openCashSession, posSale, sellPrepaidPackage } from "@/lib/billing/service";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
 import { createCoupon, setCouponActive, updateCoupon, CouponError } from "@/lib/marketing/coupons";
 import { expireAllDue, loyaltyBalance, saveLoyaltyConfig } from "@/lib/marketing/loyalty";
@@ -11,7 +11,6 @@ import { configSchema, saveConfig, type Fetch } from "@/lib/whatsapp/service";
 import { handleWebhookPost } from "@/lib/whatsapp/webhook";
 import { signBody } from "@/lib/whatsapp/signature";
 import { limaDate } from "@/lib/utils/date";
-import { addDays } from "@/lib/reservations/calendar";
 
 // Contra Turso remoto (RUN_REMOTE_TESTS=1). Graph API = doble inyectado.
 const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;

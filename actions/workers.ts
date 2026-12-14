@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/rbac";
 import { BillingError } from "@/lib/billing/errors";
 import { createUserWithinLimit, setUserActiveWithinLimit } from "@/lib/plans/limits";
-import { db } from "@/lib/db";
 import { workerSchema } from "@/lib/validation/schemas";
 import { generateTempPassword, hashPassword } from "@/lib/auth/password";
 import { audit } from "@/lib/audit";

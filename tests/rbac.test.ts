@@ -26,7 +26,7 @@ describe("passwords", () => {
     expect(a).toHaveLength(16);
     expect(a).not.toBe(generateTempPassword());
     expect(await verifyPassword(a, await hashPassword(a))).toBe(true);
-  });
+  }, 30_000);      // bcrypt es lento A PROPÓSITO (coste de seguridad); con muchas pruebas en paralelo o en un runner de CI de 2 núcleos supera los 5 s por defecto
 });
 
 describe("permisos SUNAT (Fase 15)", () => {

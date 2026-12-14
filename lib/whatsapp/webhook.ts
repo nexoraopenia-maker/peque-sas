@@ -6,6 +6,7 @@ import { decryptSecret, hashVerifyToken } from "./crypto";
 import { verifySignature } from "./signature";
 import { revokeByPhone } from "@/lib/marketing/consent";
 import { isOptOut } from "@/lib/marketing/pure";
+import type { ExternalJson } from "@/lib/utils/json";
 
 /**
  * Webhook de WhatsApp (URL única, enruta por phone_number_id).
@@ -66,13 +67,13 @@ const dateFromSeconds = (v: unknown) => { const n = Number(v); const d = new Dat
 
 type Counts = { messages: number; duplicates: number; statuses: number; orphans: number; ignored: number };
 
-async function processInbound(cfg: Cfg, value: any, m: any, c: Counts, jobs: Map<string, BotJob>) {
+async function processInbound(cfg: Cfg, value: ExternalJson, m: ExternalJson, c: Counts, jobs: Map<string, BotJob>) {
   const from = typeof m?.from === "string" ? m.from : typeof m?.from_user_id === "string" ? `u:${m.from_user_id}` : null;
   if (!from || typeof m?.id !== "string" || m.id.length > 200) { c.ignored++; return; }
   const type = (TYPES as Record<string, string>)[m.type] ?? "OTHER";
   const payload = m[m.type] ?? {};
   const body = (type === "TEXT" ? payload.body : type === "OTHER" ? (m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title) : payload.caption) as unknown;
-  const contact = (value.contacts ?? []).find((x: any) => x?.wa_id === m.from);
+  const contact = (value.contacts ?? []).find((x: ExternalJson) => x?.wa_id === m.from);
   const conv = await ensureConversation(cfg.tenantId, from, contact?.profile?.name);
   const at = dateFromSeconds(m.timestamp);
   try {
@@ -101,7 +102,7 @@ async function processInbound(cfg: Cfg, value: any, m: any, c: Counts, jobs: Map
   jobs.set(conv.id, { tenantId: cfg.tenantId, conversationId: conv.id, optOutRevoked });
 }
 
-async function processStatus(cfg: Cfg, s: any, c: Counts) {
+async function processStatus(cfg: Cfg, s: ExternalJson, c: Counts) {
   const next = typeof s?.status === "string" ? STATUS_MAP[s.status] : undefined;
   if (!next || typeof s?.id !== "string" || s.id.length > 200) { c.ignored++; return; }
   const at = dateFromSeconds(s.timestamp);
@@ -118,7 +119,7 @@ export async function handleWebhookPost(raw: Buffer, signature: string | null): 
   if (raw.length === 0 || raw.length > MAX_BODY) return { status: raw.length ? 413 : 400, body: "Bad request" };
   const unauthorized = { status: 401, body: "Invalid signature" };
   // 1) Solo para elegir secretos: sin efectos hasta validar la firma
-  let json: any;
+  let json: ExternalJson;
   try { json = JSON.parse(raw.toString("utf8")); } catch { return unauthorized; }
   if (json?.object !== "whatsapp_business_account" || !Array.isArray(json.entry)) return unauthorized;
   const ids = new Set<string>();

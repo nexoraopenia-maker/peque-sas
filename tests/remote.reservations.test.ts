@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { BillingError, closeCashSession, getOpenSession, openCashSession, payReservation } from "@/lib/billing/service";
+import { closeCashSession, getOpenSession, openCashSession, payReservation } from "@/lib/billing/service";
 import { cancelReservation, completeReservation, confirmReservation, createReservation, markNoShow, remaining } from "@/lib/reservations/service";
 import { addDays } from "@/lib/reservations/calendar";
 import { limaDate } from "@/lib/utils/date";

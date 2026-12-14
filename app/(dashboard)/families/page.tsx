@@ -19,6 +19,7 @@ import { blockGuardianAction, revokeAccessAction } from "@/actions/portal-admin"
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { searchChildIds } from "@/lib/search/children";
@@ -59,7 +60,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
   const link = (n: number) => `/families?${new URLSearchParams({ ...(q ? { q } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Familias</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">Familias</h1>{canWrite && <Link href="/families/import" className="text-sm underline">Importar familias (CSV)</Link>}</div>
       <ErrorBanner message={e} /><OkBanner message={sp.ok} />
       <form method="GET" action="/families" role="search" className="flex flex-wrap items-end gap-2">
         <Field label="Buscar familia" hint="Menor, apoderado, DNI o teléfono. No importan las tildes ni las mayúsculas." className="min-w-64 flex-1"><Input name="q" defaultValue={q} autoComplete="off" /></Field>
@@ -121,7 +122,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                     <form action={revokeAuthorizedPickupAction} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={a.id} />
                       <span>{a.fullName}{a.relationship ? ` (${a.relationship})` : ""}{a.dni ? ` · DNI ${a.dni}` : " · sin DNI registrado"}</span>
-                      {canWrite && <button className="text-xs underline">Quitar</button>}
+                      {canWrite && <ConfirmSubmit variant="ghost" size="sm" className="h-auto p-1 text-xs underline" message={`¿Quitar a ${a.fullName} de las personas autorizadas a recoger?`}>Quitar</ConfirmSubmit>}
                     </form>
                     <span className={valid ? "text-muted-foreground" : "font-medium text-danger-fg"}>{until ? (valid ? `vigente hasta ${until}` : `venció el ${until}: no puede recoger`) : "sin vencimiento"}</span>
                     {canWrite && (

@@ -1,0 +1,84 @@
+# Integración continua de PequesSaaS: en cada push y pull request ejecuta las mismas comprobaciones que se exigen antes de entregar una fase.
+# No usa NINGÚN secreto ni toca producción: la base de datos es un archivo SQLite temporal (file:) creado con las migraciones del repositorio, y los valores
+# de AUTH_SECRET, CRON_SECRET, etc. son de relleno solo para este entorno. Las pruebas se niegan a correr contra una base que no sea local (tests/support/guard-db.ts).
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+  NEXT_TELEMETRY_DISABLED: "1"
+  # Entorno de prueba autosuficiente (valores de relleno, no son secretos)
+  TURSO_DATABASE_URL: "file:./.dev/ci.db"
+  AUTH_SECRET: "ci-auth-secret-ci-auth-secret-ci-auth-secret-0123456789"
+  CRON_SECRET: "ci-cron-secret-0123456789abcdef"
+  APP_URL: "http://localhost:3000"
+  META_APP_SECRET: "ci-meta-app-secret-0123456789abcdef"
+  META_VERIFY_TOKEN: "ci-meta-verify-token"
+
+jobs:
+  checks:
+    name: Tipos, lint, pruebas unitarias y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: "ESLint (cero problemas; no se admite deuda nueva)"
+        run: npx eslint . --max-warnings 0
+      - name: Pruebas unitarias
+        run: npx vitest run
+      - name: Compilación de producción
+        run: npm run build
+
+  integration:
+    name: Pruebas de integración (base SQLite temporal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Crear la base temporal con todas las migraciones
+        run: mkdir -p .dev && node scripts/db-migrate.mjs
+      - name: Pruebas de integración y de compatibilidad
+        run: RUN_REMOTE_TESTS=1 npx vitest run remote --no-file-parallelism
+
+  e2e:
+    name: Pruebas de navegador (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Navegador
+        run: npx playwright install --with-deps chromium
+      - name: Crear la base temporal con todas las migraciones
+        run: mkdir -p .dev && node scripts/db-migrate.mjs
+      - name: Pruebas de navegador
+        run: npx playwright test
+      - name: Guardar informes si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-informes, path: test-results/, retention-days: 7 }

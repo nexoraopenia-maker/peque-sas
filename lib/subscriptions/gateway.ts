@@ -1,6 +1,7 @@
 import { hkdfSync } from "node:crypto";
 import { paymentProvider } from "@/lib/env";
 import { mockSignature, verifyMercadoPagoSignature, verifyMockSignature } from "./pure";
+import type { ExternalJson } from "@/lib/utils/json";
 
 /**
  * Pasarela de pago para cobrar las suscripciones del SaaS (cuenta de la PLATAFORMA, no de cada establecimiento).
@@ -56,7 +57,7 @@ export class MercadoPagoGateway implements PaymentGateway {
     try { res = await this.f(`${this.base}${path}`, { ...init, redirect: "error", signal: AbortSignal.timeout(15_000), headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.accessToken}`, ...(init.headers ?? {}) } }); }
     catch (e) { throw new GatewayError(`No se pudo contactar a Mercado Pago: ${e instanceof Error ? e.message : "red"}`); }
     if (!res.ok) throw new GatewayError(`Mercado Pago respondió ${res.status}`);
-    return (await res.json()) as Record<string, any>;
+    return (await res.json()) as ExternalJson;
   }
   async createCheckout(inv: CheckoutInvoice, urls: { notificationUrl: string; backUrl: string }) {
     const j = await this.call("/checkout/preferences", { method: "POST", headers: { "X-Idempotency-Key": inv.id }, body: JSON.stringify({
@@ -69,7 +70,7 @@ export class MercadoPagoGateway implements PaymentGateway {
     return { url, providerRef: String(j.id ?? inv.id) };
   }
   async parseWebhook(raw: Buffer, headers: Headers, query: URLSearchParams): Promise<ParsedPayment | null> {
-    let body: Record<string, any> = {};
+    let body: ExternalJson = {};
     try { body = JSON.parse(raw.toString("utf8") || "{}"); } catch { /* el id también llega por query */ }
     const dataId = query.get("data.id") ?? (body.data?.id != null ? String(body.data.id) : null);
     if (!verifyMercadoPagoSignature({ secret: this.cfg.webhookSecret, xSignature: headers.get("x-signature"), xRequestId: headers.get("x-request-id"), dataId })) throw new GatewayAuthError("Firma inválida");

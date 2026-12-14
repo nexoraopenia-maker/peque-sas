@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -90,7 +91,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
           <form action={reservationStatusAction} className="flex items-center gap-2">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value="cancel" />
             {r.advancePaidCents > 0 && <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="retain" /> El adelanto no se devuelve (se retiene)</label>}
-            <Button size="sm" variant="destructive">Cancelar reserva</Button>
+            <ConfirmSubmit size="sm" variant="destructive" message="¿Cancelar esta reserva? Si tiene un adelanto cobrado, antes decide si se devuelve o se retiene.">Cancelar reserva</ConfirmSubmit>
           </form>
         </section>
       )}
@@ -103,7 +104,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
               <tbody>{ev.lines.map((l) => (
                 <tr key={l.id} className="border-t border-border" data-testid={`line-${l.kind}`}>
                   <td className="p-2">{l.name}{l.unit !== "FIXED" ? <span className="text-xs text-muted-foreground"> ({UNIT_LABEL[l.unit as LineUnit]}{l.baseQuantity > 1 ? ` × ${l.baseQuantity}` : ""})</span> : null}</td><td>{l.quantity}</td><td>{formatSoles(l.unitPriceCents)}</td><td className="text-right">{formatSoles(l.totalCents)}</td>
-                  <td className="text-right">{canWrite && active && <form action={removeLineAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="lineId" value={l.id} /><button className="text-xs underline">Quitar</button></form>}</td>
+                  <td className="text-right">{canWrite && active && <form action={removeLineAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="lineId" value={l.id} /><ConfirmSubmit variant="ghost" size="sm" className="h-auto p-1 text-xs underline" message={`¿Quitar «${l.name}» de la reserva?`}>Quitar</ConfirmSubmit></form>}</td>
                 </tr>))}
                 <tr className="border-t border-border font-semibold"><td className="p-2" colSpan={3}>Total</td><td className="text-right">{formatSoles(ev.lines.reduce((n, l) => n + l.totalCents, 0))}</td><td /></tr></tbody></table></div>
           )}
@@ -151,7 +152,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
             <label className="block space-y-1 text-sm"><span className="font-medium">Devolver (S/)</span><Input name="amount" inputMode="decimal" required defaultValue={soles(refundInfo.refundableCents)} className="w-28" /></label>
             <label className="block space-y-1 text-sm"><span className="font-medium">Método</span><Select name="method" className="w-36">{Object.entries(METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
             <label className="block space-y-1 text-sm"><span className="font-medium">Motivo</span><Input name="reason" required minLength={5} maxLength={200} className="w-64" /></label>
-            <Button size="sm" variant="destructive" disabled={!openCash || refundInfo.refundableCents <= 0}>Registrar devolución</Button>
+            <ConfirmSubmit size="sm" variant="destructive" message="Se devolverá dinero al cliente y se descontará de los ingresos. ¿Registrar la devolución?" disabled={!openCash || refundInfo.refundableCents <= 0}>Registrar devolución</ConfirmSubmit>
             <p className="w-full text-xs text-muted-foreground">Se puede devolver hasta {formatSoles(refundInfo.refundableCents)}{refundInfo.withVoucherCents > 0 ? `; ${formatSoles(refundInfo.withVoucherCents)} se cobraron con comprobante electrónico y se corrigen con una nota de crédito` : ""}. {!openCash ? "Abre el turno de caja para registrar la devolución." : "Una devolución en efectivo sale del cajón del turno abierto."} Los puntos de fidelización ganados con ese pago se revierten en proporción a lo devuelto (sin dejar el saldo bajo cero).</p>
           </form>
         )}

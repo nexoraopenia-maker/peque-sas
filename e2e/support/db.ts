@@ -182,3 +182,16 @@ export async function seedEventsScenario(tag: string) {
   ], "write");
   c.close();
 }
+
+/** Fase 6c: una reserva reconocible en el establecimiento «Eventos» (para probar la búsqueda global y la revisión responsiva). Devuelve su id. */
+export async function seedSearchReservation(tag: string): Promise<string> {
+  const c = client(), at = now(), id = randomUUID();
+  const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  const owner = String((await c.execute({ sql: `SELECT "id" FROM "User" WHERE "email" = ?`, args: [`${tag}-ev@example.test`] })).rows[0]!.id);
+  let spaceId = (await c.execute({ sql: `SELECT "id" FROM "ReservationSpace" WHERE "tenantId" = ? LIMIT 1`, args: [tenantId] })).rows[0]?.id as string | undefined;
+  if (!spaceId) { spaceId = randomUUID(); await c.execute({ sql: `INSERT INTO "ReservationSpace" ("id","tenantId","name","capacity","isActive","createdAt") VALUES (?,?,?,?,1,?)`, args: [spaceId, tenantId, "Salón búsqueda E2E", 40, at] }); }
+  await c.execute({ sql: `INSERT INTO "Reservation" ("id","tenantId","serviceType","spaceId","contactName","contactPhone","date","startTime","endTime","attendees","status","totalAmountCents","advanceRequiredCents","advancePaidCents","createdById","createdAt","updatedAt") VALUES (?,?,'CUMPLEANOS',?,?,?,?,?,?,?,'PENDING',30000,10000,0,?,?,?)`,
+    args: [id, tenantId, spaceId, "Cliente Búsqueda E2E", "988777666", new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10), "10:00", "12:00", 20, owner, at, at] });
+  c.close();
+  return id;
+}

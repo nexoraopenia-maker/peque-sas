@@ -4,6 +4,7 @@ import { decryptSecret, encryptSecret, generateVerifyToken, hashVerifyToken } fr
 import { inServiceWindow, toWaId } from "@/lib/whatsapp/phone";
 import { escapeUnicode, signBody, verifySignature } from "@/lib/whatsapp/signature";
 import { GraphError, downloadMedia, graph, resolveBase, resolveVersion } from "@/lib/whatsapp/graph";
+import type { ExternalJson } from "@/lib/utils/json";
 
 beforeAll(() => { process.env.AUTH_SECRET = "s".repeat(48); });
 
@@ -100,7 +101,7 @@ describe("firma X-Hub-Signature-256", () => {
 });
 
 // ---------- Cliente de Graph API con servidor simulado inyectado (doble de pruebas, no código de producción) ----------
-type Call = { url: URL; method: string; headers: Record<string, string>; body: any };
+type Call = { url: URL; method: string; headers: Record<string, string>; body: ExternalJson };
 function mockFetch(handler: (c: Call) => { status?: number; json?: unknown; bytes?: Buffer }) {
   const calls: Call[] = [];
   const impl = (async (input: URL | string, init?: RequestInit) => {

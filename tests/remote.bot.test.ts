@@ -8,7 +8,8 @@ import { handleWebhookPost } from "@/lib/whatsapp/webhook";
 import { signBody } from "@/lib/whatsapp/signature";
 import * as inbox from "@/lib/whatsapp/inbox";
 import { limaDate } from "@/lib/utils/date";
-import { addDays, weekday } from "@/lib/reservations/calendar";
+import { addDays } from "@/lib/reservations/calendar";
+import type { ExternalJson } from "@/lib/utils/json";
 
 // Contra Turso remoto (RUN_REMOTE_TESTS=1). La IA y Graph API son dobles inyectados (no hay claves reales).
 const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;
@@ -19,11 +20,11 @@ let planId = "", A = "", B = "", owner = "", agent = "", teacher = "", otherTena
 let seq = 0;
 
 // ---------- dobles ----------
-type Call = { url: URL; method: string; headers: Record<string, string>; body: any; form?: FormData };
+type Call = { url: URL; method: string; headers: Record<string, string>; body: ExternalJson; form?: FormData };
 function graph() {
   const calls: Call[] = [];
   const impl = (async (input: URL | string, init?: RequestInit) => {
-    const c: Call = { url: new URL(String(input)), method: init?.method ?? "GET", headers: (init?.headers ?? {}) as Record<string, string>, body: undefined };
+    const c: Call = { url: new URL(String(input)), method: init?.method ?? "GET", headers: (init?.headers ?? {}) as Record<string, string>, body: {} };
     if (init?.body instanceof FormData) c.form = init.body; else if (init?.body) c.body = JSON.parse(String(init.body));
     calls.push(c);
     if (c.url.pathname.endsWith("/media")) return new Response(JSON.stringify({ id: "9000000000" + String(++seq).padStart(5, "0") }));
@@ -53,7 +54,6 @@ async function inboundMsg(tenantId: string, conversationId: string, body: string
   return db.whatsAppMessage.create({ data: { tenantId, conversationId, waMessageId: `wamid.in.${tag}.${++seq}`, direction: "IN", type: type as never, status: "RECEIVED", authorKind: "CUSTOMER", body, createdAt: at } });
 }
 const conv = (id: string) => db.whatsAppConversation.findFirstOrThrow({ where: { id } });
-const outTexts = async (tenantId: string, conversationId: string) => (await db.whatsAppMessage.findMany({ where: { tenantId, conversationId, direction: "OUT" }, orderBy: { createdAt: "asc" } })).map((m) => m.body);
 async function connect(tenantId: string, pid: string, waba: string, token: string, secret: string) {
   await saveConfig(tenantId, owner, configSchema.parse({ phoneNumberId: pid, wabaId: waba, accessToken: token, appSecret: secret }));
   await db.whatsAppConfig.update({ where: { tenantId }, data: { enabled: true, lastTestOk: true } });

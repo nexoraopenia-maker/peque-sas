@@ -46,7 +46,6 @@ async function newCode(tenantId: string, guardianId: string) {
   const r = await issueAccessCode({ tenantId, guardianId, createdById: staff });
   return r.code;
 }
-const dniOf = async (g: string) => (await db.guardian.findFirstOrThrow({ where: { id: g } })).dni!;
 
 run("Fase 10: portal de padres (Turso remoto)", () => {
   beforeAll(async () => {

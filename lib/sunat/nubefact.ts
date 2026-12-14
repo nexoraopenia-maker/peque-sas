@@ -1,4 +1,5 @@
 import { SunatTransportError, type AdapterDoc, type AdapterResult, type DocRef, type SunatAdapter } from "./adapter";
+import type { ExternalJson } from "@/lib/utils/json";
 
 /**
  * Adaptador de Nubefact (PSE/OSE). Implementado según el contrato JSON de Nubefact (operaciones `generar_comprobante` y
@@ -19,7 +20,7 @@ export class NubefactAdapter implements SunatAdapter {
   readonly provider = "NUBEFACT" as const;
   constructor(private cfg: { apiUrl: string; token: string; timeoutMs?: number; fetchImpl?: typeof fetch }) {}
 
-  private async call(body: Record<string, unknown>): Promise<{ status: number; json: Record<string, any> }> {
+  private async call(body: Record<string, unknown>): Promise<{ status: number; json: ExternalJson }> {
     const f = this.cfg.fetchImpl ?? fetch;
     let res: Response;
     try {
@@ -33,12 +34,12 @@ export class NubefactAdapter implements SunatAdapter {
     }
     if (res.status === 401 || res.status === 403) throw new SunatTransportError("El PSE rechazó las credenciales (token o ruta inválidos)");
     if (res.status >= 500) throw new SunatTransportError(`El PSE respondió con error ${res.status}`);
-    let json: Record<string, any>;
-    try { json = (await res.json()) as Record<string, any>; } catch { throw new SunatTransportError(`Respuesta no válida del PSE (HTTP ${res.status})`); }
+    let json: ExternalJson;
+    try { json = (await res.json()) as ExternalJson; } catch { throw new SunatTransportError(`Respuesta no válida del PSE (HTTP ${res.status})`); }
     return { status: res.status, json };
   }
 
-  private map(j: Record<string, any>): AdapterResult {
+  private map(j: ExternalJson): AdapterResult {
     const str = (v: unknown) => (typeof v === "string" && v ? v : null);
     const base = { hash: str(j.codigo_hash), qr: str(j.cadena_para_codigo_qr), pdfUrl: str(j.enlace_del_pdf), xmlUrl: str(j.enlace_del_xml), cdrUrl: str(j.enlace_del_cdr) };
     const code = j.sunat_responsecode != null && j.sunat_responsecode !== "" ? String(j.sunat_responsecode) : null;

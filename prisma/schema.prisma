@@ -289,6 +289,8 @@ model Tenant {
   reservationStaff       ReservationStaff[]
   reservationKitUses     ReservationKitUse[]
   refunds                Refund[]
+  importBatches          ImportBatch[]
+  importBatchItems       ImportBatchItem[]
 }
 
 model User {
@@ -1835,4 +1837,47 @@ model Refund {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, reservationId])
   @@index([tenantId, createdAt])
+}
+
+// ===== Fase 6c: importación de familias (CSV) con vista previa y deshacer por lote =====
+// El lote guarda EXACTAMENTE qué se creó (ImportBatchItem), así «deshacer» borra solo eso y no hace falta tocar columnas de Guardian ni de Child.
+// payload (filas ya validadas, datos personales) solo existe mientras el lote está en vista previa: al aplicarlo se borra.
+model ImportBatch {
+  id              String            @id @default(cuid())
+  tenantId        String
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  kind            String            @default("FAMILIES")
+  status          String            @default("PREVIEW")
+  fileName        String
+  totalRows       Int               @default(0)
+  validRows       Int               @default(0)
+  errorRows       Int               @default(0)
+  newGuardians    Int               @default(0)
+  newChildren     Int               @default(0)
+  linkedGuardians Int               @default(0)
+  skippedRows     Int               @default(0)
+  payload         Json?
+  errors          Json?
+  createdById     String
+  createdAt       DateTime          @default(now())
+  appliedAt       DateTime?
+  undoneAt        DateTime?
+  undoneById      String?
+  items           ImportBatchItem[]
+
+  @@index([tenantId, createdAt])
+}
+
+model ImportBatchItem {
+  id        String      @id @default(cuid())
+  tenantId  String
+  tenant    Tenant      @relation(fields: [tenantId], references: [id])
+  batchId   String
+  batch     ImportBatch @relation(fields: [batchId], references: [id])
+  entity    String
+  entityId  String
+  refId     String?
+  createdAt DateTime    @default(now())
+
+  @@index([tenantId, batchId])
 }

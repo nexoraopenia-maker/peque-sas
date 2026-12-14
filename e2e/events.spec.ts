@@ -154,6 +154,7 @@ test("devolución: solo propietario y administrador, con motivo; resta de lo cob
   await f.getByRole("button", { name: "Registrar devolución" }).click();                // el motivo mínimo de 5 caracteres lo frena el navegador
   await expect(page.getByTestId("refund-row")).toHaveCount(0);
   await f.getByLabel("Motivo").fill("El cliente redujo el servicio");
+  page.once("dialog", (d) => { expect(d.message()).toContain("Se devolverá dinero"); void d.accept(); });
   await f.getByRole("button", { name: "Registrar devolución" }).click();
   await expect(page.getByText("Devolución registrada.")).toBeVisible();
   await expect(page.getByTestId("refund-row")).toContainText("El cliente redujo el servicio");
@@ -163,6 +164,7 @@ test("devolución: solo propietario y administrador, con motivo; resta de lo cob
   // más de lo devolvible se rechaza
   await page.getByTestId("refund-form").getByLabel("Devolver (S/)").fill("500.00");
   await page.getByTestId("refund-form").getByLabel("Motivo").fill("Intento de devolver de más");
+  page.once("dialog", (d) => void d.accept());
   await page.getByTestId("refund-form").getByRole("button", { name: "Registrar devolución" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Solo se pueden devolver S/ 160.00" })).toBeVisible();
   // el reporte descuenta la devolución

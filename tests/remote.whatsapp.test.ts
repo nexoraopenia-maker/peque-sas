@@ -9,6 +9,7 @@ import { requestCodeViaWhatsApp } from "@/lib/portal/self-service";
 import { loginWithCode } from "@/lib/portal/auth";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
+import type { ExternalJson } from "@/lib/utils/json";
 
 // Contra Turso remoto (RUN_REMOTE_TESTS=1). Graph API = doble de pruebas inyectado (no hay credenciales reales de Meta).
 const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;
@@ -20,7 +21,7 @@ const TOKEN_A = "EAAtokenA_" + "x".repeat(40), TOKEN_B = "EAAtokenB_" + "y".repe
 const PORTAL = "WAPORTAL";
 let planId = "", A = "", B = "", staff = "", guardianA = "", guardianNoPhone = "", childA = "";
 
-type Call = { url: URL; method: string; headers: Record<string, string>; body: any };
+type Call = { url: URL; method: string; headers: Record<string, string>; body: ExternalJson };
 let wamSeq = 0; // global: los wamid reales de Meta nunca se repiten
 function graphMock(handler?: (c: Call, n: number) => { status?: number; json?: unknown } | void) {
   const calls: Call[] = [];

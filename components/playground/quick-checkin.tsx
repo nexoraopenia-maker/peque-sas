@@ -34,11 +34,10 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
 
   // Búsqueda con retardo; las respuestas atrasadas se descartan
   useEffect(() => {
-    if (picked) return;
-    if (!isSearchable(query)) { setHits([]); setTooShort(true); setSearched(false); return; }
+    if (picked || !isSearchable(query)) return;
     const mine = ++seq.current;
-    setBusy(true);
     const t = setTimeout(async () => {
+      setBusy(true);
       try {
         const r = await searchChildrenAction(query);
         if (mine !== seq.current) return;
@@ -75,7 +74,7 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
       {!picked ? (
         <>
           <Field label="Buscar menor, apoderado, DNI o teléfono" hint="Escribe al menos 2 letras o números. No importan las tildes ni las mayúsculas.">
-            <Input ref={input} autoFocus={autoFocus} name="q" value={query} onChange={(e) => { setQuery(e.target.value); setDone(null); }} autoComplete="off" inputMode="search"
+            <Input ref={input} autoFocus={autoFocus} name="q" value={query} onChange={(e) => { const v = e.target.value; setQuery(v); setDone(null); if (!isSearchable(v)) { seq.current++; setHits([]); setTooShort(true); setSearched(false); setBusy(false); } }} autoComplete="off" inputMode="search"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const first = hits.find((h) => !h.inPlayground); if (first) choose(first); } }} />
           </Field>
           <div aria-live="polite" className="min-h-5 text-sm text-muted-foreground">

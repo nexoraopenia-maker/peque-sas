@@ -6,6 +6,7 @@ import {
 import { NubefactAdapter } from "@/lib/sunat/nubefact";
 import { MOCK_DOWN, MOCK_REJECT, MockSunatAdapter } from "@/lib/sunat/mock";
 import { SunatTransportError, type AdapterDoc } from "@/lib/sunat/adapter";
+import type { ExternalJson } from "@/lib/utils/json";
 
 const RUC = "20131312955";
 const doc = (over: Partial<AdapterDoc> = {}): AdapterDoc => ({
@@ -127,8 +128,8 @@ describe("adaptador simulado", () => {
 });
 
 describe("adaptador Nubefact (contra un servidor HTTP local que reproduce el contrato; NO es Nubefact real)", () => {
-  const serve = async (handler: (body: Record<string, any>, req: IncomingMessage) => { status: number; json?: unknown; raw?: string }) => {
-    const calls: { body: Record<string, any>; auth: string | undefined }[] = [];
+  const serve = async (handler: (body: ExternalJson, req: IncomingMessage) => { status: number; json?: unknown; raw?: string }) => {
+    const calls: { body: ExternalJson; auth: string | undefined }[] = [];
     const srv = createServer((req, res) => {
       let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
         const body = JSON.parse(b); calls.push({ body, auth: req.headers.authorization });

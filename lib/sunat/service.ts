@@ -8,7 +8,7 @@ import { adapterFor, getSunatConfig } from "./config";
 import { canStore, hasFeature } from "@/lib/plans/limits";
 import { featureMessage } from "@/lib/plans/pure";
 import {
-  CREDIT_REASON_LABEL, MAX_ATTEMPTS, buildDocItems, clean, docNumber, isAllowedFileUrl, nextAttemptAt, normalizeCustomer,
+  CREDIT_REASON_LABEL, buildDocItems, clean, isAllowedFileUrl, nextAttemptAt, normalizeCustomer,
   type CreditReason, type Customer, type CustomerInput, type DocItem,
 } from "./pure";
 

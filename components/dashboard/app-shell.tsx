@@ -12,6 +12,8 @@ import { activeHref, bottomLinks, type NavAccent, type NavIcon, type NavLink, ty
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { InstallButton } from "@/components/pwa/install-button";
+import { CommandPalette } from "@/components/dashboard/command-palette";
 import { LinkPending } from "@/components/ui/link-pending";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -42,6 +44,7 @@ function UserBlock({ userName, role, collapsed }: { userName: string; role: stri
     <div className="mt-auto space-y-1 border-t border-sidebar-border pt-3">
       {!collapsed && <p className="truncate px-1 text-sm"><span className="font-medium">{userName}</span> <span className="text-muted-foreground">· {role}</span></p>}
       <ThemeToggle withLabel={!collapsed} className={cn("w-full justify-start", collapsed && "justify-center")} />
+      {!collapsed && <InstallButton className="w-full justify-start" />}
       <form action={logoutAction}>
         <Button type="submit" variant="ghost" className={cn("w-full justify-start", collapsed && "justify-center")} aria-label="Cerrar sesión" title={collapsed ? "Cerrar sesión" : undefined}>
           <LogOut aria-hidden />{!collapsed && <span>Cerrar sesión</span>}
@@ -70,6 +73,7 @@ export function AppShell({ sections, tenantName, userName, role, defaultCollapse
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Baby className="size-5" /></span>
           {!collapsed && <div className="min-w-0"><p className="font-semibold leading-tight">PequesSaaS</p><p className="truncate text-xs text-muted-foreground">{tenantName}</p></div>}
         </div>
+        <CommandPalette sections={sections} compact={collapsed} className={cn(collapsed && "justify-center px-0")} />
         <nav className="flex flex-col gap-4">
           {sections.map((s) => (
             <div key={s.key} role="group" aria-label={s.label} className="flex flex-col gap-1">
@@ -89,6 +93,7 @@ export function AppShell({ sections, tenantName, userName, role, defaultCollapse
         <header className="print:hidden sticky top-[var(--imp-h,0px)] z-30 flex items-center gap-2 border-b border-border bg-background/95 px-4 py-2 backdrop-blur md:hidden">
           <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Baby className="size-4" /></span>
           <div className="min-w-0 flex-1"><p className="text-sm leading-tight font-semibold">PequesSaaS</p><p className="truncate text-xs text-muted-foreground">{tenantName}</p></div>
+          <CommandPalette sections={sections} compact shortcut={false} className="size-11 justify-center px-0" />
           <ThemeToggle />
         </header>
 

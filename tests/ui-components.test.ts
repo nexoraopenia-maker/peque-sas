@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Modal } from "@/components/ui/modal";
+import { execSync } from "node:child_process";
 
 describe("componentes base", () => {
   it("Field asocia la etiqueta, la ayuda y el error al control", () => {
@@ -40,7 +41,6 @@ describe("componentes base", () => {
 
 describe("regresión: los códigos HTTP de autorización no se pierden", () => {
   it("no hay loading.tsx en rutas protegidas: con streaming, forbidden()/notFound() dentro de la página responderían 200 en vez de 403/404", () => {
-    const { execSync } = require("node:child_process") as typeof import("node:child_process");
     expect(execSync("find app -name 'loading.tsx'", { encoding: "utf8" }).trim()).toBe("");
   });
 });

@@ -13,7 +13,7 @@ import { GET as cronBilling } from "@/app/api/cron/billing/route";
 // Contra Turso remoto (RUN_REMOTE_TESTS=1).
 const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;
 const tag = `__plans_${Date.now()}`;
-let freePlan = "", paidPlan = "", paid2 = "", A = "", B = "", C = "", SA = "", uA = "", uB = "", seq = 0;
+let freePlan = "", paidPlan = "", paid2 = "", A = "", B = "", SA = "", uA = "", seq = 0;
 const created: string[] = [];
 const email = (n: string) => `${tag}-${n}-${++seq}@example.test`;
 const mkUser = (tenantId: string | null, role: "OWNER" | "ADMIN" | "RECEPTION" | "SUPERADMIN", active = true) => db.user.create({ data: { email: email(role), name: role, role, tenantId, passwordHash: "x", mustChangePassword: false, isActive: active } });
@@ -40,7 +40,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     paid2 = (await db.plan.create({ data: { name: `${tag}-paid2`, modules: ["PLAYGROUND"], maxUsers: 5, priceCents: 9000, billingPeriodDays: 30 } })).id;
     SA = (await mkUser(null, "SUPERADMIN")).id;
     A = await mkTenant("A", freePlan); B = await mkTenant("B", freePlan);
-    uA = (await mkUser(A, "OWNER")).id; uB = (await mkUser(B, "OWNER")).id;
+    uA = (await mkUser(A, "OWNER")).id; await mkUser(B, "OWNER");
   }, 120000);
   afterAll(wipe, 180000);
 
@@ -103,7 +103,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     const s = await sub(B);
     expect(s.status).toBe("ACTIVE"); expect(s.currentPeriodEnd.getTime() - s.currentPeriodStart.getTime()).toBe(TRIAL_DAYS * 86_400_000);
     expect(await tn(B)).toMatchObject({ planId: paidPlan, modules: ["WHATSAPP", "SUNAT"] });
-    const inv = (await createRenewalInvoice(B, addDays(s.currentPeriodEnd, -3)))!;
+    const inv = (await createRenewalInvoice(B))!;
     expect(inv.created).toBe(true);
     await changeTenantPlan({ actorId: SA, tenantId: B, planId: paid2 });                    // otro precio: el cobro pendiente ya no vale
     expect((await invs(B))[0]!.status).toBe("VOID");
@@ -155,7 +155,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     const T = await mkTenant("M", freePlan); await mkUser(T, "OWNER");
     await changeTenantPlan({ actorId: SA, tenantId: T, planId: paidPlan });
     const end = (await sub(T)).currentPeriodEnd;
-    const inv = (await createRenewalInvoice(T, addDays(end, -2)))!;
+    const inv = (await createRenewalInvoice(T))!;
     await suspendTenant({ actorId: SA, tenantId: T, reason: "Suspensión manual por incidente" });
     expect(await tn(T)).toMatchObject({ status: "SUSPENDED", suspensionSource: "ADMIN" });
     await settleInvoice({ invoiceId: inv.id, method: "CARD", provider: "MERCADOPAGO", now: addDays(end, -1) });
@@ -177,7 +177,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     const T = await mkTenant("W", freePlan); await mkUser(T, "OWNER");
     await changeTenantPlan({ actorId: SA, tenantId: T, planId: paidPlan });
     const end = (await sub(T)).currentPeriodEnd;
-    const inv = (await createRenewalInvoice(T, addDays(end, -1)))!;
+    const inv = (await createRenewalInvoice(T))!;
     expect((await applyPaymentEvent("MOCK", ev("no-existe"))).status).toBe("ERROR");
     expect(await applyPaymentEvent("MOCK", ev(inv.id, { amountCents: 4999 }))).toMatchObject({ status: "ERROR", detail: expect.stringMatching(/no coincide/) });
     expect(await applyPaymentEvent("MOCK", ev(inv.id, { currency: "USD" }))).toMatchObject({ status: "ERROR" });
@@ -196,7 +196,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
   it("pago manual (Yape/Plin/transferencia): el propietario reporta, solo el SuperAdmin confirma o rechaza", async () => {
     const T = await mkTenant("Y", freePlan); const owner = (await mkUser(T, "OWNER")).id; const other = await mkTenant("Z", freePlan);
     await changeTenantPlan({ actorId: SA, tenantId: T, planId: paidPlan });
-    const inv = (await createRenewalInvoice(T, addDays((await sub(T)).currentPeriodEnd, -1)))!;
+    const inv = (await createRenewalInvoice(T))!;
     await expect(reportManualPayment({ tenantId: T, userId: owner, invoiceId: inv.id, method: "BITCOIN", ref: "12345" })).rejects.toThrow(/Medio/);
     await expect(reportManualPayment({ tenantId: T, userId: owner, invoiceId: inv.id, method: "YAPE", ref: "1" })).rejects.toThrow(/operación/);
     await expect(reportManualPayment({ tenantId: other, userId: owner, invoiceId: inv.id, method: "YAPE", ref: "12345" })).rejects.toThrow(/no encontrado/);   // cobro de otro establecimiento
@@ -216,7 +216,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     expect((await sub(T)).currentPeriodEnd.getTime()).toBe(addDays(endBefore, 30).getTime());
     await expect(reportManualPayment({ tenantId: T, userId: owner, invoiceId: inv.id, method: "YAPE", ref: "12345" })).rejects.toThrow(/ya pagado/);
     // registro directo por el SuperAdmin
-    const inv2 = (await createRenewalInvoice(T, addDays((await sub(T)).currentPeriodEnd, -1)))!;
+    const inv2 = (await createRenewalInvoice(T))!;
     await registerPayment({ actorId: SA, invoiceId: inv2.id, method: "TRANSFER", ref: "TRX-5566" });
     expect((await invs(T)).map((i) => i.status)).toEqual(["PAID", "PAID"]);
   }, 300000);
@@ -224,7 +224,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
   it("pago en línea: exige pasarela configurada y deja el cobro listo para el aviso", async () => {
     const T = await mkTenant("C", freePlan); await mkUser(T, "OWNER");
     await changeTenantPlan({ actorId: SA, tenantId: T, planId: paidPlan });
-    const inv = (await createRenewalInvoice(T, addDays((await sub(T)).currentPeriodEnd, -1)))!;
+    const inv = (await createRenewalInvoice(T))!;
     await expect(startCheckout({ tenantId: T, invoiceId: inv.id, gateway: null })).rejects.toThrow(/no está disponible/);
     const gw: PaymentGateway = { provider: "MERCADOPAGO", createCheckout: async (i) => ({ url: `https://www.mercadopago.com.pe/pay/${i.id}`, providerRef: "pref-9" }), parseWebhook: async () => null };
     expect((await startCheckout({ tenantId: T, invoiceId: inv.id, gateway: gw })).url).toContain(inv.id);
@@ -236,7 +236,7 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     const T = await mkTenant("H", freePlan); await mkUser(T, "OWNER");
     await changeTenantPlan({ actorId: SA, tenantId: T, planId: paidPlan });
     const end = (await sub(T)).currentPeriodEnd;
-    const inv = (await createRenewalInvoice(T, addDays(end, -1)))!;
+    const inv = (await createRenewalInvoice(T))!;
     const prev = { PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER, NODE_ENV: process.env.NODE_ENV };
     process.env.PAYMENT_PROVIDER = "MOCK";
     try {

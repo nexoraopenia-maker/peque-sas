@@ -1,4 +1,5 @@
-/**
+
+import type { ExternalJson } from "@/lib/utils/json";/**
  * Cliente HTTP nativo (fetch) hacia la Graph API de Meta. Sin dependencias.
  *  - Los ids que se interpolan en la ruta se validan (numéricos): evita inyección en la URL.
  *  - Tiempo de espera de 10 s. No se reintenta el envío (podría duplicar mensajes): el reintento lo decide quien llama.
@@ -43,7 +44,7 @@ async function call<T>(cfg: GraphConfig, method: "GET" | "POST", path: string, o
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
     const text = await res.text();
-    let json: Record<string, any> = {};
+    let json: ExternalJson = {};
     try { json = text ? JSON.parse(text) : {}; } catch { /* respuesta no JSON */ }
     if (!res.ok) {
       const e = json.error ?? {};
@@ -102,7 +103,7 @@ export const graph = {
     const timer = setTimeout(() => ctl.abort(), (c.timeoutMs ?? 10_000) * 3);
     try {
       const res = await (c.fetchImpl ?? fetch)(url, { method: "POST", signal: ctl.signal, headers: { Authorization: `Bearer ${c.token}` }, body: form });
-      const json = (await res.json().catch(() => ({}))) as Record<string, any>;
+      const json = (await res.json().catch(() => ({}))) as ExternalJson;
       if (!res.ok) throw new GraphError(String(json.error?.message ?? `HTTP ${res.status}`).slice(0, 300), res.status, typeof json.error?.code === "number" ? json.error.code : undefined, undefined, res.status >= 500 || res.status === 429);
       if (typeof json.id !== "string") throw new GraphError("Meta no devolvió el id del archivo", 200);
       return { id: json.id as string };

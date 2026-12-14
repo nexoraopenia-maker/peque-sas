@@ -44,7 +44,7 @@ export async function syncSubscription(tx: Tx, tenantId: string, plan: PlanRow, 
 
 // ---------- Cobros ----------
 /** Genera el cobro del siguiente periodo (idempotente por periodo). */
-export async function createRenewalInvoice(tenantId: string, now = new Date()): Promise<{ id: string; created: boolean } | null> {
+export async function createRenewalInvoice(tenantId: string): Promise<{ id: string; created: boolean } | null> {
   const sub = await db.subscription.findFirst({ where: { tenantId } });
   if (!sub || sub.status === "CANCELED") return null;
   const plan = await db.plan.findFirst({ where: { id: sub.planId } });
@@ -178,7 +178,7 @@ export async function runBillingCycle(now = new Date()): Promise<CycleResult> {
       if (!tenant || tenant.status === "DEMO" || tenant.plan.isDemo || tenant.plan.priceCents <= 0) continue;
       const pending = await db.saasInvoice.findFirst({ where: { tenantId: s.tenantId, status: "PENDING", periodStart: s.currentPeriodEnd }, select: { id: true } });
       const actions = decideCycle(s, !!pending, now);
-      if (actions.includes("CREATE_INVOICE") && (await createRenewalInvoice(s.tenantId, now))?.created) res.invoicesCreated++;
+      if (actions.includes("CREATE_INVOICE") && (await createRenewalInvoice(s.tenantId))?.created) res.invoicesCreated++;
       if (actions.includes("MARK_PAST_DUE")) {
         const r = await retryBusy(() => db.subscription.updateMany({ where: { tenantId: s.tenantId, status: "ACTIVE", currentPeriodEnd: s.currentPeriodEnd }, data: { status: "PAST_DUE", graceUntil: addDays(s.currentPeriodEnd, GRACE_DAYS) } }));
         if (r.count === 1) { res.pastDue++; await audit({ tenantId: s.tenantId, actorId: null, action: "billing.past_due", entity: "Subscription", entityId: s.id }); }

@@ -18,7 +18,8 @@ export function tenantDb(tenantId: string) {
         async $allOperations({ model, operation, args, query }) {
           // Seguro por defecto: TODO modelo se filtra por tenant salvo los globales. Un modelo nuevo queda aislado sin tocar este archivo.
           if (UNSCOPED_MODELS.includes(model)) return query(args);
-          const a = args as Record<string, any>;
+          type Obj = Record<string, unknown>;
+          const a = args as { where?: Obj; data?: Obj | Obj[] } & Obj;
           switch (operation) {
             case "findMany":
             case "findFirst":
@@ -30,10 +31,10 @@ export function tenantDb(tenantId: string) {
               a.where = { ...(a.where ?? {}), tenantId };
               break;
             case "create":
-              a.data = { ...a.data, tenantId };
+              a.data = { ...(a.data as Obj), tenantId };
               break;
             case "createMany":
-              a.data = (Array.isArray(a.data) ? a.data : [a.data]).map((d: object) => ({ ...d, tenantId }));
+              a.data = (Array.isArray(a.data) ? a.data : [a.data as Obj]).map((d) => ({ ...d, tenantId }));
               break;
             case "findUnique":
             case "findUniqueOrThrow":

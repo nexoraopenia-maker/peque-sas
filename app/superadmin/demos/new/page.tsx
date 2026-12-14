@@ -1,10 +1,12 @@
 import { requireSuperAdmin } from "@/lib/rbac";
 import { DemoForm } from "./form";
+import { addDays } from "@/lib/reservations/calendar";
+import { limaDate } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 export default async function NewDemoPage() {
   await requireSuperAdmin();
-  const d = new Date(Date.now() - 5 * 3600_000 + 14 * 86_400_000).toISOString().slice(0, 10);
+  const d = addDays(limaDate(), 14);          // vencimiento por omisión: 14 días (hora de Lima)
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">Nueva cuenta demo</h1>

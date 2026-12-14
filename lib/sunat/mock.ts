@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { renderPdf } from "@/lib/reports/pdf";
-import { SunatTransportError, type AdapterDoc, type AdapterResult, type DocRef, type SunatAdapter } from "./adapter";
+import { SunatTransportError, type AdapterDoc, type DocRef, type AdapterResult, type SunatAdapter } from "./adapter";
 import { KIND_NAME, docNumber, isValidDni, isValidRuc } from "./pure";
 
 /** Disparadores de prueba (solo en el adaptador simulado): se escriben en el nombre del comprador. */
@@ -49,6 +49,7 @@ export class MockSunatAdapter implements SunatAdapter {
       pdfUrl: null, xmlUrl: null, cdrUrl: null, xml, pdf: new Uint8Array(pdf),
     };
   }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- implementa la interfaz SunatAdapter; el simulador no guarda estado
   async consult(_ref: DocRef): Promise<AdapterResult | null> { return null; } // sin estado: reenviar es idempotente
   async testConnection() { return { ok: true }; }
 }
