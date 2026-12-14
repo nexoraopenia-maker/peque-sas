@@ -89,7 +89,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
                     )}
                     <details className="w-full sm:w-auto">
                       <summary className="cursor-pointer text-sm underline">Editar</summary>
-                      <form action={updateIncidentAction} className="mt-2 grid gap-2 sm:w-[28rem]">
+                      <form action={updateIncidentAction} className="mt-2 grid gap-2 w-full max-w-md">
                         <input type="hidden" name="kind" value={r.kind} /><input type="hidden" name="id" value={r.id} />
                         <label className="block space-y-1 text-sm"><span className="font-medium">Descripción (se conserva la versión anterior)</span><textarea name="description" required minLength={3} maxLength={1000} defaultValue={r.description} rows={3} className="w-full rounded-md border border-input bg-card p-2 text-sm" /></label>
                         <label className="block space-y-1 text-sm"><span className="font-medium">Gravedad</span><Select name="severity" defaultValue={r.severity}>{SEVERITIES.map((s) => <option key={s} value={s}>{SEVERITY_LABEL[s]}</option>)}</Select></label>

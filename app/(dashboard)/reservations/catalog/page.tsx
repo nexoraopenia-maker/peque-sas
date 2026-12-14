@@ -75,7 +75,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                 <div className="flex flex-wrap items-start gap-3">
                   <form action={setCatalogActiveAction}><input type="hidden" name="kind" value="PACKAGE" /><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={p.isActive ? "0" : "1"} /><Button size="sm" variant="outline">{p.isActive ? "Desactivar" : "Activar"}</Button></form>
                   <details><summary className="cursor-pointer underline">Editar</summary>
-                    <form action={savePackageAction} className="mt-2 grid gap-2 sm:w-[32rem] sm:grid-cols-2">
+                    <form action={savePackageAction} className="mt-2 grid gap-2 w-full max-w-lg sm:grid-cols-2">
                       <input type="hidden" name="id" value={p.id} />
                       <label className="block space-y-1"><span className="font-medium">Nombre</span><Input name="name" required defaultValue={p.name} maxLength={80} /></label>
                       <label className="block space-y-1"><span className="font-medium">Servicio</span><Select name="serviceType" defaultValue={p.serviceType}>{SERVICES.map((s) => <option key={s} value={s}>{SERVICE_LABEL[s]}</option>)}</Select></label>
@@ -104,7 +104,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                   <span className="text-muted-foreground">{formatSoles(x.priceCents)} {UNIT_LABEL[x.unit as LineUnit]}{x.kit.length ? ` · kit: ${x.kit.map((k) => `${k.quantity} × ${prod.get(k.productId) ?? "insumo eliminado"}`).join(", ")}` : ""}</span></div>
                 <div className="flex flex-wrap items-start gap-3">
                   <form action={setCatalogActiveAction}><input type="hidden" name="kind" value="EXTRA" /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="active" value={x.isActive ? "0" : "1"} /><Button size="sm" variant="outline">{x.isActive ? "Desactivar" : "Activar"}</Button></form>
-                  <details><summary className="cursor-pointer underline">Editar</summary><form action={saveExtraAction} className="mt-2 grid gap-2 sm:w-[32rem] sm:grid-cols-2"><ExtraFields products={products} x={x} /><Button size="sm" className="sm:col-span-2">Guardar cambios</Button></form></details>
+                  <details><summary className="cursor-pointer underline">Editar</summary><form action={saveExtraAction} className="mt-2 grid gap-2 w-full max-w-lg sm:grid-cols-2"><ExtraFields products={products} x={x} /><Button size="sm" className="sm:col-span-2">Guardar cambios</Button></form></details>
                 </div>
               </li>
             ))}

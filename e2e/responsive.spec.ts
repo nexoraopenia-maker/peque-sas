@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedSearchReservation, type Seed } from "./support/db";
+import { seedResponsiveData, seedSearchReservation, type Seed } from "./support/db";
 
 // Fase 6c: revisión responsiva de las pantallas nuevas (Fases 2b a 6c) en móvil (390 px) y tableta (768 px): ninguna debe desbordar horizontalmente
 // ni dejar contenido fuera de la pantalla, y debe haber un menú de navegación usable.
@@ -8,7 +8,7 @@ const randomIp = () => `10.${Math.floor(Math.random() * 250) + 1}.${Math.floor(M
 test.describe.configure({ mode: "serial" });
 test.beforeEach(async ({ context }) => { await context.setExtraHTTPHeaders({ "x-forwarded-for": randomIp() }); });
 let reservationId = "";
-test.beforeAll(async () => { reservationId = await seedSearchReservation(S().tag); });
+test.beforeAll(async () => { reservationId = await seedSearchReservation(S().tag); await seedResponsiveData(S().tag); });
 
 async function login(page: Page, who: { email: string; password: string }) {
   await page.goto("/login");

@@ -187,6 +187,8 @@ export async function seedEventsScenario(tag: string) {
 export async function seedSearchReservation(tag: string): Promise<string> {
   const c = client(), at = now(), id = randomUUID();
   const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  const prev = (await c.execute({ sql: `SELECT "id" FROM "Reservation" WHERE "tenantId" = ? AND "contactName" = 'Cliente Búsqueda E2E' LIMIT 1`, args: [tenantId] })).rows[0];
+  if (prev) { c.close(); return String(prev.id); }                                   // idempotente: la usan varios specs
   const owner = String((await c.execute({ sql: `SELECT "id" FROM "User" WHERE "email" = ?`, args: [`${tag}-ev@example.test`] })).rows[0]!.id);
   let spaceId = (await c.execute({ sql: `SELECT "id" FROM "ReservationSpace" WHERE "tenantId" = ? LIMIT 1`, args: [tenantId] })).rows[0]?.id as string | undefined;
   if (!spaceId) { spaceId = randomUUID(); await c.execute({ sql: `INSERT INTO "ReservationSpace" ("id","tenantId","name","capacity","isActive","createdAt") VALUES (?,?,?,?,1,?)`, args: [spaceId, tenantId, "Salón búsqueda E2E", 40, at] }); }
@@ -194,4 +196,23 @@ export async function seedSearchReservation(tag: string): Promise<string> {
     args: [id, tenantId, spaceId, "Cliente Búsqueda E2E", "988777666", new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10), "10:00", "12:00", 20, owner, at, at] });
   c.close();
   return id;
+}
+
+/** Datos mínimos para que la revisión responsiva recorra pantallas CON contenido (formularios de edición, listas, tablas); idempotente. */
+export async function seedResponsiveData(tag: string) {
+  const c = client(), at = now();
+  const id = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; return r ? String(r.id) : null; };
+  const evTenant = (await id(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Eventos`]))!, evUser = (await id(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-ev@example.test`]))!;
+  if (!(await id(`SELECT "id" FROM "EventPackage" WHERE "tenantId" = ? AND "name" = ?`, [evTenant, "Paquete responsivo"]))) {
+    await c.execute({ sql: `INSERT INTO "EventPackage" ("id","tenantId","name","serviceType","basePriceCents","durationMinutes","includedGuests","advanceBp","checklist","isActive","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`, args: [randomUUID(), evTenant, "Paquete responsivo", "CUMPLEANOS", 25000, 120, 15, 5000, JSON.stringify(["Decorar", "Torta"]), at, at] });
+    await c.execute({ sql: `INSERT INTO "EventExtra" ("id","tenantId","name","priceCents","unit","isActive","createdAt","updatedAt") VALUES (?,?,?,?,?,1,?,?)`, args: [randomUUID(), evTenant, "Extra responsivo", 350, "PER_GUEST", at, at] });
+  }
+  const auto = (await id(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Automatizaciones`]))!, autoUser = (await id(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-auto@example.test`]))!;
+  if (!(await id(`SELECT "id" FROM "PlaygroundIncident" WHERE "tenantId" = ? AND "description" = ?`, [auto, "incidencia responsiva"]))) {
+    let kid = await id(`SELECT "id" FROM "Child" WHERE "tenantId" = ? AND "fullName" = ?`, [auto, "Niño responsivo"]);
+    if (!kid) { kid = randomUUID(); await c.execute({ sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [kid, auto, "Niño responsivo", at] }); }
+    await c.execute({ sql: `INSERT INTO "PlaygroundIncident" ("id","tenantId","childId","type","description","reportedById","createdAt") VALUES (?,?,?,?,?,?,?)`, args: [randomUUID(), auto, kid, "FALL", "incidencia responsiva", autoUser, at] });
+  }
+  void evUser;
+  c.close();
 }

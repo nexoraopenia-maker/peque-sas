@@ -14,7 +14,7 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 }
-const search = async (page: Page, q: string) => { await page.goto("/families"); await page.getByLabel("Buscar familia").fill(q); await page.getByRole("button", { name: "Buscar" }).click(); };
+const search = async (page: Page, q: string) => { await page.goto("/families"); await page.getByLabel("Buscar familia").fill(q); await page.getByRole("button", { name: "Buscar", exact: true }).click(); };
 
 test("sin buscar: lista paginada de 20 en 20 con total y navegación", async ({ page }) => {
   await login(page);
