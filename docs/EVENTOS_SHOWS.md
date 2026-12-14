@@ -27,6 +27,7 @@ por hora se recalculan. Si cambia la fecha o la hora, el recordatorio vuelve a q
 - Atómica e **idempotente** por clave (un doble clic no devuelve dos veces); a prueba de devoluciones simultáneas: nunca se devuelve más de lo cobrado.
 - En **efectivo** sale del cajón del turno abierto (`cashRefundsCents`, ya considerado en el arqueo) y solo si hay efectivo suficiente; los demás métodos no tocan el cajón.
 - **Restan de los ingresos** en reportes (total, método de pago y día), en el panel del día y en las exportaciones, y se informan aparte.
+- **Los puntos de fidelización ganados con ese pago se revierten en proporción a lo devuelto**, en la misma transacción: tras devolver R de un total cobrado T, quedan revertidos redondear(R × puntos ganados / T) (nunca más de lo ganado; cada devolución revierte solo su parte nueva). Nunca deja el saldo bajo cero: si el apoderado ya canjeó parte, se revierte lo que haya. Queda un asiento `ADJUST` en el libro (inmutable) con el id de la devolución y «se preveían X puntos y se revirtieron Y».
 - Inmutables. No aplica a reservas completadas.
 
 **Kits de show**: un extra puede llevar insumos del inventario. La ficha avisa del faltante antes del evento. Al **completar** la reserva se descuentan, en la misma transacción, una sola vez por línea e
@@ -55,7 +56,7 @@ kits y faltantes, personal, límites de la base), compatibilidad por etapas (sin
 personal, hoja, completar con descuento de inventario y aislamiento).
 
 ## Límites conocidos
-- Los **puntos de fidelización** ganados con un pago devuelto **no se revierten** (decisión pendiente con el negocio).
+- La reversión de puntos es proporcional al total cobrado de la reserva (incluidos los pagos con comprobante); el canje de puntos ya hecho por el apoderado no se recupera.
 - Una devolución no genera comprobante: lo cobrado con comprobante se corrige con una nota de crédito (flujo de SUNAT existente).
 - Las devoluciones por Yape/Plin, tarjeta o transferencia se registran pero no pasan por la pasarela: el dinero se devuelve fuera del sistema.
 - No se avisa si un mismo trabajador queda asignado a dos eventos a la vez.

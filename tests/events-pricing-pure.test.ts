@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { advanceFor, balanceOf, billableHours, kitNeeds, lineQuantity, minutesBetween, parseChecklist, parseKit, priceLine, refundableCents, shortageText, totalChangeError, totalOf } from "@/lib/reservations/pricing";
+import { refundPointsDelta } from "@/lib/marketing/pure";
 import { ROLE_PERMISSIONS, PERMISSION_MODULE, tenantCan } from "@/lib/rbac/permissions";
 
 describe("duración y cantidades por unidad", () => {
@@ -47,6 +48,21 @@ describe("devoluciones: solo lo cobrado sin comprobante electrónico", () => {
     expect(refundableCents({ advancePaidCents: 0, paymentSales: [sale(10000)], refundedCents: 10000 })).toBe(0);
     expect(refundableCents({ advancePaidCents: 5000, paymentSales: [sale(20000)], refundedCents: 0 })).toBe(5000);                              // nunca más que lo cobrado hoy
     expect(refundableCents({ advancePaidCents: 10000, paymentSales: [sale(10000)], refundedCents: 99999 })).toBe(0);                            // nunca negativo
+  });
+});
+
+describe("puntos de fidelización de un pago devuelto (proporcional y acumulado)", () => {
+  it("cada devolución revierte solo su parte nueva y la suma nunca pasa de lo ganado", () => {
+    // 200 puntos ganados con S/ 200.00 cobrados
+    expect(refundPointsDelta(200, 20000, 0, 5000)).toBe(50);
+    expect(refundPointsDelta(200, 20000, 5000, 10000)).toBe(50);
+    expect(refundPointsDelta(200, 20000, 10000, 20000)).toBe(100);
+    const parts = [0, 3333, 6666, 10000, 20000].slice(1).map((after, i, a) => refundPointsDelta(200, 20000, i === 0 ? 0 : a[i - 1]!, after));
+    expect(parts.reduce((n, x) => n + x, 0)).toBe(200);                                         // el redondeo no pierde ni inventa puntos en el acumulado
+    expect(refundPointsDelta(200, 20000, 0, 99999)).toBe(200);                                  // jamás más de lo ganado
+    expect(refundPointsDelta(200, 20000, 5000, 5000)).toBe(0); expect(refundPointsDelta(0, 20000, 0, 5000)).toBe(0); expect(refundPointsDelta(200, 0, 0, 5000)).toBe(0);
+    expect(refundPointsDelta(7, 1000, 0, 100)).toBe(1);                                         // 0.7 → 1 (redondeo al más cercano); lo restante se ajusta en las siguientes
+    expect(refundPointsDelta(7, 1000, 100, 1000)).toBe(6);
   });
 });
 

@@ -247,8 +247,8 @@ export async function refundReservationAction(form: FormData) {
   const method = text(form, "method", 20) as "EFECTIVO" | "YAPE_PLIN" | "TARJETA" | "TRANSFERENCIA";
   if (!["EFECTIVO", "YAPE_PLIN", "TARJETA", "TRANSFERENCIA"].includes(method)) done(detail(id), "Método no válido");
   const r = await run(detail(id), () => refundReservation({ tenantId, userId: user.id, reservationId: id, amountCents: cents, method, reason: text(form, "reason", 200), idempotencyKey: text(form, "key", 64) }));
-  await audit({ tenantId, actorId: user.id, action: "reservation.refund", entity: "Reservation", entityId: id, metadata: { amountCents: cents, method, duplicate: r.duplicate } });
+  await audit({ tenantId, actorId: user.id, action: "reservation.refund", entity: "Reservation", entityId: id, metadata: { amountCents: cents, method, duplicate: r.duplicate, pointsReversed: r.pointsReversed } });
   revalidatePath(detail(id)); revalidatePath("/cash-register");
-  doneOk(detail(id), r.duplicate ? "Esa devolución ya estaba registrada." : "Devolución registrada.");
+  doneOk(detail(id), r.duplicate ? "Esa devolución ya estaba registrada." : `Devolución registrada.${r.pointsReversed > 0 ? ` Se revirtieron ${r.pointsReversed} puntos de fidelización${r.pointsReversed < r.pointsIntended ? ` (de ${r.pointsIntended}: el apoderado ya había canjeado el resto)` : ""}.` : ""}`);
 }
 

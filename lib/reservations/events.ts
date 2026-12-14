@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { tableExists } from "@/lib/db/schema";
 import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
 import { limaDate, limaMinutesOfDay } from "@/lib/utils/date";
+import { reverseRefundedPoints } from "@/lib/marketing/loyalty";
 import { isDate, isTime } from "./calendar";
 import { needsSpace, type ReservationService } from "./status";
 import {
@@ -322,13 +323,13 @@ export async function refundsOf(q: Tx | typeof db, tenantId: string, reservation
  * sentencia condicionada, saca el efectivo del cajón del turno ABIERTO si el método es efectivo (y hay efectivo suficiente) y registra la devolución,
  * inmutable y con su motivo. Idempotente por clave: un doble clic no devuelve dos veces. No aplica a reservas completadas.
  */
-export async function refundReservation(i: RefundInput): Promise<{ id: string; duplicate: boolean; paidAfterCents: number }> {
+export async function refundReservation(i: RefundInput): Promise<{ id: string; duplicate: boolean; paidAfterCents: number; pointsIntended: number; pointsReversed: number }> {
   await need();
   if (!Number.isSafeInteger(i.amountCents) || i.amountCents <= 0) throw new BillingError("Monto inválido");
   const reason = i.reason.trim();
   if (reason.length < 5 || reason.length > 200) throw new BillingError("Indica el motivo de la devolución (5 a 200 caracteres)");
   if (!/^[\w-]{8,64}$/.test(i.idempotencyKey)) throw new BillingError("Solicitud inválida");
-  const dupe = async () => { const p = await db.refund.findFirst({ where: { tenantId: i.tenantId, idempotencyKey: i.idempotencyKey } }); return p ? { id: p.id, duplicate: true, paidAfterCents: (await db.reservation.findFirst({ where: { id: i.reservationId, tenantId: i.tenantId }, select: { advancePaidCents: true } }))?.advancePaidCents ?? 0 } : null; };
+  const dupe = async () => { const p = await db.refund.findFirst({ where: { tenantId: i.tenantId, idempotencyKey: i.idempotencyKey } }); return p ? { id: p.id, duplicate: true, pointsIntended: 0, pointsReversed: 0, paidAfterCents: (await db.reservation.findFirst({ where: { id: i.reservationId, tenantId: i.tenantId }, select: { advancePaidCents: true } }))?.advancePaidCents ?? 0 } : null; };
   const prev = await dupe(); if (prev) return prev;
   try {
     return await retryBusy(() => db.$transaction(async (tx: Tx) => {
@@ -357,7 +358,9 @@ export async function refundReservation(i: RefundInput): Promise<{ id: string; d
         if (n !== 1) throw new BillingError("No hay suficiente efectivo en el cajón para esta devolución");
       }
       const row = await tx.refund.create({ data: { tenantId: i.tenantId, reservationId: r.id, amountCents: i.amountCents, method: i.method, reason, cashRegisterSessionId: open.id, idempotencyKey: i.idempotencyKey, createdById: i.userId } });
-      return { id: row.id, duplicate: false, paidAfterCents: r.advancePaidCents - i.amountCents };
+      // Los puntos de fidelización ganados con ese pago se revierten en proporción a lo devuelto (misma transacción; nunca saldo negativo)
+      const pts = await reverseRefundedPoints(tx, { tenantId: i.tenantId, userId: i.userId, reservationId: r.id, refundId: row.id, refundedBeforeCents: can.refundedCents, refundedAfterCents: can.refundedCents + i.amountCents });
+      return { id: row.id, duplicate: false, paidAfterCents: r.advancePaidCents - i.amountCents, pointsIntended: pts.intended, pointsReversed: pts.reversed };
     }));
   } catch (e) {
     if (isUnique(e)) { const p = await dupe(); if (p) return p; }     // otra solicitud con la misma clave ganó la carrera

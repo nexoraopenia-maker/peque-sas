@@ -73,3 +73,10 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const OPT_OUT = new Set(["baja", "stop", "parar", "dar de baja", "darme de baja", "desuscribir", "desuscribirme", "unsubscribe", "no mas promociones", "no quiero promociones", "no quiero mas promociones", "no mas mensajes"]);
 /** Baja del marketing: solo coincidencia EXACTA con una palabra clave (evita revocar por frases normales de una conversación). */
 export const isOptOut = (text: string) => OPT_OUT.has(norm(text));
+
+/** Puntos a revertir por una devolución: parte proporcional nueva del total devuelto (pura, sin base de datos). */
+export function refundPointsDelta(earned: number, paidCents: number, refundedBeforeCents: number, refundedAfterCents: number): number {
+  if (earned <= 0 || paidCents <= 0 || refundedAfterCents <= refundedBeforeCents) return 0;
+  const cum = (r: number) => Math.min(earned, Math.round((Math.min(r, paidCents) * earned) / paidCents));
+  return Math.max(0, cum(refundedAfterCents) - cum(refundedBeforeCents));
+}

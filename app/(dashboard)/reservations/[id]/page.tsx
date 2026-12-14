@@ -152,7 +152,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
             <label className="block space-y-1 text-sm"><span className="font-medium">Método</span><Select name="method" className="w-36">{Object.entries(METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
             <label className="block space-y-1 text-sm"><span className="font-medium">Motivo</span><Input name="reason" required minLength={5} maxLength={200} className="w-64" /></label>
             <Button size="sm" variant="destructive" disabled={!openCash || refundInfo.refundableCents <= 0}>Registrar devolución</Button>
-            <p className="w-full text-xs text-muted-foreground">Se puede devolver hasta {formatSoles(refundInfo.refundableCents)}{refundInfo.withVoucherCents > 0 ? `; ${formatSoles(refundInfo.withVoucherCents)} se cobraron con comprobante electrónico y se corrigen con una nota de crédito` : ""}. {!openCash ? "Abre el turno de caja para registrar la devolución." : "Una devolución en efectivo sale del cajón del turno abierto."}</p>
+            <p className="w-full text-xs text-muted-foreground">Se puede devolver hasta {formatSoles(refundInfo.refundableCents)}{refundInfo.withVoucherCents > 0 ? `; ${formatSoles(refundInfo.withVoucherCents)} se cobraron con comprobante electrónico y se corrigen con una nota de crédito` : ""}. {!openCash ? "Abre el turno de caja para registrar la devolución." : "Una devolución en efectivo sale del cajón del turno abierto."} Los puntos de fidelización ganados con ese pago se revierten en proporción a lo devuelto (sin dejar el saldo bajo cero).</p>
           </form>
         )}
       </section>

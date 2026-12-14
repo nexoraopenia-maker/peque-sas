@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { BillingError } from "@/lib/billing/errors";
 import type { Tx } from "@/lib/billing/service";
-import { DEFAULT_LOYALTY, availablePoints, computeLots, expiredLots, expiryDate, type LedgerEntry, type LoyaltyCfg } from "./pure";
+import { DEFAULT_LOYALTY, availablePoints, computeLots, expiredLots, expiryDate, refundPointsDelta, type LedgerEntry, type LoyaltyCfg } from "./pure";
 
 /**
  * Programa de puntos. El libro (LoyaltyLedger) es INMUTABLE y `Guardian.loyaltyPoints` el saldo derivado (CHECK >= 0).
@@ -94,4 +94,31 @@ export async function expireAllDue(now = new Date(), batch = 200) {
     if (n > 0) { points += n; touched++; }
   }
   return { checked: guardians.length, guardiansWithExpiry: touched, pointsExpired: points };
+}
+
+/**
+ * Revierte los puntos ganados con pagos de una reserva cuando se devuelve dinero (misma transacción que la devolución). Es PROPORCIONAL al importe
+ * devuelto: tras devolver R de un total cobrado T, lo que debe quedar revertido de los E puntos ganados es redondear(R × E / T), nunca más de E.
+ * Se calcula de forma determinista con lo devuelto antes y después (no hace falta leer notas): cada devolución revierte solo su parte nueva.
+ * Nunca deja el saldo negativo: si el apoderado ya canjeó puntos, se revierte lo que haya y la constancia (asiento ADJUST inmutable con el id de la devolución)
+ * dice cuántos se previeron y cuántos se revirtieron. Devuelve el total previsto y el revertido para informarlo.
+ */
+export async function reverseRefundedPoints(tx: Tx, p: { tenantId: string; userId: string; reservationId: string; refundId: string; refundedBeforeCents: number; refundedAfterCents: number; now?: Date }) {
+  const now = p.now ?? new Date();
+  const sales = await tx.sale.findMany({ where: { tenantId: p.tenantId, reservationId: p.reservationId, kind: "RESERVATION_PAYMENT" }, select: { totalCents: true, pointsEarned: true, loyaltyGuardianId: true } });
+  const paid = sales.reduce((n, x) => n + x.totalCents, 0);
+  const earnedBy = new Map<string, number>();
+  for (const x of sales) if (x.loyaltyGuardianId && x.pointsEarned > 0) earnedBy.set(x.loyaltyGuardianId, (earnedBy.get(x.loyaltyGuardianId) ?? 0) + x.pointsEarned);
+  let intended = 0, reversed = 0;
+  if (paid <= 0) return { intended, reversed };
+  for (const [guardianId, earned] of earnedBy) {
+    const delta = refundPointsDelta(earned, paid, p.refundedBeforeCents, p.refundedAfterCents);
+    if (delta <= 0) continue;
+    intended += delta;
+    const g = await tx.guardian.findFirst({ where: { id: guardianId, tenantId: p.tenantId }, select: { loyaltyPoints: true } });
+    const take = Math.min(delta, Math.max(0, g?.loyaltyPoints ?? 0));
+    const note = `Devolución de reserva ${p.reservationId} (${p.refundId}): se preveían ${delta} puntos y se revirtieron ${take}${take < delta ? " (el apoderado ya había canjeado el resto)" : ""}`;
+    if (take > 0 && (await move(tx, { tenantId: p.tenantId, guardianId, type: "ADJUST", delta: -take, note, userId: p.userId, now }))) reversed += take;
+  }
+  return { intended, reversed };
 }

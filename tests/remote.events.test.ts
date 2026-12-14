@@ -7,6 +7,7 @@ import {
   saveExtra, savePackage, setCatalogActive, unassignStaff, updateReservation,
 } from "@/lib/reservations/events";
 import { getReport } from "@/lib/reports/service";
+import { saveLoyaltyConfig } from "@/lib/marketing/loyalty";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
 
@@ -27,7 +28,7 @@ run("Fase 6b: eventos y shows (base de pruebas)", () => {
   beforeAll(async () => {
     process.env.AUTH_SECRET ??= "s".repeat(48);
     planId = (await db.plan.create({ data: { name: tag, modules: [] } })).id;
-    const mk = async (s: string) => (await db.tenant.create({ data: { name: `${tag}-${s}`, businessType: "t", planId, modules: ["RESERVATIONS", "PLAYGROUND", "DAYCARE", "INVENTORY"], playgroundCapacity: 25 } })).id;
+    const mk = async (s: string) => (await db.tenant.create({ data: { name: `${tag}-${s}`, businessType: "t", planId, modules: ["RESERVATIONS", "PLAYGROUND", "DAYCARE", "INVENTORY", "MARKETING"], playgroundCapacity: 25 } })).id;
     A = await mk("A"); B = await mk("B");
     owner = (await db.user.create({ data: { email: `${tag}-a@example.test`, name: "Dueña A", role: "OWNER", tenantId: A, passwordHash: "x" } })).id;
     staffA = (await db.user.create({ data: { email: `${tag}-s@example.test`, name: "Animador A", role: "RECEPTION", tenantId: A, passwordHash: "x" } })).id;
@@ -42,7 +43,7 @@ run("Fase 6b: eventos y shows (base de pruebas)", () => {
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["refund", "reservationKitUse", "reservationStaff", "reservationLine", "eventExtra", "eventPackage", "reservationChecklistItem", "stockMovement", "saleItem", "sunatDocument", "sale", "reservation", "scheduleBlock", "reservationSpace", "product", "cashRegisterSession", "playgroundSession", "auditLog", "user"] as const) {
+    for (const m of ["loyaltyLedger", "loyaltyConfig", "childGuardian", "guardian", "child", "refund", "reservationKitUse", "reservationStaff", "reservationLine", "eventExtra", "eventPackage", "reservationChecklistItem", "stockMovement", "saleItem", "sunatDocument", "sale", "reservation", "scheduleBlock", "reservationSpace", "product", "cashRegisterSession", "playgroundSession", "auditLog", "user"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });
@@ -323,6 +324,55 @@ run("Fase 6b: eventos y shows (base de pruebas)", () => {
     await confirmReservation(A, id2); await completeReservation(A, id2, owner);
     await expect(assignStaff(A, id2, staffA)).rejects.toThrow(/ya cerrada/);
     expect(BillingError).toBeTruthy();
+  });
+
+
+  it("puntos de fidelización: al devolver dinero se revierten en proporción (con constancia), sin pasar del saldo, sin repetirse y sin tocar a otros", async () => {
+    await saveLoyaltyConfig(A, owner, { enabled: true, pointsPerSol: 1, expiryDays: 365, centsPerPoint: 10, maxRedeemPercent: 50 });
+    const g = (await db.guardian.create({ data: { tenantId: A, fullName: "Madre Puntos", dni: "71000555", phone: "987000555", phoneDigits: "987000555" } })).id;
+    const kid = (await db.child.create({ data: { tenantId: A, fullName: "Niño Puntos" } })).id;
+    await db.childGuardian.create({ data: { tenantId: A, childId: kid, guardianId: g, canPickup: true } });
+    const id = await mkRes({ date: addDays(FUTURE, 30), childId: kid, totalAmountCents: 40000 });
+    await payReservation({ tenantId: A, userId: owner, reservationId: id, amountCents: 20000, pay: cash, idempotencyKey: key() });
+    const points = async () => (await db.guardian.findFirstOrThrow({ where: { id: g } })).loyaltyPoints;
+    expect(await points()).toBe(200);                                                             // 1 punto por sol cobrado
+    const ref = (amountCents: number, idempotencyKey = key()) => refundReservation({ tenantId: A, userId: owner, reservationId: id, amountCents, method: "EFECTIVO", reason: "Devolución con puntos", idempotencyKey });
+    const k = key();
+    const r1 = await ref(5000, k);
+    expect(r1).toMatchObject({ pointsIntended: 50, pointsReversed: 50 });
+    expect(await points()).toBe(150);
+    const adj = await db.loyaltyLedger.findMany({ where: { tenantId: A, guardianId: g, type: "ADJUST" } });
+    expect(adj).toHaveLength(1);
+    expect(adj[0]).toMatchObject({ points: -50, balanceAfter: 150, createdById: owner });
+    expect(adj[0]!.note).toContain(r1.id); expect(adj[0]!.note).toContain("se preveían 50 puntos y se revirtieron 50");
+    // misma clave: no revierte otra vez
+    expect(await ref(5000, k)).toMatchObject({ duplicate: true, pointsReversed: 0 });
+    expect(await points()).toBe(150);
+    // segunda devolución: solo su parte nueva (acumulado proporcional)
+    expect(await ref(5000)).toMatchObject({ pointsIntended: 50, pointsReversed: 50 });
+    expect(await points()).toBe(100);
+    // el apoderado ya canjeó casi todo: se revierte lo que hay y la constancia lo dice; el saldo jamás baja de cero
+    await db.$executeRaw`UPDATE "Guardian" SET "loyaltyPoints" = 20 WHERE "id" = ${g}`;
+    const r3 = await ref(5000);
+    expect(r3).toMatchObject({ pointsIntended: 50, pointsReversed: 20 });
+    expect(await points()).toBe(0);
+    expect((await db.loyaltyLedger.findFirstOrThrow({ where: { tenantId: A, guardianId: g, type: "ADJUST", note: { contains: r3.id } } }))).toMatchObject({ points: -20, balanceAfter: 0 });
+    expect((await db.loyaltyLedger.findFirstOrThrow({ where: { tenantId: A, guardianId: g, note: { contains: r3.id } } })).note).toContain("se preveían 50 puntos y se revirtieron 20");
+    // sin puntos disponibles no hay asiento ni error
+    const r4 = await ref(1000);
+    expect(r4).toMatchObject({ pointsReversed: 0 });
+    expect(await db.loyaltyLedger.count({ where: { tenantId: A, guardianId: g, type: "ADJUST" } })).toBe(3);
+    // lo devuelto no se acumula más que lo ganado: ya no quedan puntos que revertir aunque se devuelva el resto
+    expect(await points()).toBe(0);
+    // el libro es inmutable
+    await expect(db.loyaltyLedger.update({ where: { id: adj[0]!.id }, data: { points: 0 } })).rejects.toThrow();
+    // sin el módulo de marketing no se ganaron puntos, así que no hay nada que revertir
+    await db.tenant.update({ where: { id: A }, data: { modules: ["RESERVATIONS", "PLAYGROUND", "DAYCARE", "INVENTORY"] } });
+    const nm = await mkRes({ date: addDays(FUTURE, 31), childId: kid, totalAmountCents: 10000 });
+    await payReservation({ tenantId: A, userId: owner, reservationId: nm, amountCents: 10000, pay: cash, idempotencyKey: key() });
+    expect(await points()).toBe(0);
+    expect(await refundReservation({ tenantId: A, userId: owner, reservationId: nm, amountCents: 4000, method: "EFECTIVO", reason: "Sin marketing contratado", idempotencyKey: key() })).toMatchObject({ pointsIntended: 0, pointsReversed: 0 });
+    await db.tenant.update({ where: { id: A }, data: { modules: ["RESERVATIONS", "PLAYGROUND", "DAYCARE", "INVENTORY", "MARKETING"] } });
   });
 
   it("los límites de la base impiden importes incoherentes aunque el código fallara", async () => {
