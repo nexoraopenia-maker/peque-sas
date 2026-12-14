@@ -61,7 +61,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
           <section className="grid gap-4 md:grid-cols-3 text-sm">
             <div><h2 className="mb-1 font-semibold">Ingresos por tipo</h2>{Object.entries(r.income.byKind).map(([k, v]) => <p key={k} className="flex justify-between"><span>{KIND[k] ?? k}</span><span>{formatSoles(v)}</span></p>)}
-              <p className="mt-2 flex justify-between text-muted-foreground"><span>Descuentos otorgados (ya descontados)</span><span>{formatSoles(r.income.discountsCents)}</span></p></div>
+              <p className="mt-2 flex justify-between text-muted-foreground"><span>Descuentos otorgados (ya descontados)</span><span>{formatSoles(r.income.discountsCents)}</span></p>{r.income.refundsCents > 0 && <p className="flex justify-between text-muted-foreground" data-testid="report-refunds"><span>Devoluciones de adelantos (ya descontadas de los ingresos)</span><span>− {formatSoles(r.income.refundsCents)}</span></p>}</div>
             <div><h2 className="mb-1 font-semibold">Ingresos por medio</h2>
               {([["Efectivo", r.income.byMethod.cash], ["Yape/Plin", r.income.byMethod.yapePlin], ["Tarjeta", r.income.byMethod.card], ["Transferencia", r.income.byMethod.transfer]] as [string, number][]).map(([k, v]) => <p key={k} className="flex justify-between"><span>{k}</span><span>{formatSoles(v)}</span></p>)}</div>
             <div><h2 className="mb-1 font-semibold">Egresos por categoría</h2>

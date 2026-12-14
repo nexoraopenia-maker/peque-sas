@@ -7,46 +7,64 @@ import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { formatSoles } from "@/lib/billing/money";
 import { getOpenSession } from "@/lib/billing/service";
-import { balanceCents, isActive, SERVICE_LABEL, STATUS_LABEL } from "@/lib/reservations/status";
-import { addChecklistItemAction, payReservationAction, reservationStatusAction, sendReservationReminderAction, toggleChecklistItemAction } from "@/actions/reservations";
+import { balanceCents, isActive, needsSpace, SERVICE_LABEL, STATUS_LABEL } from "@/lib/reservations/status";
+import {
+  addChecklistItemAction, addCustomLineAction, addExtraLineAction, assignStaffAction, payReservationAction, refundReservationAction, removeLineAction, reservationStatusAction,
+  sendReservationReminderAction, toggleChecklistItemAction, unassignStaffAction, updateReservationAction,
+} from "@/actions/reservations";
+import { eventDetail, listCatalog, refundable } from "@/lib/reservations/events";
+import { UNIT_LABEL, type LineUnit } from "@/lib/reservations/pricing";
 import { loadActive } from "@/lib/whatsapp/service";
-import { ErrorBanner } from "@/components/dashboard/banner";
+import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { PaymentFields } from "@/components/dashboard/payment-fields";
+import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
+const METHOD = { EFECTIVO: "Efectivo", YAPE_PLIN: "Yape/Plin", TARJETA: "Tarjeta", TRANSFERENCIA: "Transferencia" } as const;
+const soles = (c: number) => (c / 100).toFixed(2);
 
 function StatusBtn({ id, op, label, variant = "outline" as const }: { id: string; op: string; label: string; variant?: "outline" | "destructive" }) {
   return <form action={reservationStatusAction}><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /><Button size="sm" variant={variant}>{label}</Button></form>;
 }
 
-export default async function ReservationDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string }> }) {
+export default async function ReservationDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {
   const { user, tenantId } = await requirePermission("reservations:read");
   const { id } = await params;
-  const { e } = await searchParams;
+  const { e, ok } = await searchParams;
   const tdb = tenantDb(tenantId);
   const r = await tdb.reservation.findFirst({ where: { id }, include: { checklist: { orderBy: { createdAt: "asc" } } } });
   if (!r) notFound(); // un id de otro establecimiento da 404
   const waActive = !!(await loadActive(tenantId));
-  const [sales, space, child, openCash] = await Promise.all([
+  const [sales, space, child, openCash, ev, catalog, spaces, staffPool] = await Promise.all([
     db.sale.findMany({ where: { tenantId, reservationId: id }, orderBy: { createdAt: "asc" } }),
     r.spaceId ? tdb.reservationSpace.findFirst({ where: { id: r.spaceId } }) : null,
     r.childId ? tdb.child.findFirst({ where: { id: r.childId }, select: { fullName: true } }) : null,
     getOpenSession(tenantId),
+    eventDetail(tenantId, id),
+    listCatalog(tenantId, { activeOnly: true }),
+    needsSpace(r.serviceType) ? tdb.reservationSpace.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }) : [],
+    db.user.findMany({ where: { tenantId, isActive: true, role: { not: "SUPERADMIN" } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
   ]);
   const balance = balanceCents(r);
   const canWrite = hasPermission(user.role, "reservations:write");
   const canCharge = hasPermission(user.role, "cash:use");
+  const canRefund = hasPermission(user.role, "refunds:manage");
   const active = isActive(r.status);
+  const refundInfo = ev.ready && r.status !== "COMPLETED" && r.advancePaidCents > 0 ? await refundable(db, tenantId, id, r.advancePaidCents) : null;
   const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+  const assigned = new Set(ev.staff.map((s) => s.userId));
+  const shortKits = ev.kits.filter((k) => k.short > 0 && !k.consumed);
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">{SERVICE_LABEL[r.serviceType]} · {r.date} {r.startTime}–{r.endTime}</h1><Link href={`/reservations?view=day&date=${r.date}`} className="underline">← Calendario</Link></div>
-      <ErrorBanner message={e} />
+      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold">{SERVICE_LABEL[r.serviceType]} · {r.date} {r.startTime}–{r.endTime}</h1><span className="flex gap-3 text-sm"><Link href={`/reservations/${r.id}/sheet`} className="underline">Hoja de producción</Link><Link href={`/reservations?view=day&date=${r.date}`} className="underline">← Calendario</Link></span></div>
+      <ErrorBanner message={e} /><OkBanner message={ok} />
+      {!ev.ready && <Alert tone="warning" data-testid="events-migration-warning">Falta aplicar la migración <b>0023</b> en la base de datos: el detalle por líneas, las devoluciones, el personal y los kits aún no están disponibles. La reserva funciona con su total manual.</Alert>}
       <section className="grid gap-2 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
         <p>Estado: <b>{STATUS_LABEL[r.status]}</b></p>
         <p>Contacto: {r.contactName}{r.contactPhone ? ` · ${r.contactPhone}` : ""}</p>
@@ -55,7 +73,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
         {r.packageName && <p>Paquete: {r.packageName}</p>}
         {r.details && <p className="sm:col-span-2">Detalles: {r.details}</p>}
         {r.notes && <p className="sm:col-span-2">Observaciones: {r.notes}</p>}
-        <p>Total: {formatSoles(r.totalAmountCents)} · Adelanto requerido: {formatSoles(r.advanceRequiredCents)}</p>
+        <p data-testid="totals">Total: {formatSoles(r.totalAmountCents)} · Adelanto requerido: {formatSoles(r.advanceRequiredCents)}</p>
         <p>Pagado: {formatSoles(r.advancePaidCents)} · <b className={balance > 0 ? "text-warning-fg" : "text-success-fg"}>Saldo: {formatSoles(balance)}</b></p>
         <p>Recordatorio: {r.reminderSentAt ? `enviado ${when(r.reminderSentAt)}` : "pendiente"}</p>
       </section>
@@ -71,9 +89,39 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
           <StatusBtn id={r.id} op="remind" label="Marcar recordatorio enviado" />
           <form action={reservationStatusAction} className="flex items-center gap-2">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="op" value="cancel" />
-            {r.advancePaidCents > 0 && <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="retain" /> El adelanto no se devuelve</label>}
+            {r.advancePaidCents > 0 && <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="retain" /> El adelanto no se devuelve (se retiene)</label>}
             <Button size="sm" variant="destructive">Cancelar reserva</Button>
           </form>
+        </section>
+      )}
+
+      {ev.ready && (
+        <section className="space-y-2" aria-labelledby="lines-h" data-testid="lines-section">
+          <h2 id="lines-h" className="font-semibold">Detalle económico</h2>
+          {ev.lines.length === 0 ? <p className="text-sm text-muted-foreground">Esta reserva tiene un total manual ({formatSoles(r.totalAmountCents)}) sin detalle por líneas. Al añadir un extra se conserva como «Total acordado».</p> : (
+            <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-muted-foreground"><tr><th className="p-2">Concepto</th><th>Cant.</th><th>Precio</th><th className="text-right">Total</th><th /></tr></thead>
+              <tbody>{ev.lines.map((l) => (
+                <tr key={l.id} className="border-t border-border" data-testid={`line-${l.kind}`}>
+                  <td className="p-2">{l.name}{l.unit !== "FIXED" ? <span className="text-xs text-muted-foreground"> ({UNIT_LABEL[l.unit as LineUnit]}{l.baseQuantity > 1 ? ` × ${l.baseQuantity}` : ""})</span> : null}</td><td>{l.quantity}</td><td>{formatSoles(l.unitPriceCents)}</td><td className="text-right">{formatSoles(l.totalCents)}</td>
+                  <td className="text-right">{canWrite && active && <form action={removeLineAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="lineId" value={l.id} /><button className="text-xs underline">Quitar</button></form>}</td>
+                </tr>))}
+                <tr className="border-t border-border font-semibold"><td className="p-2" colSpan={3}>Total</td><td className="text-right">{formatSoles(ev.lines.reduce((n, l) => n + l.totalCents, 0))}</td><td /></tr></tbody></table></div>
+          )}
+          {canWrite && active && (
+            <div className="flex flex-wrap items-end gap-4">
+              {catalog.extras.length > 0 && (
+                <form action={addExtraLineAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="id" value={r.id} />
+                  <label className="block space-y-1 text-sm"><span className="font-medium">Añadir extra</span><Select name="extraId" className="w-56">{catalog.extras.map((x) => <option key={x.id} value={x.id}>{x.name} · {formatSoles(x.priceCents)} {UNIT_LABEL[x.unit as LineUnit]}</option>)}</Select></label>
+                  <label className="block space-y-1 text-sm"><span className="font-medium">Cantidad</span><Input name="qty" type="number" min="1" max="1000" defaultValue={1} className="w-20" /></label>
+                  <Button size="sm" variant="outline">Añadir</Button></form>
+              )}
+              <form action={addCustomLineAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="id" value={r.id} />
+                <label className="block space-y-1 text-sm"><span className="font-medium">Cargo o descuento</span><Input name="name" required minLength={3} maxLength={120} placeholder="Concepto" className="w-48" /></label>
+                <label className="block space-y-1 text-sm"><span className="font-medium">Importe (S/)</span><Input name="amount" inputMode="decimal" required className="w-24" /></label>
+                <label className="block space-y-1 text-sm"><span className="font-medium">Tipo</span><Select name="kind" className="w-28"><option value="charge">Cargo</option><option value="discount">Descuento</option></Select></label>
+                <Button size="sm" variant="outline">Aplicar</Button></form>
+            </div>
+          )}
         </section>
       )}
 
@@ -90,13 +138,71 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
         </section>
       )}
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">Pagos registrados en caja</h2>
-        <ul className="divide-y divide-border rounded-lg border border-border text-sm">
-          {sales.map((s) => <li key={s.id} className="flex justify-between p-2"><Link href={`/cash-register/sales/${s.id}`} className="underline">{when(s.createdAt)}</Link><span>{formatSoles(s.totalCents)}</span></li>)}
-          {sales.length === 0 && <li className="p-2 text-muted-foreground">Sin pagos.</li>}
+      <section className="space-y-2" aria-labelledby="pay-h">
+        <h2 id="pay-h" className="font-semibold">Pagos y devoluciones</h2>
+        <ul className="divide-y divide-border rounded-lg border border-border text-sm" data-testid="payments">
+          {sales.map((s) => <li key={s.id} className="flex justify-between p-2"><Link href={`/cash-register/sales/${s.id}`} className="underline">Pago · {when(s.createdAt)}</Link><span>{formatSoles(s.totalCents)}</span></li>)}
+          {ev.refunds.map((x) => <li key={x.id} className="flex justify-between gap-2 p-2 text-danger-fg" data-testid="refund-row"><span>Devolución · {when(x.createdAt)} · {METHOD[x.method as keyof typeof METHOD]} · {x.reason}</span><span>− {formatSoles(x.amountCents)}</span></li>)}
+          {sales.length === 0 && ev.refunds.length === 0 && <li className="p-2 text-muted-foreground">Sin pagos.</li>}
         </ul>
+        {canRefund && refundInfo && r.status !== "COMPLETED" && (
+          <form action={refundReservationAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3" data-testid="refund-form">
+            <input type="hidden" name="id" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
+            <label className="block space-y-1 text-sm"><span className="font-medium">Devolver (S/)</span><Input name="amount" inputMode="decimal" required defaultValue={soles(refundInfo.refundableCents)} className="w-28" /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Método</span><Select name="method" className="w-36">{Object.entries(METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Motivo</span><Input name="reason" required minLength={5} maxLength={200} className="w-64" /></label>
+            <Button size="sm" variant="destructive" disabled={!openCash || refundInfo.refundableCents <= 0}>Registrar devolución</Button>
+            <p className="w-full text-xs text-muted-foreground">Se puede devolver hasta {formatSoles(refundInfo.refundableCents)}{refundInfo.withVoucherCents > 0 ? `; ${formatSoles(refundInfo.withVoucherCents)} se cobraron con comprobante electrónico y se corrigen con una nota de crédito` : ""}. {!openCash ? "Abre el turno de caja para registrar la devolución." : "Una devolución en efectivo sale del cajón del turno abierto."}</p>
+          </form>
+        )}
       </section>
+
+      {ev.ready && (
+        <section className="space-y-2" aria-labelledby="staff-h" data-testid="staff-section">
+          <h2 id="staff-h" className="font-semibold">Personal asignado</h2>
+          <ul className="text-sm">{ev.staff.map((s) => (
+            <li key={s.id} className="flex items-center gap-2"><span>{s.name}{s.label ? ` — ${s.label}` : ""}</span>
+              {canWrite && active && <form action={unassignStaffAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="userId" value={s.userId} /><button className="text-xs underline">Quitar</button></form>}</li>))}
+            {ev.staff.length === 0 && <li className="text-muted-foreground">Sin personal asignado.</li>}</ul>
+          {canWrite && active && (
+            <form action={assignStaffAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="id" value={r.id} />
+              <label className="block space-y-1 text-sm"><span className="font-medium">Trabajador</span><Select name="userId" className="w-56">{staffPool.filter((u) => !assigned.has(u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></label>
+              <label className="block space-y-1 text-sm"><span className="font-medium">Función (opcional)</span><Input name="label" maxLength={60} placeholder="animador, cocina…" className="w-44" /></label>
+              <Button size="sm" variant="outline">Asignar</Button></form>
+          )}
+        </section>
+      )}
+
+      {ev.kits.length > 0 && (
+        <section className="space-y-2" aria-labelledby="kit-h" data-testid="kits-section">
+          <h2 id="kit-h" className="font-semibold">Insumos del kit</h2>
+          {shortKits.length > 0 && <Alert tone="warning">Faltan insumos en el inventario para este evento: {shortKits.map((k) => `${k.name} (faltan ${k.short})`).join("; ")}.</Alert>}
+          <ul className="divide-y divide-border rounded-lg border border-border text-sm">{ev.kits.map((k) => (
+            <li key={k.productId} className="flex flex-wrap justify-between gap-2 p-2"><span>{k.name}</span>
+              <span className={k.consumed ? "text-success-fg" : k.short > 0 ? "text-warning-fg" : "text-muted-foreground"}>{k.consumed ? `descontado ${k.consumed.quantity}${k.consumed.shortage ? ` · faltaron ${k.consumed.shortage}` : ""}` : `necesita ${k.need} · hay ${k.stock}`}</span></li>))}</ul>
+          <p className="text-xs text-muted-foreground">Los insumos se descuentan del inventario al completar la reserva.</p>
+        </section>
+      )}
+
+      {canWrite && active && (
+        <details className="rounded-lg border border-border p-3" data-testid="edit-section">
+          <summary className="cursor-pointer font-semibold">Editar o reprogramar</summary>
+          <form action={updateReservationAction} className="mt-3 grid gap-3 sm:grid-cols-3">
+            <input type="hidden" name="id" value={r.id} />
+            <label className="block space-y-1 text-sm"><span className="font-medium">Fecha</span><Input name="date" type="date" required defaultValue={r.date} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Inicio</span><Input name="startTime" type="time" required defaultValue={r.startTime} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Fin</span><Input name="endTime" type="time" required defaultValue={r.endTime} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Asistentes</span><Input name="attendees" type="number" min="1" required defaultValue={r.attendees} /></label>
+            {needsSpace(r.serviceType) && <label className="block space-y-1 text-sm"><span className="font-medium">Espacio</span><Select name="spaceId" defaultValue={r.spaceId ?? ""}>{spaces.map((s) => <option key={s.id} value={s.id}>{s.name} (hasta {s.capacity})</option>)}</Select></label>}
+            <label className="block space-y-1 text-sm"><span className="font-medium">Contacto</span><Input name="contactName" required maxLength={120} defaultValue={r.contactName} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Teléfono</span><Input name="contactPhone" maxLength={20} defaultValue={r.contactPhone ?? ""} /></label>
+            <label className="block space-y-1 text-sm sm:col-span-3"><span className="font-medium">Detalles</span><Input name="details" maxLength={1000} defaultValue={r.details ?? ""} /></label>
+            <label className="block space-y-1 text-sm sm:col-span-3"><span className="font-medium">Observaciones</span><Input name="notes" maxLength={500} defaultValue={r.notes ?? ""} /></label>
+            <p className="text-xs text-muted-foreground sm:col-span-3">Se vuelve a comprobar el cupo y el espacio (sin contarse a sí misma). Si cambian los invitados o el horario, los extras por invitado o por hora se recalculan; el total no puede quedar por debajo de lo ya cobrado. Si cambia la fecha o la hora, el recordatorio vuelve a quedar pendiente.</p>
+            <Button className="sm:col-span-3">Guardar cambios</Button>
+          </form>
+        </details>
+      )}
 
       <section className="space-y-2">
         <h2 className="font-semibold">Checklist de preparación</h2>

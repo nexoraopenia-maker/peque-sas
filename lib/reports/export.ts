@@ -13,7 +13,7 @@ export type ExpenseRow = { expenseDate: string; category: ExpenseCategory; sourc
 export function summaryCsv(r: Report, tenantName: string): string {
   const rows: Cell[][] = [
     ["Reporte financiero", tenantName], ["Desde", r.from], ["Hasta", r.to], ["Periodicidad", GRANULARITY_LABEL[r.granularity]], ["Moneda", "PEN (S/)"], [],
-    ["RESUMEN"], ["Ingresos (cobrados)", M(r.income.totalCents)], ["Ventas", r.income.salesCount], ["Descuentos otorgados", M(r.income.discountsCents)],
+    ["RESUMEN"], ["Ingresos (cobrados)", M(r.income.totalCents)], ["Ventas", r.income.salesCount], ["Descuentos otorgados", M(r.income.discountsCents)], ["Devoluciones de adelantos (ya restadas de los ingresos)", M(r.income.refundsCents)],
     ["Egresos", M(r.expenses.totalCents)], ["Utilidad", M(r.profitCents)], ["Margen", formatMargin(r.marginBp)], ["Por cobrar (mensualidades pendientes, no incluido)", M(r.receivableCents)], [],
     ["POR PERIODO"], ["Periodo", "Ingresos", "Egresos", "Utilidad", "Margen"],
     ...r.periods.map((p) => [p.label, M(p.incomeCents), M(p.expenseCents), M(p.profitCents), formatMargin(p.marginBp)] as Cell[]), [],
@@ -43,6 +43,7 @@ export function summaryPdf(r: Report, tenantName: string): Buffer {
     { text: "RESUMEN", bold: true },
     { text: `${pad("Ingresos cobrados", 34)}${num(soles(r.income.totalCents), 14)}   (${r.income.salesCount} ventas)` },
     { text: `${pad("Descuentos otorgados (incluidos)", 34)}${num(soles(r.income.discountsCents), 14)}` },
+    { text: `${pad("Devoluciones (ya restadas)", 34)}${num(soles(r.income.refundsCents), 14)}` },
     { text: `${pad("Egresos", 34)}${num(soles(r.expenses.totalCents), 14)}   (${r.expenses.count} gastos)` },
     { text: `${pad("UTILIDAD", 34)}${num(soles(r.profitCents), 14)}`, bold: true },
     { text: `${pad("Margen", 34)}${num(formatMargin(r.marginBp), 14)}` },

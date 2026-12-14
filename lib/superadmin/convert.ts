@@ -58,7 +58,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
   const checks: [string, string][] = [
     ["StockMovement", `"createdById" = ?`], ["PlaygroundSession", `"checkedInById" = ? OR "checkedOutById" = ?`], ["AuthorizedPickup", `"createdById" = ?`],
     ["PlaygroundIncident", `"reportedById" = ?`], ["PlaygroundExtension", `"createdById" = ?`], ["UserInvite", `"userId" = ?`], ["Impersonation", `"targetUserId" = ?`],
-    ["PickupEvent", `"recordedById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
+    ["PickupEvent", `"recordedById" = ?`], ["ReservationStaff", `"userId" = ?`], ["Refund", `"createdById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;
@@ -97,6 +97,10 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     n(await tx.sale.deleteMany({ where: { tenantId: tid, id: { in: sales } } }));
     const resv = (await tx.reservation.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((r) => r.id);
     await tx.reservationChecklistItem.deleteMany({ where: { tenantId: tid, reservationId: { in: resv } } });
+    // Fase 6b (migración 0023, puede no estar aplicada): detalle, personal, consumo de kits y devoluciones de las reservas de ejemplo
+    if (await tableExists("ReservationLine", tx as never)) {
+      for (const m of ["reservationLine", "reservationStaff", "reservationKitUse", "refund"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, reservationId: { in: resv } } });
+    }
     n(await tx.reservation.deleteMany({ where: { tenantId: tid, id: { in: resv } } }));
     n(await tx.playgroundSession.deleteMany({ where: { tenantId: tid, id: { in: sessions } } }));
     n(await tx.daycareAttendance.deleteMany({ where: { tenantId: tid, childId: kids } }));

@@ -1,3 +1,4 @@
+import { refundsBetween } from "@/lib/reservations/events";
 import "server-only";
 import { db } from "@/lib/db";
 import { limaDate } from "@/lib/utils/date";
@@ -13,7 +14,7 @@ import type { ExpenseCategory, ExpenseSource } from "@/lib/expenses/pure";
  */
 export type Report = {
   from: string; to: string; granularity: Granularity;
-  income: { totalCents: number; salesCount: number; discountsCents: number; byKind: Record<string, number>; byMethod: { cash: number; yapePlin: number; card: number; transfer: number } };
+  income: { totalCents: number; salesCount: number; discountsCents: number; /** devoluciones de adelantos ya descontadas de totalCents (Fase 6b) */ refundsCents: number; byKind: Record<string, number>; byMethod: { cash: number; yapePlin: number; card: number; transfer: number } };
   expenses: { totalCents: number; count: number; byCategory: Record<ExpenseCategory, number>; bySource: Record<ExpenseSource, number> };
   profitCents: number; marginBp: number | null; periods: Period[]; receivableCents: number;
 };
@@ -21,10 +22,11 @@ export type Report = {
 export async function getReport(tenantId: string, from: string, to: string, granularity: Granularity): Promise<Report> {
   const bad = validateRange(from, to); if (bad) throw new Error(bad);
   const { start, end } = rangeBounds(from, to);
-  const [sales, expenses, receivable] = await Promise.all([
+  const [sales, expenses, receivable, refunds] = await Promise.all([
     db.sale.findMany({ where: { tenantId, createdAt: { gte: start, lte: end } }, select: { createdAt: true, kind: true, totalCents: true, cashCents: true, yapePlinCents: true, cardCents: true, transferCents: true, discountCents: true }, take: 200_000 }),
     db.expense.findMany({ where: { tenantId, voidedAt: null, expenseDate: { gte: from, lte: to } }, select: { expenseDate: true, category: true, source: true, amountCents: true } }),
     db.daycareInvoice.aggregate({ where: { tenantId, status: "PENDING" }, _sum: { amountCents: true } }),
+    refundsBetween(tenantId, start, end),
   ]);
   const byKind: Record<string, number> = {}; const m = { cash: 0, yapePlin: 0, card: 0, transfer: 0 };
   const byDay = new Map<string, { i: number; e: number }>(); const slot = (d: string) => { let v = byDay.get(d); if (!v) byDay.set(d, (v = { i: 0, e: 0 })); return v; };
@@ -34,6 +36,10 @@ export async function getReport(tenantId: string, from: string, to: string, gran
     m.cash += s.cashCents; m.yapePlin += s.yapePlinCents; m.card += s.cardCents; m.transfer += s.transferCents;
     slot(limaDate(s.createdAt)).i += s.totalCents;
   }
+  // Las devoluciones de adelantos restan: lo devuelto no es ingreso (ni del total, ni de su método de pago, ni de su día)
+  income -= refunds.totalCents; if (refunds.totalCents > 0) byKind.RESERVATION_PAYMENT = (byKind.RESERVATION_PAYMENT ?? 0) - refunds.totalCents;
+  m.cash -= refunds.byMethod.cash; m.yapePlin -= refunds.byMethod.yapePlin; m.card -= refunds.byMethod.card; m.transfer -= refunds.byMethod.transfer;
+  for (const [day, cents] of refunds.byDay) slot(day).i -= cents;
   const byCategory = { OPERATING_SUPPLIES: 0, PERSONNEL: 0, RENT_UTILITIES: 0, MARKETING_MISC: 0 } as Record<ExpenseCategory, number>;
   const bySource = { CASH_DRAWER: 0, CASH_OTHER: 0, YAPE_PLIN: 0, CARD: 0, TRANSFER: 0 } as Record<ExpenseSource, number>;
   let spent = 0;
@@ -41,7 +47,7 @@ export async function getReport(tenantId: string, from: string, to: string, gran
   const periods = buildPeriods([...byDay].map(([day, v]) => ({ day, incomeCents: v.i, expenseCents: v.e })), from, to, granularity);
   const profit = income - spent;
   return {
-    from, to, granularity, income: { totalCents: income, salesCount: sales.length, discountsCents: discounts, byKind, byMethod: m },
+    from, to, granularity, income: { totalCents: income, salesCount: sales.length, discountsCents: discounts, refundsCents: refunds.totalCents, byKind, byMethod: m },
     expenses: { totalCents: spent, count: expenses.length, byCategory, bySource }, profitCents: profit, marginBp: marginBp(income, profit), periods,
     receivableCents: receivable._sum.amountCents ?? 0,
   };

@@ -283,6 +283,12 @@ model Tenant {
   pickupValidities       AuthorizedPickupValidity[]
   incidentDetails        IncidentDetail[]
   incidentRevisions      IncidentRevision[]
+  eventPackages          EventPackage[]
+  eventExtras            EventExtra[]
+  reservationLines       ReservationLine[]
+  reservationStaff       ReservationStaff[]
+  reservationKitUses     ReservationKitUse[]
+  refunds                Refund[]
 }
 
 model User {
@@ -885,6 +891,9 @@ model Reservation {
   updatedAt            DateTime                   @updatedAt
   tenant               Tenant                     @relation(fields: [tenantId], references: [id])
   checklist            ReservationChecklistItem[]
+  lines                ReservationLine[]
+  staff                ReservationStaff[]
+  kitUses              ReservationKitUse[]
 
   @@unique([tenantId, id])
   @@index([tenantId, date])
@@ -1710,4 +1719,120 @@ model IncidentRevision {
   createdAt           DateTime @default(now())
 
   @@index([tenantId, kind, incidentId])
+}
+
+// ===== Fase 6b: eventos y shows =====
+// Todo en tablas NUEVAS (no se añaden columnas a Reservation): las reservas anteriores siguen funcionando con su total guardado y el código nuevo
+// funciona antes de aplicar la migración 0023. Los importes son siempre céntimos enteros.
+
+// Catálogo de paquetes (cumpleaños, eventos…). advanceBp = adelanto sugerido en puntos básicos del total (5000 = 50 %; 0 = sin adelanto sugerido).
+model EventPackage {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  name            String
+  serviceType     String
+  basePriceCents  Int
+  durationMinutes Int      @default(120)
+  includedGuests  Int      @default(0)
+  advanceBp       Int      @default(0)
+  checklist       Json?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, isActive])
+}
+
+// Extras y kits de show. unit: FIXED (precio por unidad), PER_GUEST (por invitado) o PER_HOUR (por hora). kit = insumos del inventario que consume
+// cada unidad: [{ "productId": "...", "quantity": 2 }].
+model EventExtra {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  name       String
+  priceCents Int
+  unit       String   @default("FIXED")
+  kit        Json?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId, isActive])
+}
+
+// Detalle de lo que se cobra en una reserva (con el nombre y el precio de ese momento: cambiar el catálogo no altera reservas existentes).
+// quantity = baseQuantity × (1 | invitados | horas según unit); totalCents = quantity × unitPriceCents (CHECK). Sin líneas, manda Reservation.totalAmountCents.
+model ReservationLine {
+  id             String      @id @default(cuid())
+  tenantId       String
+  tenant         Tenant      @relation(fields: [tenantId], references: [id])
+  reservationId  String
+  reservation    Reservation @relation(fields: [tenantId, reservationId], references: [tenantId, id])
+  kind           String
+  refId          String?
+  name           String
+  unit           String      @default("FIXED")
+  baseQuantity   Int         @default(1)
+  quantity       Int         @default(1)
+  unitPriceCents Int
+  totalCents     Int
+  kit            Json?
+  createdAt      DateTime    @default(now())
+
+  @@index([tenantId, reservationId])
+}
+
+// Personal asignado al evento (se valida en servidor que sea del mismo establecimiento).
+model ReservationStaff {
+  id            String      @id @default(cuid())
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id])
+  reservationId String
+  reservation   Reservation @relation(fields: [tenantId, reservationId], references: [tenantId, id])
+  userId        String
+  label         String?
+  createdAt     DateTime    @default(now())
+
+  @@unique([tenantId, reservationId, userId])
+}
+
+// Consumo de insumos de un kit al completar la reserva: una fila por línea e insumo (única: no se descuenta dos veces). shortage = faltante de stock.
+model ReservationKitUse {
+  id              String      @id @default(cuid())
+  tenantId        String
+  tenant          Tenant      @relation(fields: [tenantId], references: [id])
+  reservationId   String
+  reservation     Reservation @relation(fields: [tenantId, reservationId], references: [tenantId, id])
+  lineId          String
+  productId       String
+  quantity        Int
+  shortage        Int         @default(0)
+  stockMovementId String?
+  createdAt       DateTime    @default(now())
+
+  @@unique([tenantId, lineId, productId])
+  @@index([tenantId, reservationId])
+}
+
+// Devolución de un adelanto o abono de una reserva. Solo de lo cobrado SIN comprobante electrónico (con comprobante corresponde una nota de crédito).
+// Inmutable. Una devolución en EFECTIVO sale del cajón del turno abierto (cashRefundsCents).
+model Refund {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  tenant                Tenant   @relation(fields: [tenantId], references: [id])
+  reservationId         String
+  amountCents           Int
+  method                String
+  reason                String
+  cashRegisterSessionId String
+  idempotencyKey        String?
+  createdById           String
+  createdAt             DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, reservationId])
+  @@index([tenantId, createdAt])
 }

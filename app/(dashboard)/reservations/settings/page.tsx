@@ -23,7 +23,7 @@ export default async function ReservationSettingsPage({ searchParams }: { search
   const sel = "h-9 rounded-md border border-input bg-background px-3 text-sm";
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Espacios y bloqueos</h1><Link href="/reservations" className="underline">← Calendario</Link></div>
+      <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Espacios y bloqueos</h1><span className="flex gap-3 text-sm"><Link href="/reservations/catalog" className="underline">Catálogo de paquetes y extras</Link><Link href="/reservations" className="underline">← Calendario</Link></span></div>
       <ErrorBanner message={e} />
       <section className="space-y-2">
         <h2 className="font-semibold">Espacios (salas de cumpleaños, salones de eventos)</h2>

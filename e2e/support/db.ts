@@ -16,7 +16,7 @@ export const client = () => {
 const now = () => new Date().toISOString();
 
 type Cred = { email: string; password: string };
-export type Seed = { tag: string; tenantName: string; planName: string; ludTenantName: string; autoTenantName: string; auto: Cred; autoAdmin: Cred; owner: Cred; victim: Cred; idle: Cred; sa: Cred; teacher: Cred; reception: Cred; lud: Cred; startedAt: string };
+export type Seed = { tag: string; tenantName: string; planName: string; ludTenantName: string; autoTenantName: string; auto: Cred; autoAdmin: Cred; evTenantName: string; ev: Cred; evRecep: Cred; owner: Cred; victim: Cred; idle: Cred; sa: Cred; teacher: Cred; reception: Cred; lud: Cred; startedAt: string };
 // Módulos del establecimiento principal de prueba: todo MENOS WhatsApp, Automatizaciones y SUNAT (así se prueba también lo que no se contrata)
 const MAIN_MODULES = MODULE_KEYS.filter((m) => !["WHATSAPP", "AUTOMATIONS", "SUNAT"].includes(m));
 // Plantilla «Solo ludoteca» (espejo de lib/plans/templates.ts; una prueba de navegador comprueba lo que ve este cliente)
@@ -29,7 +29,9 @@ export async function seed(tag: string): Promise<Seed> {
   const ludTenantName = `${tag} Ludoteca`, ludPlanId = randomUUID(), ludTenantId = randomUUID();
   const autoTenantName = `${tag} Automatizaciones`, autoPlanId = randomUUID(), autoTenantId = randomUUID();
   const AUTO_MODULES = [...MAIN_MODULES, "WHATSAPP", "AUTOMATIONS"];
-  const s: Seed = { tag, tenantName, planName, ludTenantName, autoTenantName, startedAt: now(),
+  const evTenantName = `${tag} Eventos`, evPlanId = randomUUID(), evTenantId = randomUUID();
+  const s: Seed = { tag, tenantName, planName, ludTenantName, autoTenantName, evTenantName, startedAt: now(),
+    ev: { email: `${tag}-ev@example.test`, password: pw("evo") }, evRecep: { email: `${tag}-evrec@example.test`, password: pw("evr") },
     auto: { email: `${tag}-auto@example.test`, password: pw("aut") }, autoAdmin: { email: `${tag}-autoadm@example.test`, password: pw("aad") },
     owner: { email: `${tag}-owner@example.test`, password: pw("own") }, victim: { email: `${tag}-victim@example.test`, password: pw("vic") },
     idle: { email: `${tag}-idle@example.test`, password: pw("idl") }, sa: { email: `${tag}-sa@example.test`, password: pw("sa") },
@@ -42,6 +44,9 @@ export async function seed(tag: string): Promise<Seed> {
   // Tercer establecimiento: con WhatsApp y Automatizaciones (Fase 5), sin WhatsApp configurado todavía
   await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [autoPlanId, `${tag}-plan-auto`, JSON.stringify(AUTO_MODULES), 5, 0, now()] });
   await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [autoTenantId, autoTenantName, "ludoteca", "ACTIVE", autoPlanId, JSON.stringify(AUTO_MODULES), now(), now()] });
+  // Cuarto establecimiento: eventos y shows (Fase 6b), con su propia caja y espacios, para no interferir con los demás
+  await c.execute({ sql: `INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES (?,?,?,?,?,?)`, args: [evPlanId, `${tag}-plan-ev`, JSON.stringify(MAIN_MODULES), 5, 0, now()] });
+  await c.execute({ sql: `INSERT INTO "Tenant" ("id","name","businessType","status","planId","modules","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [evTenantId, evTenantName, "eventos", "ACTIVE", evPlanId, JSON.stringify(MAIN_MODULES), now(), now()] });
   const user = async (email: string, name: string, role: string, tenant: string | null, password: string, must: number) =>
     c.execute({ sql: `INSERT INTO "User" ("id","tenantId","email","name","passwordHash","role","mustChangePassword","isActive","failedLogins","sessionVersion","createdAt","updatedAt") VALUES (?,?,?,?,?,?,?,1,0,0,?,?)`, args: [randomUUID(), tenant, email, name, await hash(password), role, must, now(), now()] });
   await user(s.owner.email, "Dueña E2E", "OWNER", tenantId, s.owner.password, 1);
@@ -52,6 +57,8 @@ export async function seed(tag: string): Promise<Seed> {
   await user(s.lud.email, "Dueña Ludoteca E2E", "OWNER", ludTenantId, s.lud.password, 0);
   await user(s.auto.email, "Dueña Automatizaciones E2E", "OWNER", autoTenantId, s.auto.password, 0);
   await user(s.autoAdmin.email, "Admin Automatizaciones E2E", "ADMIN", autoTenantId, s.autoAdmin.password, 0);
+  await user(s.ev.email, "Dueña Eventos E2E", "OWNER", evTenantId, s.ev.password, 0);
+  await user(s.evRecep.email, "Recepción Eventos E2E", "RECEPTION", evTenantId, s.evRecep.password, 0);
   await user(s.sa.email, "SuperAdmin E2E", "SUPERADMIN", null, s.sa.password, 0);
   c.close();
   return s;
@@ -159,5 +166,19 @@ export async function seedPickupScenario(tag: string) {
     { sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") VALUES (?,?,?,?)`, args: [id(), tenantId, 0, owner] },
   ];
   await c.batch(stmts, "write");
+  c.close();
+}
+
+/** Fase 6b: espacios, un insumo con stock y la caja abierta del establecimiento «Eventos». */
+export async function seedEventsScenario(tag: string) {
+  const c = client(), at = now();
+  const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  const owner = String((await c.execute({ sql: `SELECT "id" FROM "User" WHERE "email" = ?`, args: [`${tag}-ev@example.test`] })).rows[0]!.id);
+  await c.batch([
+    { sql: `INSERT INTO "ReservationSpace" ("id","tenantId","name","capacity","isActive","createdAt") VALUES (?,?,?,?,1,?)`, args: [randomUUID(), tenantId, "Salón E2E", 40, at] },
+    { sql: `INSERT INTO "ReservationSpace" ("id","tenantId","name","capacity","isActive","createdAt") VALUES (?,?,?,?,1,?)`, args: [randomUUID(), tenantId, "Sala chica E2E", 15, at] },
+    { sql: `INSERT INTO "Product" ("id","tenantId","name","sku","stock","priceCents","isActive","createdAt","updatedAt") VALUES (?,?,?,?,?,?,1,?,?)`, args: [randomUUID(), tenantId, "Globos E2E", `${tag}-GLO`.slice(0, 40), 100, 100, at, at] },
+    { sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") VALUES (?,?,?,?)`, args: [randomUUID(), tenantId, 100000, owner] },
+  ], "write");
   c.close();
 }

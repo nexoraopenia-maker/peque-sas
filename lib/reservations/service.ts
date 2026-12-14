@@ -1,7 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
-import { BillingError, retryBusy } from "@/lib/billing/service";
+import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
+import { consumeKits, lineRows } from "./events";
+import type { PricedLine } from "./pricing";
 import { isDate, isTime } from "./calendar";
 import { limaDate, limaMinutesOfDay } from "@/lib/utils/date";
 import { canTransition, needsSpace, type ReservationService } from "./status";
@@ -15,6 +17,8 @@ export type NewReservation = {
   tenantId: string; userId: string; serviceType: ReservationService; childId?: string | null; spaceId?: string | null;
   contactName: string; contactPhone?: string; date: string; startTime: string; endTime: string; attendees: number;
   packageName?: string; details?: string; notes?: string; totalAmountCents: number; advanceRequiredCents: number;
+  /** Fase 6b: detalle cobrado y tareas de preparación; se guardan en la MISMA transacción que la reserva (solo con la migración 0023) */
+  lines?: PricedLine[]; checklist?: string[];
 };
 
 const hhmmNow = () => { const m = limaMinutesOfDay(new Date()); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
@@ -86,20 +90,25 @@ export async function createReservation(i: NewReservation): Promise<string> {
   let affected: number;
 
   if (needsSpace(i.serviceType)) {
-    affected = await retryBusy(() => db.$executeRaw`
+    affected = await retryBusy(() => db.$transaction(async (tx: Tx) => {
+      const n = await tx.$executeRaw`
       INSERT INTO "Reservation" ("id","tenantId","serviceType","childId","spaceId","contactName","contactPhone","date","startTime","endTime","attendees","status",
         "packageName","details","notes","totalAmountCents","advanceRequiredCents","advancePaidCents","createdById","createdAt","updatedAt")
       SELECT ${rid}, ${tid}, ${svc}, ${child}, ${space}, ${cname}, ${phone}, ${date}, ${st}, ${en}, ${att}, 'PENDING', ${pkg}, ${det}, ${notes}, ${total}, ${req}, 0, ${uid}, ${ts}, ${ts}
       WHERE NOT EXISTS (SELECT 1 FROM "Reservation" WHERE "tenantId" = ${tid} AND "spaceId" = ${space} AND "date" = ${date}
                           AND "status" IN ('PENDING','CONFIRMED') AND "startTime" < ${en} AND "endTime" > ${st})
         AND NOT EXISTS (SELECT 1 FROM "ScheduleBlock" WHERE "tenantId" = ${tid} AND "date" = ${date} AND "startTime" < ${en} AND "endTime" > ${st}
-                          AND ("spaceId" IS NULL OR "spaceId" = ${space}))`);
+                          AND ("spaceId" IS NULL OR "spaceId" = ${space}))`;
+      if (n === 1) await attach(tx, i, id);
+      return n;
+    }));
   } else {
     const svcPool = i.serviceType as "LUDOTECA" | "GUARDERIA";
     const capacity = await poolCapacity(i.tenantId, svcPool);
     const today = limaDate();
     const nowFlag = svcPool === "LUDOTECA" && date === today && st <= hhmmNow() && hhmmNow() < en ? 1 : 0;
-    affected = await retryBusy(() => db.$executeRaw`
+    affected = await retryBusy(() => db.$transaction(async (tx: Tx) => {
+      const n = await tx.$executeRaw`
       INSERT INTO "Reservation" ("id","tenantId","serviceType","childId","spaceId","contactName","contactPhone","date","startTime","endTime","attendees","status",
         "packageName","details","notes","totalAmountCents","advanceRequiredCents","advancePaidCents","createdById","createdAt","updatedAt")
       SELECT ${rid}, ${tid}, ${svc}, ${child}, NULL, ${cname}, ${phone}, ${date}, ${st}, ${en}, ${att}, 'PENDING', ${pkg}, ${det}, ${notes}, ${total}, ${req}, 0, ${uid}, ${ts}, ${ts}
@@ -107,10 +116,19 @@ export async function createReservation(i: NewReservation): Promise<string> {
                 AND "status" IN ('PENDING','CONFIRMED') AND "startTime" < ${en} AND "endTime" > ${st})
             + (CASE WHEN ${nowFlag} = 1 THEN (SELECT COUNT(*) FROM "PlaygroundSession" WHERE "tenantId" = ${tid} AND "status" = 'OPEN') ELSE 0 END)
             + ${att} <= ${capacity}
-        AND NOT EXISTS (SELECT 1 FROM "ScheduleBlock" WHERE "tenantId" = ${tid} AND "date" = ${date} AND "startTime" < ${en} AND "endTime" > ${st} AND "spaceId" IS NULL)`);
+        AND NOT EXISTS (SELECT 1 FROM "ScheduleBlock" WHERE "tenantId" = ${tid} AND "date" = ${date} AND "startTime" < ${en} AND "endTime" > ${st} AND "spaceId" IS NULL)`;
+      if (n === 1) await attach(tx, i, id);
+      return n;
+    }));
   }
   if (affected !== 1) throw new BillingError(await explain({ ...i, spaceId }));
   return id;
+}
+
+/** Detalle y tareas de preparación de la reserva recién creada (misma transacción: o queda todo o no queda nada). */
+async function attach(tx: Tx, i: NewReservation, reservationId: string) {
+  if (i.lines?.length) await tx.reservationLine.createMany({ data: lineRows(i.tenantId, reservationId, i.lines) });
+  if (i.checklist?.length) await tx.reservationChecklistItem.createMany({ data: i.checklist.map((label) => ({ tenantId: i.tenantId, reservationId, label })) });
 }
 
 async function transition(tenantId: string, id: string, to: "CONFIRMED" | "CANCELLED" | "NO_SHOW" | "COMPLETED", extraWhere: Record<string, unknown> = {}) {
@@ -131,7 +149,7 @@ export async function cancelReservation(tenantId: string, id: string, retainAdva
   const r = await db.reservation.findFirst({ where: { id, tenantId } });
   if (!r) throw new BillingError("Reserva no encontrada");
   if (r.advancePaidCents > 0 && !retainAdvance) {
-    throw new BillingError("Tiene un adelanto cobrado: confirma que no se devuelve (las devoluciones aún no están disponibles)");
+    throw new BillingError("Tiene un adelanto cobrado: devuélvelo primero o confirma que no se devuelve (se retiene)");
   }
   const { count } = await transition(tenantId, id, "CANCELLED");
   if (count !== 1) throw new BillingError("La reserva cambió de estado");
@@ -142,13 +160,21 @@ export const markNoShow = async (tenantId: string, id: string) => {
   if (count !== 1) throw new BillingError("La reserva cambió de estado");
 };
 
-/** Solo se completa con el saldo en cero (la condición va en el UPDATE para evitar carreras con un cobro). */
-export async function completeReservation(tenantId: string, id: string) {
-  const r = await db.reservation.findFirst({ where: { id, tenantId } });
-  if (!r) throw new BillingError("Reserva no encontrada");
-  if (r.advancePaidCents !== r.totalAmountCents) throw new BillingError("Hay saldo pendiente: liquídalo antes de completar la reserva");
-  const { count } = await transition(tenantId, id, "COMPLETED", { advancePaidCents: r.totalAmountCents });
-  if (count !== 1) throw new BillingError("La reserva cambió: revisa el saldo");
+/**
+ * Solo se completa con el saldo en cero (la condición va en el UPDATE para evitar carreras con un cobro). Al completar se descuentan del inventario
+ * los insumos de los kits (migración 0023), en la MISMA transacción: si algo falla, la reserva no queda completada a medias. Devuelve los faltantes.
+ */
+export async function completeReservation(tenantId: string, id: string, userId?: string): Promise<{ shortages: string[] }> {
+  return retryBusy(() => db.$transaction(async (tx: Tx) => {
+    const r = await tx.reservation.findFirst({ where: { id, tenantId } });
+    if (!r) throw new BillingError("Reserva no encontrada");
+    if (r.advancePaidCents !== r.totalAmountCents) throw new BillingError("Hay saldo pendiente: liquídalo antes de completar la reserva");
+    if (!canTransition(r.status, "COMPLETED")) throw new BillingError("Transición de estado no permitida");
+    const res = await tx.reservation.updateMany({ where: { id, tenantId, status: r.status, advancePaidCents: r.totalAmountCents, totalAmountCents: r.totalAmountCents }, data: { status: "COMPLETED" } });
+    if (res.count !== 1) throw new BillingError("La reserva cambió: revisa el saldo");
+    const kits = userId ? await consumeKits(tx, tenantId, userId, id, r.date) : { shortages: [] as string[] };
+    return { shortages: kits.shortages };
+  }));
 }
 
 export async function markReminderSent(tenantId: string, userId: string, id: string) {

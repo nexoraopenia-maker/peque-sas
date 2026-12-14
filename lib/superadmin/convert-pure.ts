@@ -20,7 +20,7 @@ export const PURGE_COVERAGE: Record<string, string[]> = {
   Product: ["StockMovement", "PlaygroundConsumption"],
   PlaygroundSession: ["PlaygroundConsumption", "PlaygroundExtension"],
   Enrollment: ["DaycareAttendance", "DaycareInvoice"],
-  Reservation: ["ReservationChecklistItem"],
+  Reservation: ["ReservationChecklistItem", "ReservationLine", "ReservationStaff", "ReservationKitUse"],
   Sale: ["SaleItem"],
 };
 export type PurgeCounts = { families: number; children: number; products: number; staff: number; activity: number };
