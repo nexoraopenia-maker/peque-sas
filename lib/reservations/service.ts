@@ -1,6 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
+import { tableExists } from "@/lib/db/schema";
+import { eventAccountBlocker } from "@/lib/accounts/tx";
 import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
 import { consumeKits, lineRows } from "./events";
 import type { PricedLine } from "./pricing";
@@ -151,6 +153,7 @@ export async function cancelReservation(tenantId: string, id: string, retainAdva
   if (r.advancePaidCents > 0 && !retainAdvance) {
     throw new BillingError("Tiene un adelanto cobrado: devuélvelo primero o confirma que no se devuelve (se retiene)");
   }
+  if (await tableExists("Account")) { const b = await eventAccountBlocker(db, tenantId, id); if (b) throw new BillingError(b); }
   const { count } = await transition(tenantId, id, "CANCELLED");
   if (count !== 1) throw new BillingError("La reserva cambió de estado");
 }
@@ -168,6 +171,7 @@ export async function completeReservation(tenantId: string, id: string, userId?:
   return retryBusy(() => db.$transaction(async (tx: Tx) => {
     const r = await tx.reservation.findFirst({ where: { id, tenantId } });
     if (!r) throw new BillingError("Reserva no encontrada");
+    if (await tableExists("Account", tx as never)) { const b = await eventAccountBlocker(tx, tenantId, id); if (b) throw new BillingError(b); }
     if (r.advancePaidCents !== r.totalAmountCents) throw new BillingError("Hay saldo pendiente: liquídalo antes de completar la reserva");
     if (!canTransition(r.status, "COMPLETED")) throw new BillingError("Transición de estado no permitida");
     const res = await tx.reservation.updateMany({ where: { id, tenantId, status: r.status, advancePaidCents: r.totalAmountCents, totalAmountCents: r.totalAmountCents }, data: { status: "COMPLETED" } });

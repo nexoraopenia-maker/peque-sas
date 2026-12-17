@@ -6,6 +6,7 @@ import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
 import { limaDate, limaMinutesOfDay } from "@/lib/utils/date";
 import { reverseRefundedPoints } from "@/lib/marketing/loyalty";
 import { isDate, isTime } from "./calendar";
+import { groupForReservation, type GroupedLine } from "@/lib/accounts/pure";
 import { needsSpace, type ReservationService } from "./status";
 import {
   MAX_LINES, advanceFor, isUnit, kitNeeds, minutesBetween, parseChecklist, parseKit, priceLine, refundableCents, totalChangeError, totalOf,
@@ -188,6 +189,23 @@ export async function addCustomLine(tenantId: string, reservationId: string, nam
     await tx.reservationLine.create({ data: lineRows(tenantId, reservationId, [priceLine({ kind: "CUSTOM", name: n, unit: "FIXED", baseQuantity: 1, unitPriceCents: amountCents, attendees: r.attendees, durationMinutes: duration(r) })])[0]! });
     return writeTotals(tx, r);
   }));
+}
+
+/**
+ * Consolida en la reserva (dentro de la transacción del llamador) los consumos de su cuenta: una línea «Consumo: …» por concepto y precio
+ * (si no caben en el máximo de líneas, el resto se junta en una sola). El total y el adelanto sugerido se recalculan. Solo reservas abiertas.
+ */
+export async function appendConsumptionTx(tx: Tx, tenantId: string, reservationId: string, consumed: GroupedLine[]) {
+  const r = await openReservation(tx, tenantId, reservationId);
+  if (consumed.length === 0) return { total: r.totalAmountCents, lines: 0 };
+  await ensureBaseLine(tx, r);
+  const used = await tx.reservationLine.count({ where: { tenantId, reservationId } });
+  const groups = groupForReservation(consumed, Math.max(1, MAX_LINES - used));
+  for (const g of groups) {
+    await tx.reservationLine.create({ data: { tenantId, reservationId, kind: "CUSTOM", name: (g.description.startsWith("Consumos adicionales") ? g.description : `Consumo: ${g.description}`).slice(0, 120), unit: "FIXED", baseQuantity: g.quantity, quantity: g.quantity, unitPriceCents: g.unitPriceCents, totalCents: g.totalCents } });
+  }
+  const t = await writeTotals(tx, r);
+  return { total: t.total, lines: groups.length };
 }
 
 export async function removeLine(tenantId: string, reservationId: string, lineId: string) {

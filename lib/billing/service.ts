@@ -9,6 +9,11 @@ import { tenantHasModule } from "@/lib/plans/modules";
 import { baseRateDescription } from "@/lib/playground/extend-pure";
 import { recordPickupEvent } from "@/lib/safety/events";
 import { extendedMinutesFor } from "@/lib/playground/extension-read";
+import { takeStock } from "@/lib/inventory/take";
+import { tableExists } from "@/lib/db/schema";
+import { getTimeSettings } from "@/lib/playground/settings";
+import { closeAccountTx, liveLinesTx, sessionAccountTx, addLineTx, sessionChargeItems } from "@/lib/accounts/tx";
+import { chargedCents } from "@/lib/accounts/pure";
 
 
 /**
@@ -44,7 +49,7 @@ export async function retryBusy<T>(fn: () => Promise<T>, attempts = 12): Promise
     }
   }
 }
-const transact = <T>(fn: (tx: Tx) => Promise<T>) => retryBusy(() => db.$transaction(fn, TX));
+export const transact = <T>(fn: (tx: Tx) => Promise<T>) => retryBusy(() => db.$transaction(fn, TX));
 const isUnique = (e: unknown) => /UNIQUE|constraint/i.test(e instanceof Error ? e.message : "");
 
 export type Payment = { first: Method; firstAmountCents: number | null; second?: Method | null };
@@ -164,13 +169,6 @@ function splitFor(total: number, pay: Payment): Split {
   return s;
 }
 
-async function takeStock(tx: Tx, tenantId: string, userId: string, productId: string, quantity: number, reason: string) {
-  const r = await tx.product.updateMany({ where: { id: productId, tenantId, isActive: true, stock: { gte: quantity } }, data: { stock: { decrement: quantity } } });
-  if (r.count !== 1) throw new BillingError("Stock insuficiente");
-  const after = await tx.product.findFirstOrThrow({ where: { id: productId, tenantId } });
-  await tx.stockMovement.create({ data: { tenantId, productId, type: "OUT", quantity, stockAfter: after.stock, reason, createdById: userId } });
-}
-
 async function creditPrepaid(tx: Tx, p: { tenantId: string; userId: string; childId: string; minutes: number; type: "PURCHASE" | "CONSUME"; packageId?: string; saleId?: string; playgroundSessionId?: string }) {
   if (!Number.isSafeInteger(p.minutes) || p.minutes <= 0) throw new BillingError("Minutos inválidos");
   const delta = p.type === "PURCHASE" ? p.minutes : -p.minutes;
@@ -258,9 +256,15 @@ export async function posSale(i: { tenantId: string; userId: string; lines: { pr
 }
 
 // ---------- Ludoteca ----------
-export async function addConsumption(i: { tenantId: string; userId: string; sessionId: string; productId: string; quantity: number }) {
+export async function addConsumption(i: { tenantId: string; userId: string; sessionId: string; productId: string; quantity: number; idempotencyKey?: string }) {
   if (!Number.isSafeInteger(i.quantity) || i.quantity <= 0) throw new BillingError("Cantidad inválida");
   return transact(async (tx) => {
+    // Con la migración 0025 el consumo va a la cuenta de la sesión (se puede anular y se ve completa); sin ella, como siempre
+    if (await tableExists("Account", tx as never)) {
+      const account = await sessionAccountTx(tx, i.tenantId, i.userId, i.sessionId);
+      await addLineTx(tx, { tenantId: i.tenantId, userId: i.userId, account, input: { kind: "PRODUCT", productId: i.productId, quantity: i.quantity, idempotencyKey: i.idempotencyKey } });
+      return;
+    }
     const session = await tx.playgroundSession.findFirst({ where: { id: i.sessionId, tenantId: i.tenantId, status: "OPEN" } });
     const product = await tx.product.findFirst({ where: { id: i.productId, tenantId: i.tenantId, isActive: true } });
     if (!session || !product) throw new BillingError("Sesión abierta o producto no válidos");
@@ -269,8 +273,19 @@ export async function addConsumption(i: { tenantId: string; userId: string; sess
   });
 }
 
+/** Cargo libre (servicio o extra que no es del inventario) a la cuenta de una sesión abierta. */
+export async function addSessionExtra(i: { tenantId: string; userId: string; sessionId: string; description: string; unitPriceCents: number; quantity: number; idempotencyKey?: string }) {
+  return transact(async (tx) => {
+    if (!(await tableExists("Account", tx as never))) throw new BillingError("Falta aplicar la migración 0025 en la base de datos: los cargos libres aún no están disponibles");
+    const account = await sessionAccountTx(tx, i.tenantId, i.userId, i.sessionId);
+    return addLineTx(tx, { tenantId: i.tenantId, userId: i.userId, account, input: { kind: "EXTRA", description: i.description, unitPriceCents: i.unitPriceCents, quantity: i.quantity, idempotencyKey: i.idempotencyKey } });
+  });
+}
+
 export type PlaygroundQuote = {
   items: ItemInput[]; totalCents: number; prepaidMinutesUsed: number; prepaidBalance: number; extraMinutes: number;
+  /** cuenta de consumo de la sesión (migración 0025) y lo que aporta al total; null si aún no tiene cargos */
+  accountId?: string | null; accountCents?: number; graceMinutes?: number;
 };
 
 async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
@@ -280,15 +295,19 @@ async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
   const consumptions = await tx.playgroundConsumption.findMany({ where: { tenantId, sessionId } });
   const products = await tx.product.findMany({ where: { tenantId, id: { in: consumptions.map((c) => c.productId) } } });
   const name = new Map(products.map((p) => [p.id, p.name]));
-  const extra = extraMinutes(session, now);
+  const settings = await getTimeSettings(tenantId, tx as never);          // margen de gracia (0 si la migración 0025 no está o no se configuró)
+  const extra = extraMinutes(session, now, settings.graceMinutes);
   const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
   const extended = await extendedMinutesFor(tenantId, sessionId, tx as never);   // tolera que la migración 0018 aún no esté aplicada
   const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
   if (extra > 0) items.push({ kind: "EXTRA_MINUTES", description: `Minutos excedidos`, quantity: extra, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
   if (t.prepaidCreditCents > 0) items.push({ kind: "PREPAID_CREDIT", description: `Cuponera: ${t.prepaidMinutesUsed} min`, quantity: t.prepaidMinutesUsed, unitPriceCents: 0, totalCents: -t.prepaidCreditCents });
   for (const c of consumptions) items.push({ kind: "PRODUCT", description: name.get(c.productId) ?? "Producto", quantity: c.quantity, unitPriceCents: c.unitPriceCents, totalCents: c.quantity * c.unitPriceCents, productId: c.productId });
+  // Cuenta de consumo de la sesión (0025): sus cargos vigentes y cobrables se suman al detalle
+  const acct = (await tableExists("Account", tx as never)) ? await sessionChargeItems(tx, tenantId, sessionId) : null;
+  if (acct) items.push(...acct.items);
   const totalCents = items.reduce((n, x) => n + x.totalCents, 0);
-  return { session, child, quote: { items, totalCents, prepaidMinutesUsed: t.prepaidMinutesUsed, prepaidBalance: child.prepaidMinutes, extraMinutes: extra } satisfies PlaygroundQuote };
+  return { session, child, quote: { items, totalCents, prepaidMinutesUsed: t.prepaidMinutesUsed, prepaidBalance: child.prepaidMinutes, extraMinutes: extra, accountId: acct?.accountId ?? null, accountCents: acct?.totalCents ?? 0, graceMinutes: settings.graceMinutes } satisfies PlaygroundQuote };
 }
 
 /** Cotización de solo lectura (para mostrar el desglose antes de cobrar). */
@@ -317,10 +336,40 @@ export async function checkoutPlayground(i: {
       data: { status: "CLOSED", checkOutAt: now, amountCents: totalCents, pickedUpBy: i.pickup.name, pickupKind: i.pickup.kind, pickupRefId: i.pickup.refId, checkedOutById: i.userId },
     });
     if (r.count !== 1) throw new BillingError("La sesión ya estaba cerrada");
+    // La cuenta de consumo se cierra con el cobro (si cambió mientras se cobraba, se aborta TODO el cobro)
+    if (q.accountId) await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: q.accountId, saleId, expectedCents: q.accountCents ?? 0 });
     // Bitácora inmutable de retiros (migración 0022), en la MISMA transacción: no puede haber salida sin su registro ni al revés
     await recordPickupEvent({ tenantId: i.tenantId, childId: session.childId, source: "PLAYGROUND", refId: session.id, outcome: "RELEASED", personKind: i.pickup.kind === "GUARDIAN" ? "GUARDIAN" : "AUTHORIZED",
       personRefId: i.pickup.refId, personName: i.pickup.name, verification: i.pickup.verification ?? "NONE", recordedById: i.userId }, tx as never);
     return { saleId, totalCents, prepaidMinutesUsed: q.prepaidMinutesUsed };
+  });
+}
+
+// ---------- Cuentas de apoderado o grupo ----------
+/**
+ * Liquida una cuenta de apoderado/grupo en UNA venta (POS) con todos sus cargos vigentes. El inventario ya se descontó al cargar cada producto,
+ * así que aquí no se descuenta de nuevo. Cuenta y venta se cierran juntas; dos cobros simultáneos no cobran dos veces.
+ */
+export async function settleStandaloneAccount(i: { tenantId: string; userId: string; accountId: string; pay: Payment; idempotencyKey: string; promo?: PromoInput }) {
+  return transact(async (tx) => {
+    const acc = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, status: "OPEN", kind: { in: ["GUARDIAN", "GROUP"] } } });
+    if (!acc) throw new BillingError("Cuenta no encontrada o ya cerrada");
+    const lines = (await liveLinesTx(tx, i.tenantId, acc.id)).filter((l) => !l.included);
+    if (lines.length === 0) throw new BillingError("La cuenta no tiene cargos: ciérrala sin cobro");
+    const items: ItemInput[] = lines.map((l) => ({ kind: "PRODUCT", description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.totalCents, ...(l.productId ? { productId: l.productId } : {}) }));
+    const { saleId, totalCents } = await createSaleWithPromos(tx, { tenantId: i.tenantId, userId: i.userId, kind: "POS", pay: i.pay, items, childId: acc.childId ?? undefined, preferredGuardianId: acc.guardianId, idempotencyKey: i.idempotencyKey, promo: i.promo });
+    await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: acc.id, saleId, expectedCents: chargedCents(lines) });
+    return { saleId, totalCents };
+  });
+}
+
+/** Cierra sin cobro una cuenta de apoderado/grupo que no tiene cargos vigentes (por ejemplo, abierta por error o con todos los cargos anulados). */
+export async function closeEmptyAccount(i: { tenantId: string; userId: string; accountId: string }) {
+  return transact(async (tx) => {
+    const acc = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, status: "OPEN", kind: { in: ["GUARDIAN", "GROUP"] } } });
+    if (!acc) throw new BillingError("Cuenta no encontrada o ya cerrada");
+    if ((await liveLinesTx(tx, i.tenantId, acc.id)).some((l) => !l.included)) throw new BillingError("La cuenta tiene cargos: cóbrala o anula los cargos");
+    await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: acc.id, saleId: null, expectedCents: 0 });
   });
 }
 

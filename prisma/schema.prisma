@@ -291,6 +291,9 @@ model Tenant {
   refunds                Refund[]
   importBatches          ImportBatch[]
   importBatchItems       ImportBatchItem[]
+  playgroundSettings     PlaygroundSettings?
+  accounts               Account[]
+  accountLines           AccountLine[]
 }
 
 model User {
@@ -1880,4 +1883,71 @@ model ImportBatchItem {
   createdAt DateTime    @default(now())
 
   @@index([tenantId, batchId])
+}
+
+// ===== Fase 7: control de tiempo en recepción y cuentas de consumo =====
+// Todo en tablas NUEVAS (no se añaden columnas a Tenant, PlaygroundSession ni Reservation): el código nuevo funciona antes de aplicar la migración 0025.
+
+// Ajustes de ludoteca por establecimiento: ventana de aviso «por vencer», margen de gracia antes de cobrar excedente y sonido de alertas en recepción.
+model PlaygroundSettings {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  warningMinutes Int      @default(5)
+  graceMinutes   Int      @default(0)
+  soundEnabled   Boolean  @default(true)
+  updatedById    String?
+  updatedAt      DateTime @updatedAt
+}
+
+// Cuenta de consumo. SESSION: de una sesión de ludoteca (se liquida con la salida). GUARDIAN / GROUP: de un apoderado o grupo, se liquida sola.
+// EVENT: cuenta maestra de una reserva (cumpleaños/evento): sus consumos se consolidan en la reserva al cerrarla.
+// sessionId / reservationId / childId / guardianId se validan en servidor dentro del tenant (sin FK en BD, como Sale). Índices parciales únicos
+// (una cuenta por sesión y una por reserva) y CHECK de coherencia viven en la migración 0025.
+model Account {
+  id            String        @id @default(cuid())
+  tenantId      String
+  tenant        Tenant        @relation(fields: [tenantId], references: [id])
+  kind          String
+  label         String
+  sessionId     String?
+  reservationId String?
+  childId       String?
+  guardianId    String?
+  status        String        @default("OPEN")
+  saleId        String?
+  openedById    String
+  openedAt      DateTime      @default(now())
+  closedAt      DateTime?
+  closedById    String?
+  lines         AccountLine[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+}
+
+// Cargo de una cuenta. Inmutable salvo anularlo (voidedAt): el stock se descuenta al cargar y se devuelve al anular. included = incluido en el paquete
+// del evento (no se cobra, pero sí descuenta inventario).
+model AccountLine {
+  id             String    @id @default(cuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  accountId      String
+  account        Account   @relation(fields: [tenantId, accountId], references: [tenantId, id])
+  kind           String
+  productId      String?
+  description    String
+  quantity       Int
+  unitPriceCents Int
+  totalCents     Int
+  included       Boolean   @default(false)
+  idempotencyKey String?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  voidedAt       DateTime?
+  voidedById     String?
+  voidReason     String?
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, accountId])
 }

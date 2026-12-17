@@ -6,16 +6,19 @@ import { RateForm } from "./forms";
 import { QuickCheckIn } from "@/components/playground/quick-checkin";
 import { createPackageAction } from "@/actions/prepaid";
 import { formatSoles } from "@/lib/billing/money";
-import { ErrorBanner } from "@/components/dashboard/banner";
+import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
+import { getTimeSettings, settingsReady } from "@/lib/playground/settings";
+import { saveTimeSettingsAction } from "@/actions/playground";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
-export default async function PlaygroundPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
+export default async function PlaygroundPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
   await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("playground:use");
-  const { e } = await searchParams;
+  const { e, ok } = await searchParams;
   const tdb = tenantDb(tenantId);
+  const [timeSettings, settingsOk] = await Promise.all([getTimeSettings(tenantId), settingsReady()]);
   const [rates, packages] = await Promise.all([
     tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
     tdb.prepaidPackage.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
@@ -27,11 +30,25 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
         <Link href="/playground/live" className="underline">Ver en vivo →</Link>
       </div>
       <ErrorBanner message={e} />
+      <OkBanner message={ok} />
       <section className="space-y-2">
         <h2 className="font-semibold">Registrar ingreso</h2>
         <QuickCheckIn autoFocus canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
       </section>
       {hasPermission(user.role, "settings:limited") && <section className="space-y-2"><h2 className="font-semibold">Tarifas</h2><RateForm /></section>}
+      {hasPermission(user.role, "settings:limited") && (
+        <section className="space-y-2" data-testid="time-settings">
+          <h2 className="font-semibold">Alertas y tolerancia de tiempo</h2>
+          {!settingsOk && <p className="text-sm text-warning-fg">Falta aplicar la migración <b>0025</b>: mientras tanto rigen los valores de siempre (aviso a los 5 min, sin margen de gracia) y estos ajustes no se pueden guardar.</p>}
+          <form action={saveTimeSettingsAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
+            <Field label="Avisar cuando falten (min)"><Input name="warningMinutes" type="number" min="1" max="60" required defaultValue={timeSettings.warningMinutes} /></Field>
+            <Field label="Margen de gracia (min)"><Input name="graceMinutes" type="number" min="0" max="60" required defaultValue={timeSettings.graceMinutes} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="soundEnabled" defaultChecked={timeSettings.soundEnabled} /> Sonido de alerta en recepción</label>
+            <Button disabled={!settingsOk}>Guardar</Button>
+            <p className="text-xs text-muted-foreground sm:col-span-4">El margen de gracia son los minutos pasados del tiempo contratado que NO se cobran como excedente; después se cobra solo lo que supere el margen (sin saltos). Con 0 se cobra cada minuto iniciado, como siempre.</p>
+          </form>
+        </section>
+      )}
       <ul className="text-sm text-muted-foreground">
         {rates.map((r) => <li key={r.id}>{r.name}: {r.minutes} min · S/ {(r.priceCents / 100).toFixed(2)} · extra S/ {(r.extraMinuteCents / 100).toFixed(2)}/min</li>)}
       </ul>

@@ -106,3 +106,6 @@ Antes de desplegar el código de la rama, aplica **0018** (ampliaciones de tiemp
 
 ## 7. Lo que NO está verificado en producción real (declaración honesta)
 Emisión de comprobantes con Nubefact · cobros reales con Mercado Pago · envío/recepción real con Meta WhatsApp · respuestas reales del chatbot con la clave de Anthropic · comportamiento del plan Hobby/Pro de Vercel (límites de cron y de duración) · rendimiento bajo carga real. Todo lo anterior se probó con dobles/servidores locales que reproducen el contrato; hacen falta pruebas de aceptación con credenciales reales (demo/sandbox de cada proveedor) antes de cobrar a clientes.
+
+**Fase 7 — migración 0025 (`0025_time_accounts`, aditiva: 3 tablas nuevas, ninguna columna nueva).** Hasta aplicarla, los ajustes de tiempo, las cuentas de apoderado/grupo, los cargos libres y la cuenta del evento explican qué falta; el cobro de ludoteca, los consumos de siempre y las alertas siguen funcionando con los valores de siempre. Procedimiento habitual: ensayo sobre una copia de producción, `scripts/db-migrate.mjs` y comprobación de `/api/health` (25/25).
+

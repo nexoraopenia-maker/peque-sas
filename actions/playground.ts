@@ -22,6 +22,8 @@ import { searchChildIds } from "@/lib/search/children";
 import { isSearchable, nextBracelet } from "@/lib/search/pure";
 import { extendSession } from "@/lib/playground/extend";
 import { formatSoles } from "@/lib/billing/money";
+import { parseTimeRules } from "@/lib/playground/time";
+import { saveTimeSettings } from "@/lib/playground/settings";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -116,7 +118,7 @@ export async function addConsumptionAction(form: FormData) {
   const { user, tenantId } = await requirePermission("playground:use");
   const LIVE = "/playground/live";
   try {
-    await addConsumption({ tenantId, userId: user.id, sessionId: String(form.get("sessionId") ?? ""), productId: String(form.get("productId") ?? ""), quantity: Number(form.get("quantity")) });
+    await addConsumption({ tenantId, userId: user.id, sessionId: String(form.get("sessionId") ?? ""), productId: String(form.get("productId") ?? ""), quantity: Number(form.get("quantity")), idempotencyKey: String(form.get("key") ?? "").slice(0, 64) || undefined });
   } catch (e) {
     if (e instanceof BillingError) done(LIVE, e.message);
     throw e;
@@ -192,4 +194,21 @@ export async function extendSessionAction(form: FormData) {
     if (e instanceof BillingError) done(live, e.message);
     throw e;
   }
+}
+
+/** Ajustes de tiempo (ventana de aviso, margen de gracia, sonido). Solo propietario/administrador (settings:limited). */
+export async function saveTimeSettingsAction(form: FormData) {
+  await requireModule("PLAYGROUND");
+  const { user, tenantId } = await requirePermission("settings:limited");
+  const p = parseTimeRules({ warningMinutes: form.get("warningMinutes"), graceMinutes: form.get("graceMinutes") });
+  if (!p.ok) done("/playground", p.error);
+  try {
+    await saveTimeSettings(tenantId, user.id, p.rules, form.get("soundEnabled") === "on");
+  } catch (e) {
+    if (e instanceof Error && e.message === "MIGRATION_PENDING") done("/playground", "Falta aplicar la migración 0025 en la base de datos: los ajustes de tiempo aún no se pueden guardar");
+    throw e;
+  }
+  await audit({ tenantId, actorId: user.id, action: "playground.settings.update", entity: "PlaygroundSettings", entityId: tenantId, metadata: { ...p.rules, sound: form.get("soundEnabled") === "on" } });
+  revalidatePath("/playground"); revalidatePath("/playground/live");
+  doneOk("/playground", "Ajustes de tiempo guardados");
 }
