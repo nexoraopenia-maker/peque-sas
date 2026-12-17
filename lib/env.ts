@@ -29,6 +29,8 @@ export const serverEnvSchema = z.object({
   BILLING_MANUAL_INSTRUCTIONS: z.string().trim().max(500).optional(),
   // Correo transaccional (invitaciones de activación) con Resend
   RESEND_API_KEY: opt, EMAIL_FROM: opt,
+  // Almacenamiento de objetos S3 compatible (fotos del catálogo). Opcional: sin él las fotos quedan desactivadas y todo lo demás funciona
+  S3_ENDPOINT: z.url().optional(), S3_REGION: opt, S3_BUCKET: opt, S3_ACCESS_KEY_ID: opt, S3_SECRET_ACCESS_KEY: opt, S3_PATH_STYLE: z.enum(["0", "1"]).optional(),
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
@@ -58,6 +60,10 @@ export function validateEnv(source: Record<string, string | undefined> = process
     if (e.PAYMENT_PROVIDER === "NONE") warnings.push("PAYMENT_PROVIDER=NONE: solo se aceptan pagos manuales (Yape/Plin/transferencia confirmados por el SuperAdmin)");
     if (Boolean(e.RESEND_API_KEY) !== Boolean(e.EMAIL_FROM)) errors.push("RESEND_API_KEY y EMAIL_FROM deben definirse juntas (correo de invitaciones)");
     if (!e.RESEND_API_KEY) warnings.push("RESEND_API_KEY: sin correo configurado, las invitaciones se comparten solo como enlace (copiar/WhatsApp)");
+    const s3 = [e.S3_ENDPOINT, e.S3_BUCKET, e.S3_ACCESS_KEY_ID, e.S3_SECRET_ACCESS_KEY];
+    if (s3.some(Boolean) && !s3.every(Boolean)) errors.push("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID y S3_SECRET_ACCESS_KEY deben definirse juntas (fotos del catálogo)");
+    if (prod && e.S3_ENDPOINT && !e.S3_ENDPOINT.startsWith("https://")) errors.push("S3_ENDPOINT: en producción debe ser https");
+    if (!s3.some(Boolean)) warnings.push("S3_*: sin almacenamiento de objetos configurado, las fotos del catálogo quedan desactivadas");
     if (prod && !v("BILLING_MANUAL_INSTRUCTIONS")) warnings.push("BILLING_MANUAL_INSTRUCTIONS: define a qué número/cuenta deben pagar los establecimientos (Yape/Plin/transferencia)");
   }
   return { ok: errors.length === 0, errors, warnings };

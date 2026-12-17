@@ -38,8 +38,10 @@ run("Fase 8: caja, cuponeras y cobros (Turso remoto)", () => {
     await db.pickupEvent.deleteMany(w); await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.prepaidLedger.deleteMany(w);
     await db.accountLine.deleteMany(w); await db.account.deleteMany(w); await db.playgroundSettings.deleteMany(w);
     await db.playgroundConsumption.deleteMany(w); await db.playgroundSession.deleteMany(w); await db.playgroundRate.deleteMany(w);
-    await db.daycareInvoice.deleteMany(w); await db.enrollment.deleteMany(w); await db.stockMovement.deleteMany(w);
-    await db.product.deleteMany(w); await db.prepaidPackage.deleteMany(w); await db.cashRegisterSession.deleteMany(w);
+    await db.daycareInvoice.deleteMany(w); await db.enrollment.deleteMany(w);
+    for (const m of ["stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+    await db.stockMovement.deleteMany(w);
+        await db.product.deleteMany(w); await db.prepaidPackage.deleteMany(w); await db.cashRegisterSession.deleteMany(w);
     await db.auditLog.deleteMany(w); await db.child.deleteMany(w); await db.user.deleteMany(w);
     await db.tenant.deleteMany({ where: { id: { in: ids } } }); await db.plan.deleteMany({ where: { id: planId } });
   }, 120000);

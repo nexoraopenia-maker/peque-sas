@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { posProducts } from "@/lib/inventory/catalog";
 import { randomUUID } from "node:crypto";
 import { requirePermission } from "@/lib/rbac";
-import { tenantDb } from "@/lib/db/tenant";
 import { expectedCash, formatSoles } from "@/lib/billing/money";
 import { getOpenSession, sessionTotals } from "@/lib/billing/service";
 import { openCashAction, posSaleAction } from "@/actions/cash";
@@ -25,12 +25,11 @@ const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE:
 export default async function CashRegisterPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
   const { user, tenantId } = await requirePermission("cash:use");
   const { e, ok } = await searchParams;
-  const tdb = tenantDb(tenantId);
   const open = await getOpenSession(tenantId);
   const [totals, sales, products, history, users] = await Promise.all([
     open ? sessionTotals(tenantId, open.id) : null,
     open ? db.sale.findMany({ where: { tenantId, cashRegisterSessionId: open.id }, orderBy: { createdAt: "desc" }, take: 15 }) : [],
-    tdb.product.findMany({ where: { isActive: true, stock: { gt: 0 } }, orderBy: { name: "asc" } }),
+    posProducts(tenantId),
     db.cashRegisterSession.findMany({ where: { tenantId, status: "CLOSED" }, orderBy: { closedAt: "desc" }, take: 10 }),
     db.user.findMany({ where: { tenantId }, select: { id: true, name: true } }),
   ]);

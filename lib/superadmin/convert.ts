@@ -136,6 +136,20 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     await tx.child.deleteMany({ where: { tenantId: tid, id: kids } });
     await tx.guardian.deleteMany({ where: { tenantId: tid, id: gs } });
     // 3) productos de ejemplo
+    // V2-2 (migración 0027, puede no estar aplicada): ficha, recetas, consumos por receta, compras y etiquetas de movimiento de los productos de ejemplo
+    if (await tableExists("ProductDetail", tx as never)) {
+      const movements = (await tx.stockMovement.findMany({ where: { tenantId: tid, productId: ps }, select: { id: true } })).map((m) => m.id);
+      const recipes = (await tx.recipe.findMany({ where: { tenantId: tid, productId: ps }, select: { id: true } })).map((r) => r.id);
+      const purchases = [...new Set((await tx.purchaseItem.findMany({ where: { tenantId: tid, productId: ps }, select: { purchaseId: true } })).map((i) => i.purchaseId))];
+      await tx.stockConsumption.deleteMany({ where: { tenantId: tid, OR: [{ productId: ps }, { ingredientId: ps }] } });
+      await tx.stockMovementDetail.deleteMany({ where: { tenantId: tid, movementId: { in: movements } } });
+      await tx.recipeItem.deleteMany({ where: { tenantId: tid, OR: [{ recipeId: { in: recipes } }, { ingredientId: ps }] } });
+      await tx.recipe.deleteMany({ where: { tenantId: tid, id: { in: recipes } } });
+      await tx.purchaseItem.deleteMany({ where: { tenantId: tid, productId: ps } });
+      for (const id of purchases) if ((await tx.purchaseItem.count({ where: { tenantId: tid, purchaseId: id } })) === 0) await tx.purchase.deleteMany({ where: { tenantId: tid, id } });
+      await tx.productPriceChange.deleteMany({ where: { tenantId: tid, productId: ps } });
+      await tx.productDetail.deleteMany({ where: { tenantId: tid, productId: ps } });
+    }
     await tx.stockMovement.deleteMany({ where: { tenantId: tid, productId: ps } });
     await tx.product.deleteMany({ where: { tenantId: tid, id: ps } });
     // 4) usuarios de ejemplo: se borran si nada los referencia; si dejaron rastro real, se desactivan (nunca se rompe un registro)

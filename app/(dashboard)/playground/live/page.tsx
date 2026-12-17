@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { posProducts } from "@/lib/inventory/catalog";
 import { Badge } from "@/components/ui/badge";
 import { ticketNumbers } from "@/lib/playground/tickets";
 import { sessionZoneNames } from "@/lib/playground/occupancy";
@@ -66,7 +67,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
         },
       },
     }),
-    tdb.product.findMany({ where: { isActive: true, stock: { gt: 0 } }, orderBy: { name: "asc" } }),
+    posProducts(tenantId),
     getOpenSession(tenantId),
   ]);
   const now = new Date();

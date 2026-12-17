@@ -118,3 +118,9 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - **V2-1 (rama `v2-1-ludoteca`):** sección «Niños próximos a terminar» en el dashboard, estado morado, reglas de tiempo adicional (minuto/bloque, redondeo), ticket (58/80 mm, QR, PDF, reimpresión, WhatsApp), capacidad por zona/horario/edad con excepciones autorizadas y auditadas, panel de ocupación. Detalle, decisiones, base de datos, pruebas y límites en `docs/LUDOTECA_V2.md`. Dependencia nueva única: `qrcode-generator` 2.0.4.
 - **Pendiente:** OK del propietario para ensayar y aplicar la 0026 en producción y para publicar la rama.
 
+## V2-1 ensayada y V2-2 (catálogo, recetas e inventario): implementadas y probadas; migraciones 0026 y 0027 NO aplicadas en producción
+- **Ensayo de la 0026** sobre una copia anonimizada de producción (`docs/ENSAYO_0026.md`): 77 tablas idénticas, integridad ok, 85 modelos consultables, 302 pruebas de integración y 90 de navegador sobre la copia, fallo a mitad de la migración revertido por completo, reversión y restauración verificadas. Herramientas reutilizables: `scripts/anonymize-copy.mjs` y `scripts/rehearse-migration.mjs`.
+- **Commit `b03e90e`** (enlace «Cuentas»): sin publicar, protegido en la rama `keep/nav-cuentas-b03e90e`. Subir `main` despliega a producción; subir cualquier otra rama genera una vista previa en Vercel.
+- **V2-2 (rama `v2-2-catalogo`):** categorías, fichas con costo/disponibilidad/foto, historial de precios, recetas con descuento idempotente de ingredientes, tipos de movimiento, compras y proveedores, alertas de stock mínimo, almacenamiento de fotos S3 compatible (sin proveedor contratado). Detalle, decisiones, base de datos, pruebas y límites en `docs/CATALOGO_INVENTARIO.md`. Sin dependencias nuevas.
+- **Pendiente:** OK del propietario para ensayar (y luego aplicar) la 0027, publicar las ramas y elegir proveedor de fotos.
+

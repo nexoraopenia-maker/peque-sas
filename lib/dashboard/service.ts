@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { getOpenSession, sessionTotals } from "@/lib/billing/service";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
+import { loadCatalog, lowStock } from "@/lib/inventory/catalog";
 import { getTimeSettings } from "@/lib/playground/settings";
 import { getOccupancy, type OccupancyData } from "@/lib/playground/occupancy";
 import { stateTimeline } from "@/lib/playground/time";
@@ -23,7 +24,7 @@ export type DashboardData = {
   events?: { id: string; date: string; startTime: string; serviceType: string; contactName: string; attendees: number; status: string }[];
   birthdays?: Birthday[];
   overdue?: { count: number; totalCents: number };
-  stock?: { low: number };
+  stock?: { low: number; items: { id: string; name: string; stock: number; unit: string; minStock: number }[] };
 };
 
 /**
@@ -65,7 +66,7 @@ export async function getDashboard(tenantId: string, wanted: Set<WidgetKey>, now
     }).then((r) => { out.events = r; }),
     need("birthdays") && tdb.child.findMany({ where: { birthDate: { not: null } }, select: { id: true, fullName: true, birthDate: true }, take: 2000 }).then((c) => { out.birthdays = upcomingBirthdays(c, today, 14).slice(0, 6); }),
     need("overdue") && tdb.daycareInvoice.aggregate({ where: { status: "PENDING", dueDate: { lt: today } }, _sum: { amountCents: true }, _count: { _all: true } }).then((a) => { out.overdue = { count: a._count._all, totalCents: a._sum.amountCents ?? 0 }; }),
-    need("stock") && tdb.product.findMany({ where: { isActive: true }, select: { stock: true, minStock: true }, take: 5000 }).then((p) => { out.stock = { low: p.filter((x) => x.stock <= x.minStock).length }; }),
+    need("stock") && loadCatalog(tenantId).then(({ rows }) => { const low = lowStock(rows); out.stock = { low: low.length, items: low.slice(0, 8).map((r) => ({ id: r.id, name: r.name, stock: r.stock, unit: r.unit, minStock: r.minStock })) }; }),
   ].filter(Boolean) as Promise<unknown>[]);
   return out;
 }

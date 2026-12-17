@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { posProducts } from "@/lib/inventory/catalog";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/rbac";
@@ -56,7 +57,7 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
     needsSpace(r.serviceType) ? tdb.reservationSpace.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }) : [],
     db.user.findMany({ where: { tenantId, isActive: true, role: { not: "SUPERADMIN" } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
     eventAccountView(tenantId, id),
-    hasInventory ? tdb.product.findMany({ where: { isActive: true, stock: { gt: 0 } }, orderBy: { name: "asc" } }) : [],
+    hasInventory ? posProducts(tenantId) : [],
   ]);
   const balance = balanceCents(r);
   const canWrite = hasPermission(user.role, "reservations:write");

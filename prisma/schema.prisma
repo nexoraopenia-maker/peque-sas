@@ -302,6 +302,16 @@ model Tenant {
   playCapacitySettings   PlayCapacitySettings?
   playCapacityRules      PlayCapacityRule[]
   playCapacityExceptions PlayCapacityException[]
+  productCategories      ProductCategory[]
+  productDetails         ProductDetail[]
+  productPriceChanges    ProductPriceChange[]
+  recipes                Recipe[]
+  recipeItems            RecipeItem[]
+  stockMovementDetails   StockMovementDetail[]
+  stockConsumptions      StockConsumption[]
+  suppliers              Supplier[]
+  purchases              Purchase[]
+  purchaseItems          PurchaseItem[]
 }
 
 model User {
@@ -2081,4 +2091,164 @@ model PlayCapacityException {
   createdAt      DateTime @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+/// V2-2 (migración 0027). Categorías del catálogo.
+model ProductCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+/// Ficha ampliada del producto (lateral a Product): tipo, categoría, foto, costo por unidad en milésimas de céntimo, disponibilidad y modo de stock.
+model ProductDetail {
+  id                String    @id @default(cuid())
+  tenantId          String
+  tenant            Tenant    @relation(fields: [tenantId], references: [id])
+  productId         String
+  kind              String    @default("FINISHED")
+  sellable          Boolean   @default(true)
+  categoryId        String?
+  description       String?
+  imageKey          String?
+  unitCostMilli     Int?
+  availability      String    @default("AVAILABLE")
+  availabilityUntil DateTime?
+  availabilityNote  String?
+  stockMode         String    @default("OWN")
+  updatedById       String?
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([tenantId, productId])
+  @@index([tenantId, categoryId])
+}
+
+model ProductPriceChange {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  productId   String
+  field       String
+  oldValue    Int?
+  newValue    Int
+  reason      String?
+  changedById String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, productId, createdAt])
+}
+
+model Recipe {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  productId   String
+  notes       String?
+  isActive    Boolean  @default(true)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, productId])
+}
+
+model RecipeItem {
+  id           String @id @default(cuid())
+  tenantId     String
+  tenant       Tenant @relation(fields: [tenantId], references: [id])
+  recipeId     String
+  ingredientId String
+  quantity     Int
+
+  @@unique([recipeId, ingredientId])
+  @@index([tenantId, ingredientId])
+}
+
+model StockMovementDetail {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  movementId    String   @unique
+  kind          String
+  sourceType    String?
+  sourceId      String?
+  purchaseId    String?
+  unitCostMilli Int?
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, kind])
+}
+
+/// Libro de consumos por receta: una venta descuenta sus ingredientes una sola vez y se puede devolver exactamente lo descontado.
+model StockConsumption {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+  sourceType         String
+  sourceId           String
+  productId          String
+  ingredientId       String
+  quantity           Int
+  movementId         String
+  createdAt          DateTime  @default(now())
+  reversedAt         DateTime?
+  reversedMovementId String?
+
+  @@unique([tenantId, sourceType, sourceId, productId, ingredientId], map: "StockConsumption_source_key")
+  @@index([tenantId, ingredientId])
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  phone     String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model Purchase {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  supplierId     String?
+  reference      String?
+  purchasedAt    DateTime @default(now())
+  totalCents     Int
+  notes          String?
+  idempotencyKey String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, purchasedAt])
+}
+
+model PurchaseItem {
+  id            String @id @default(cuid())
+  tenantId      String
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  purchaseId    String
+  productId     String
+  quantity      Int
+  unitCostMilli Int
+  totalCents    Int
+
+  @@index([tenantId, purchaseId])
+  @@index([tenantId, productId])
 }

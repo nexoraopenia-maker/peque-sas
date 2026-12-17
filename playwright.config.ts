@@ -22,6 +22,6 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // APP_URL apunta al puerto de prueba para que los enlaces de invitación funcionen; el resto viene de .env.local
-    env: { APP_URL: `http://localhost:${PORT}`, NEXT_TELEMETRY_DISABLED: "1" },
+    env: { APP_URL: `http://localhost:${PORT}`, NEXT_TELEMETRY_DISABLED: "1", S3_ENDPOINT: "http://127.0.0.1:3190", S3_BUCKET: "e2e-bucket", S3_ACCESS_KEY_ID: "TESTKEY", S3_SECRET_ACCESS_KEY: "testsecret", S3_REGION: "auto" },   // S3 FALSO local (e2e/support/fake-s3.ts)
   },
 });

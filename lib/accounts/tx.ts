@@ -85,7 +85,7 @@ export async function addLineTx(tx: Tx, p: { tenantId: string; userId: string; a
     if (/cuenta est[aá] cerrada/i.test(dbText(e))) throw new BillingError("La cuenta se cerró mientras se cargaba: revisa el cobro");
     throw e;
   }
-  if (row.productId) await takeStock(tx, tenantId, userId, row.productId, q.quantity, `Cuenta ${account.id.slice(0, 8)}${included ? " (incluido en paquete)" : ""}`);
+  if (row.productId) await takeStock(tx, tenantId, userId, row.productId, q.quantity, `Cuenta ${account.id.slice(0, 8)}${included ? " (incluido en paquete)" : ""}`, { type: "ACCOUNT_LINE", id });
   return { id, duplicate: false };
 }
 
@@ -100,7 +100,7 @@ export async function voidLineTx(tx: Tx, p: { tenantId: string; userId: string; 
   if (!acc || acc.status !== "OPEN") throw new BillingError("La cuenta ya está cerrada: no se pueden anular cargos");
   const r = await tx.accountLine.updateMany({ where: { id: line.id, tenantId: p.tenantId, voidedAt: null }, data: { voidedAt: new Date(), voidedById: p.userId, voidReason: why.reason } });
   if (r.count !== 1) throw new BillingError("El cargo ya estaba anulado");
-  if (line.productId) await giveStock(tx, p.tenantId, p.userId, line.productId, line.quantity, `Anulación de cargo (cuenta ${acc.id.slice(0, 8)}): ${why.reason}`.slice(0, 200));
+  if (line.productId) await giveStock(tx, p.tenantId, p.userId, line.productId, line.quantity, `Anulación de cargo (cuenta ${acc.id.slice(0, 8)}): ${why.reason}`.slice(0, 200), { type: "ACCOUNT_LINE", id: line.id });
   return { accountId: acc.id };
 }
 

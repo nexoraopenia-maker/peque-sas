@@ -251,7 +251,7 @@ export async function posSale(i: { tenantId: string; userId: string; lines: { pr
       items.push({ kind: "PRODUCT", description: p.name, quantity: l.quantity, unitPriceCents: p.priceCents, totalCents: p.priceCents * l.quantity, productId: p.id });
     }
     const { saleId, totalCents: total } = await createSaleWithPromos(tx, { tenantId: i.tenantId, userId: i.userId, kind: "POS", pay: i.pay, items, idempotencyKey: i.idempotencyKey, promo: i.promo });
-    for (const l of i.lines) await takeStock(tx, i.tenantId, i.userId, l.productId, l.quantity, `Venta ${saleId.slice(0, 8)}`);
+    for (const l of i.lines) await takeStock(tx, i.tenantId, i.userId, l.productId, l.quantity, `Venta ${saleId.slice(0, 8)}`, { type: "SALE", id: saleId });
     return { saleId, totalCents: total };
   });
 }
@@ -269,8 +269,8 @@ export async function addConsumption(i: { tenantId: string; userId: string; sess
     const session = await tx.playgroundSession.findFirst({ where: { id: i.sessionId, tenantId: i.tenantId, status: "OPEN" } });
     const product = await tx.product.findFirst({ where: { id: i.productId, tenantId: i.tenantId, isActive: true } });
     if (!session || !product) throw new BillingError("Sesión abierta o producto no válidos");
-    await takeStock(tx, i.tenantId, i.userId, product.id, i.quantity, `Consumo sesión ${session.id.slice(0, 8)}`);
-    await tx.playgroundConsumption.create({ data: { tenantId: i.tenantId, sessionId: session.id, productId: product.id, quantity: i.quantity, unitPriceCents: product.priceCents, createdById: i.userId } });
+    const consumption = await tx.playgroundConsumption.create({ data: { tenantId: i.tenantId, sessionId: session.id, productId: product.id, quantity: i.quantity, unitPriceCents: product.priceCents, createdById: i.userId } });
+    await takeStock(tx, i.tenantId, i.userId, product.id, i.quantity, `Consumo sesión ${session.id.slice(0, 8)}`, { type: "CONSUMPTION", id: consumption.id });
   });
 }
 

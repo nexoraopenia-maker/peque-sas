@@ -77,6 +77,15 @@ export default async function DashboardPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        {d.stock && d.stock.low > 0 && (
+          <Panel title="Stock bajo" action={<Link href="/products" className="text-sm font-medium underline">Ver inventario</Link>}>
+            <ul className="divide-y divide-border text-sm" data-testid="dashboard-low-stock">
+              {d.stock.items.map((i) => <li key={i.id} className="flex justify-between gap-3 py-2"><span className="truncate">{i.name}</span><b className="shrink-0 text-warning-fg">{i.stock} {i.unit} <span className="font-normal text-muted-foreground">(mín. {i.minStock})</span></b></li>)}
+            </ul>
+            {d.stock.low > d.stock.items.length && <p className="pt-2 text-xs text-muted-foreground">y {d.stock.low - d.stock.items.length} más.</p>}
+          </Panel>
+        )}
+
         {d.occupancy && <Panel title="Ocupación de la ludoteca" action={<Link href="/playground/settings" className="text-sm font-medium underline">Configurar</Link>}><OccupancyPanel data={d.occupancy} /></Panel>}
 
         {d.reservations && (

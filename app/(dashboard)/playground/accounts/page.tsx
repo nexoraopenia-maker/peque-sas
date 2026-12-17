@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { posProducts } from "@/lib/inventory/catalog";
 import { randomUUID } from "node:crypto";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { tenantHasModule } from "@/lib/plans/modules";
-import { tenantDb } from "@/lib/db/tenant";
 import { formatSoles } from "@/lib/billing/money";
 import { getOpenSession } from "@/lib/billing/service";
 import { accountsReady, ACCOUNTS_HINT, listStandaloneAccounts } from "@/lib/accounts/service";
@@ -30,7 +30,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const hasInventory = tenantHasModule(mu.tenant?.modules, "INVENTORY");
   const [ready, open, closed, openCash, products] = await Promise.all([
     accountsReady(), listStandaloneAccounts(tenantId, "OPEN"), listStandaloneAccounts(tenantId, "CLOSED"), getOpenSession(tenantId),
-    hasInventory ? tenantDb(tenantId).product.findMany({ where: { isActive: true, stock: { gt: 0 } }, orderBy: { name: "asc" } }) : [],
+    hasInventory ? posProducts(tenantId) : [],
   ]);
 
   return (

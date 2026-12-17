@@ -17,7 +17,10 @@ export const isDemoStaff = (u: { email: string; role: string }) => u.role !== "O
 export const PURGE_COVERAGE: Record<string, string[]> = {
   Child: ["ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
   Guardian: ["ChildGuardian", "ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"],
-  Product: ["StockMovement", "PlaygroundConsumption"],
+  Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem"],
+  StockMovement: ["StockMovementDetail"],
+  Recipe: ["RecipeItem"],
+  Purchase: ["PurchaseItem"],
   PlaygroundSession: ["PlaygroundConsumption", "PlaygroundExtension", "PlaygroundTicket", "PlaySessionZone"],
   Enrollment: ["DaycareAttendance", "DaycareInvoice"],
   Reservation: ["ReservationChecklistItem", "ReservationLine", "ReservationStaff", "ReservationKitUse"],

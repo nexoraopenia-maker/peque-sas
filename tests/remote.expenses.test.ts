@@ -20,7 +20,7 @@ const sell = async (tenantId: string, userId: string, productId: string, method:
   posSale({ tenantId, userId, lines: [{ productId, quantity: 1 }], pay: { first: method, firstAmountCents: null }, idempotencyKey: key() });
 const wipe = async (ids: string[]) => {
   const w = { where: { tenantId: { in: ids } } };
-  for (const m of ["expense", "saleItem", "sale", "stockMovement", "product", "cashRegisterSession", "auditLog", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+  for (const m of ["expense", "saleItem", "sale", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "cashRegisterSession", "auditLog", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
 };
 
 run("Fase 14: gastos, caja y reportes (Turso remoto)", () => {
