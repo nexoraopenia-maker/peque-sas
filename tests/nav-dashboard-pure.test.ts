@@ -28,6 +28,17 @@ describe("navegación agrupada", () => {
     const t = labels(buildSections({ role: "TEACHER", modules: ALLM, features: ALL }));
     expect(t).not.toContain("Caja"); expect(t).toContain("Pizarra"); expect(t).not.toContain("Trabajadores");
   });
+  it("«Cuentas» (/playground/accounts) cuelga de Ludoteca: exige módulo Ludoteca y permiso de cobro, igual que la página", () => {
+    const o = buildSections({ role: "OWNER", modules: ALLM, features: ALL });
+    const ops = labels(o.filter((x) => x.key === "operacion"));
+    expect(ops).toContain("Cuentas");
+    expect(ops.indexOf("Cuentas")).toBe(ops.indexOf("Ludoteca") + 1);
+    expect(labels(buildSections({ role: "OWNER", modules: ALLM.filter((m) => m !== "PLAYGROUND"), features: ALL }))).not.toContain("Cuentas");
+    expect(labels(buildSections({ role: "TEACHER", modules: ALLM, features: ALL }))).not.toContain("Cuentas");
+    expect(labels(buildSections({ role: "RECEPTION", modules: ALLM, features: ALL }))).toContain("Cuentas");
+    expect(activeHref("/playground/accounts", NAV_ITEMS)).toBe("/playground/accounts");
+    expect(activeHref("/playground/live", NAV_ITEMS)).toBe("/playground");
+  });
   it("el SuperAdmin no hereda enlaces del panel de un establecimiento", () => {
     expect(allowedItems({ role: "SUPERADMIN", modules: ALLM, features: ALL })).toEqual([]);
   });

@@ -202,3 +202,13 @@ test("recepción de otro establecimiento no ve las cuentas ni las sesiones de es
   await page.goto("/playground/accounts");
   await expect(page.getByText("Mesa Cumple E2E")).toHaveCount(0);
 });
+
+test("el menú lateral lleva a Cuentas, justo debajo de Ludoteca, y marca la página activa", async ({ page }) => {
+  await login(page, S().ev);
+  const nav = page.getByRole("navigation").first();
+  const link = nav.getByRole("link", { name: "Cuentas", exact: true });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/playground\/accounts$/);
+  await expect(nav.getByRole("link", { name: "Cuentas", exact: true })).toHaveAttribute("aria-current", "page");
+});

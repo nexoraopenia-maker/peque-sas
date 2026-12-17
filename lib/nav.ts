@@ -20,6 +20,7 @@ const ORDER: NavGroupKey[] = ["operacion", "finanzas", "clientes", "configuracio
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", group: "operacion", accent: "playground", perm: "dashboard:view" },
   { href: "/playground", label: "Ludoteca", icon: "playground", group: "operacion", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
+  { href: "/playground/accounts", label: "Cuentas", icon: "receipts", group: "operacion", accent: "playground", perm: "cash:use", module: "PLAYGROUND" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
   { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "TEACHER_BOARD" },
   { href: "/incidents", label: "Incidencias y retiros", icon: "incidents", group: "operacion", accent: "daycare", perm: "incidents:view", anyModule: ["PLAYGROUND", "DAYCARE"] },
