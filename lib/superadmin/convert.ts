@@ -101,6 +101,12 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     if (await tableExists("ReservationLine", tx as never)) {
       for (const m of ["reservationLine", "reservationStaff", "reservationKitUse", "refund"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, reservationId: { in: resv } } });
     }
+    // Fase 7 (migración 0025, puede no estar aplicada): cuentas de consumo de las sesiones, reservas, menores y apoderados de ejemplo, y cargos de productos de ejemplo
+    if (await tableExists("Account", tx as never)) {
+      const accounts = (await tx.account.findMany({ where: { tenantId: tid, OR: [{ sessionId: { in: sessions } }, { reservationId: { in: resv } }, { childId: kids }, { guardianId: gs }] }, select: { id: true } })).map((a) => a.id);
+      await tx.accountLine.deleteMany({ where: { tenantId: tid, OR: [{ accountId: { in: accounts } }, { productId: ps }] } });
+      n(await tx.account.deleteMany({ where: { tenantId: tid, id: { in: accounts } } }));
+    }
     n(await tx.reservation.deleteMany({ where: { tenantId: tid, id: { in: resv } } }));
     n(await tx.playgroundSession.deleteMany({ where: { tenantId: tid, id: { in: sessions } } }));
     n(await tx.daycareAttendance.deleteMany({ where: { tenantId: tid, childId: kids } }));

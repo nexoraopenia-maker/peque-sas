@@ -62,7 +62,7 @@ run("Fase 6a: retiro e incidentes (base de pruebas)", () => {
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["automationRun", "automationRule", "incidentRevision", "incidentDetail", "pickupEvent", "authorizedPickupValidity", "whatsAppOrphanStatus", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "saleItem", "sale", "playgroundConsumption", "playgroundSession", "playgroundIncident", "daycareIncident", "playgroundRate", "cashRegisterSession", "authorizedPickup", "childGuardian", "guardian", "child", "auditLog", "user"] as const) {
+    for (const m of ["automationRun", "automationRule", "incidentRevision", "incidentDetail", "pickupEvent", "authorizedPickupValidity", "whatsAppOrphanStatus", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "saleItem", "sale", "accountLine", "account", "playgroundConsumption", "playgroundSession", "playgroundIncident", "daycareIncident", "playgroundRate", "cashRegisterSession", "authorizedPickup", "childGuardian", "guardian", "child", "auditLog", "user"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });

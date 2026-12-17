@@ -23,6 +23,10 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { tenantHasModule } from "@/lib/plans/modules";
+import { ACCOUNTS_HINT, eventAccountView } from "@/lib/accounts/service";
+import { chargedCents, includedCents } from "@/lib/accounts/pure";
+import { addEventLineAction, closeEventAccountAction, voidAccountLineAction } from "@/actions/accounts";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -41,7 +45,8 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
   const r = await tdb.reservation.findFirst({ where: { id }, include: { checklist: { orderBy: { createdAt: "asc" } } } });
   if (!r) notFound(); // un id de otro establecimiento da 404
   const waActive = !!(await loadActive(tenantId));
-  const [sales, space, child, openCash, ev, catalog, spaces, staffPool] = await Promise.all([
+  const hasInventory = tenantHasModule(user.tenant?.modules, "INVENTORY");
+  const [sales, space, child, openCash, ev, catalog, spaces, staffPool, acct, products] = await Promise.all([
     db.sale.findMany({ where: { tenantId, reservationId: id }, orderBy: { createdAt: "asc" } }),
     r.spaceId ? tdb.reservationSpace.findFirst({ where: { id: r.spaceId } }) : null,
     r.childId ? tdb.child.findFirst({ where: { id: r.childId }, select: { fullName: true } }) : null,
@@ -50,6 +55,8 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
     listCatalog(tenantId, { activeOnly: true }),
     needsSpace(r.serviceType) ? tdb.reservationSpace.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }) : [],
     db.user.findMany({ where: { tenantId, isActive: true, role: { not: "SUPERADMIN" } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
+    eventAccountView(tenantId, id),
+    hasInventory ? tdb.product.findMany({ where: { isActive: true, stock: { gt: 0 } }, orderBy: { name: "asc" } }) : [],
   ]);
   const balance = balanceCents(r);
   const canWrite = hasPermission(user.role, "reservations:write");
@@ -125,6 +132,55 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
           )}
         </section>
       )}
+
+      {acct.ready && ev.ready && (acct.account || (canWrite && active)) && (
+        <section className="space-y-2" aria-labelledby="acct-h" data-testid="event-account">
+          <h2 id="acct-h" className="font-semibold">Cuenta de consumos del evento {acct.account?.status === "CLOSED" && <span className="text-xs font-normal text-muted-foreground">(cerrada {when(acct.account.closedAt)})</span>}</h2>
+          {(() => {
+            const live = acct.lines.filter((l) => !l.voidedAt);
+            const incl = live.filter((l) => l.included), extra = live.filter((l) => !l.included);
+            const isOpen = acct.account?.status === "OPEN";
+            const pending = isOpen ? chargedCents(acct.lines) : 0;
+            const estTotal = r.totalAmountCents + pending;
+            return (
+              <>
+                <p className="text-sm text-muted-foreground">Lo que trae el paquete y los extras contratados está en el detalle económico. Aquí se cargan al momento las gaseosas, golosinas u horas extra del día; al cerrar la cuenta pasan a la reserva y se cobra el total en un solo pago.</p>
+                {live.length > 0 && (
+                  <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-muted-foreground"><tr><th className="p-2">Concepto</th><th>Cant.</th><th>Tipo</th><th className="text-right">Importe</th><th /></tr></thead>
+                    <tbody>{[...incl, ...extra].map((l) => (
+                      <tr key={l.id} className="border-t border-border" data-testid={l.included ? "acct-included" : "acct-extra"}>
+                        <td className="p-2">{l.description}</td><td>{l.quantity}</td><td>{l.included ? "Incluido en el paquete" : "Adicional"}</td><td className="text-right">{l.included ? "—" : formatSoles(l.totalCents)}</td>
+                        <td className="text-right">{isOpen && canCharge && <form action={voidAccountLineAction} className="flex items-center justify-end gap-1"><input type="hidden" name="lineId" value={l.id} /><input type="hidden" name="ctx" value="event" /><input type="hidden" name="reservationId" value={r.id} />
+                          <label className="flex items-center gap-1 text-xs"><span>Motivo</span><Input name="reason" required minLength={3} maxLength={120} className="h-7 w-28 text-xs" /></label><Button size="sm" variant="outline" className="h-7">Anular</Button></form>}</td>
+                      </tr>))}
+                      {isOpen && <tr className="border-t border-border font-semibold"><td className="p-2" colSpan={3}>Consumos adicionales por cobrar{includedCents(acct.lines) > 0 ? ` (el paquete incluye ${incl.length} ${incl.length === 1 ? "cargo" : "cargos"} sin costo)` : ""}</td><td className="text-right" data-testid="acct-pending">{formatSoles(pending)}</td><td /></tr>}
+                    </tbody></table></div>
+                )}
+                {isOpen && live.length > 0 && <p className="text-sm" data-testid="acct-consolidated">Consolidado estimado: total {formatSoles(estTotal)} · pagado {formatSoles(r.advancePaidCents)} · <b>saldo {formatSoles(estTotal - r.advancePaidCents)}</b></p>}
+                {canWrite && active && (!acct.account || isOpen) && (
+                  <form action={addEventLineAction} className="flex flex-wrap items-end gap-2" data-testid="add-event-line"><input type="hidden" name="reservationId" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
+                    <label className="block space-y-1 text-sm"><span className="font-medium">Tipo de cargo</span><Select name="mode" className="w-40"><option value="product">Producto del inventario</option><option value="extra">Cargo libre</option></Select></label>
+                    {hasInventory && products.length > 0 && <label className="block space-y-1 text-sm"><span className="font-medium">Producto</span><Select name="productId" className="w-52">{products.map((p) => <option key={p.id} value={p.id}>{p.name} · {formatSoles(p.priceCents)} ({p.stock})</option>)}</Select></label>}
+                    <label className="block space-y-1 text-sm"><span className="font-medium">Cargo libre (concepto)</span><Input name="description" maxLength={160} placeholder="Hora extra, decoración…" className="w-44" /></label>
+                    <label className="block space-y-1 text-sm"><span className="font-medium">Importe del consumo (S/)</span><Input name="amount" inputMode="decimal" className="w-24" /></label>
+                    <label className="block space-y-1 text-sm"><span className="font-medium">Cant.</span><Input name="quantity" type="number" min="1" max="1000" defaultValue={1} className="w-16" /></label>
+                    <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" name="included" /> Incluido en el paquete (sin costo)</label>
+                    <Button size="sm" variant="outline">Cargar a la cuenta</Button></form>
+                )}
+                {isOpen && canCharge && active && (
+                  <form action={closeEventAccountAction} className="space-y-2 rounded-lg border border-border p-3" data-testid="close-account-form"><input type="hidden" name="reservationId" value={r.id} /><input type="hidden" name="key" value={randomUUID()} />
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="charge" /> Cobrar ahora todo el saldo consolidado ({formatSoles(estTotal - r.advancePaidCents)})</label>
+                    <PaymentFields />
+                    {!openCash && <p className="text-xs text-warning-fg">Para cobrar hace falta un turno de caja abierto; puedes cerrar la cuenta sin cobrar y cobrar después.</p>}
+                    <ConfirmSubmit size="sm" variant="outline" message="¿Cerrar la cuenta de consumos? Los cargos pasan a la reserva y ya no se podrán anular ni agregar más.">Cerrar cuenta y consolidar</ConfirmSubmit>
+                  </form>
+                )}
+              </>
+            );
+          })()}
+        </section>
+      )}
+      {!acct.ready && ev.ready && canWrite && active && <Alert tone="warning" data-testid="accounts-migration-warning">{ACCOUNTS_HINT}: la cuenta de consumos del evento aún no está disponible.</Alert>}
 
       {canCharge && active && balance > 0 && (
         <section className="space-y-2 rounded-lg border border-border p-4">

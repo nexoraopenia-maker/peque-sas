@@ -29,7 +29,7 @@ describe("la lista de migraciones esperadas coincide con la carpeta", () => {
   });
 });
 
-describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
+describe("código nuevo sobre una base SIN las migraciones 0018 a 0025", () => {
   beforeAll(async () => {
     process.env.TURSO_DATABASE_URL = url; delete process.env.TURSO_AUTH_TOKEN;
     process.env.AUTH_SECRET = process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32 ? process.env.AUTH_SECRET : "x".repeat(40);
@@ -46,7 +46,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
   });
   afterAll(() => { raw.close(); rmSync(dir, { recursive: true, force: true }); });
 
-  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018 a 0024", async () => {
+  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018 a 0025", async () => {
     const { tableExists, schemaStatus, migrationApplied, __resetSchemaCache } = await import("@/lib/db/schema");
     __resetSchemaCache();
     expect(await tableExists("LoginAttempt")).toBe(true);
@@ -55,7 +55,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     expect(await tableExists("PlaygroundExtension")).toBe(false);
     expect(await migrationApplied("0019_modules")).toBe(false);
     expect(await migrationApplied("0017_onboarding")).toBe(true);
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations", "0022_pickup_incidents", "0023_events", "0024_import_batches"], expected: 24, applied: 17 });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations", "0022_pickup_incidents", "0023_events", "0024_import_batches", "0025_time_accounts"], expected: 25, applied: 17 });
   });
 
   it("iniciar y cerrar sesión del SuperAdmin ya no depende de la tabla de sesiones de soporte (causa del error en producción)", async () => {
@@ -121,7 +121,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     await applyMigrations(migDirs.filter((m) => m >= "0018" && m < "0022"));
     const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
     __resetSchemaCache();
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0022_pickup_incidents", "0023_events", "0024_import_batches"] });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0022_pickup_incidents", "0023_events", "0024_import_batches", "0025_time_accounts"] });
     // datos que ya existen en producción: una regla de la Fase 5, una persona autorizada y una incidencia
     await raw.execute({ sql: `INSERT INTO "AutomationRule" ("id","tenantId","ruleKey","enabled","templateName","params","updatedAt") VALUES ('ar1',?,'TIME_ALERT',1,'tpl_viva','{"recipient":"INTERNAL","internalPhone":"955000111","windowMinutes":7}',?)`, args: [T, now] });
     await raw.execute({ sql: `INSERT INTO "AuthorizedPickup" ("id","tenantId","childId","fullName","dni","isActive","createdById","createdAt") VALUES ('ap1',?,'c1','Tía Rosa','12345678',1,?,?)`, args: [T, owner, now] });
@@ -163,7 +163,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     const { __resetSchemaCache, schemaStatus, tableExists, ensureSchemaFlags } = await import("@/lib/db/schema");
     const { isLegacyModulesMode, tenantHasModule } = await import("@/lib/plans/modules");
     __resetSchemaCache();                                                               // en producción esto lo hace el paso de 30 s
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0023_events", "0024_import_batches"] });          // faltan las Fases 6b y 6c
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0023_events", "0024_import_batches", "0025_time_accounts"] });          // faltan las Fases 6b, 6c y 7
     expect(await tableExists("Impersonation")).toBe(true);
     await ensureSchemaFlags();
     expect(isLegacyModulesMode()).toBe(false);
@@ -242,7 +242,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     await applyMigrations(migDirs.filter((m) => m === "0023_events"));
     const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
     __resetSchemaCache();
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0024_import_batches"] });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0024_import_batches", "0025_time_accounts"] });
     const ev = await import("@/lib/reservations/events");
     expect(await ev.eventsReady()).toBe(true);
     const a = String((await raw.execute({ sql: `SELECT id FROM "Reservation" WHERE tenantId = ? AND contactName = 'Contacto'`, args: [T] })).rows[0]!.id);
@@ -273,7 +273,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     await applyMigrations(migDirs.filter((m) => m === "0024_import_batches"));
     const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
     __resetSchemaCache();
-    expect((await schemaStatus()).ok).toBe(true);
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0025_time_accounts"] });
     expect(await svc.importsReady()).toBe(true);
     const id = await svc.previewFamilies(T, owner, "f.csv", "apoderado,menor\nAna Compat,Beto Compat");
     expect(await svc.applyFamilies(T, id)).toMatchObject({ newGuardians: 1, newChildren: 1 });
@@ -281,5 +281,47 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0024", () => {
     // las restricciones de las tablas nuevas protegen el estado del lote
     await expect(raw.execute({ sql: `INSERT INTO "ImportBatch" ("id","tenantId","status","fileName","createdById") VALUES ('b-bad',?,'APPLIED','x.csv','u')`, args: [T] })).rejects.toThrow(/CHECK/i);       // aplicado sin fecha de aplicación
     await expect(raw.execute({ sql: `INSERT INTO "ImportBatch" ("id","tenantId","status","fileName","createdById","appliedAt") VALUES ('b-bad2',?,'OTRO','x.csv','u',CURRENT_TIMESTAMP)`, args: [T] })).rejects.toThrow(/CHECK/i);
+  });
+  it("Fase 7: con 0024 pero SIN la 0025 el cobro, la pantalla en vivo y los consumos funcionan como siempre y lo nuevo explica qué falta; al aplicarla se activa solo", async () => {
+    const { accountsReady, ACCOUNTS_HINT, openStandaloneAccount, sessionAccounts, listStandaloneAccounts } = await import("@/lib/accounts/service");
+    const { getTimeSettings, saveTimeSettings, DEFAULT_TIME_SETTINGS } = await import("@/lib/playground/settings");
+    const billing = await import("@/lib/billing/service");
+    expect(await accountsReady()).toBe(false);
+    expect(await getTimeSettings(T)).toEqual(DEFAULT_TIME_SETTINGS);                                   // aviso 5 min, sin gracia, con sonido
+    await expect(saveTimeSettings(T, owner, { warningMinutes: 10, graceMinutes: 5 }, true)).rejects.toThrow(/MIGRATION_PENDING/);
+    await expect(openStandaloneAccount({ tenantId: T, userId: owner, kind: "GROUP", label: "Mesa 1" })).rejects.toThrow(ACCOUNTS_HINT);
+    await expect(billing.addSessionExtra({ tenantId: T, userId: owner, sessionId, description: "Foto", unitPriceCents: 500, quantity: 1 })).rejects.toThrow(/migración 0025/);
+    expect((await sessionAccounts(T, [sessionId])).size).toBe(0);
+    expect(await listStandaloneAccounts(T, "OPEN")).toEqual([]);
+    // el consumo de siempre (sin cuenta) sigue descontando stock y apareciendo en el cobro
+    const contracted = Number((await raw.execute({ sql: `SELECT contractedMinutes FROM "PlaygroundSession" WHERE id = ?`, args: [sessionId] })).rows[0]!.contractedMinutes);   // otras pruebas ya ampliaron la sesión
+    const LATE = new Date(CHECK_IN.getTime() + (contracted + 15) * 60_000);                              // 15 min pasados del tiempo contratado
+    const base = (await billing.quotePlayground(T, sessionId, LATE)).totalCents;                         // antes de cualquier consumo
+    await raw.execute({ sql: `INSERT INTO "Product" ("id","tenantId","name","priceCents","stock","isActive","updatedAt") VALUES ('p-soda',?,'Gaseosa',350,10,1,?)`, args: [T, now] });
+    await billing.addConsumption({ tenantId: T, userId: owner, sessionId, productId: "p-soda", quantity: 2 });
+    expect(Number((await raw.execute(`SELECT stock FROM "Product" WHERE id = 'p-soda'`)).rows[0]!.stock)).toBe(8);
+    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base + 2 * 350);
+    // al aplicar la 0025 todo se activa sin redeploy
+    await applyMigrations(migDirs.filter((m) => m === "0025_time_accounts"));
+    const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
+    __resetSchemaCache();
+    expect((await schemaStatus()).ok).toBe(true);
+    expect(await accountsReady()).toBe(true);
+    await saveTimeSettings(T, owner, { warningMinutes: 10, graceMinutes: 20 }, false);
+    expect(await getTimeSettings(T)).toEqual({ warningMinutes: 10, graceMinutes: 20, soundEnabled: false, configured: true });
+    // con 20 min de gracia, los 15 min excedidos de LATE no se cobran; el consumo anterior (sin cuenta) sigue cobrándose
+    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 15 * 40 + 2 * 350);
+    // el consumo nuevo va a la cuenta de la sesión
+    await billing.addConsumption({ tenantId: T, userId: owner, sessionId, productId: "p-soda", quantity: 1 });
+    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 15 * 40 + 3 * 350);
+    expect(Number((await raw.execute(`SELECT COUNT(*) AS n FROM "AccountLine"`)).rows[0]!.n)).toBe(1);
+    // la base protege las cuentas aunque el código falle: cargo incoherente, edición de un cargo y alta en una cuenta cerrada
+    const acc = String((await raw.execute({ sql: `SELECT id FROM "Account" WHERE sessionId = ?`, args: [sessionId] })).rows[0]!.id);
+    await expect(raw.execute({ sql: `INSERT INTO "AccountLine" ("id","tenantId","accountId","kind","description","quantity","unitPriceCents","totalCents","createdById") VALUES ('al-bad',?,?,'EXTRA','x y z',2,100,999,'u')`, args: [T, acc] })).rejects.toThrow(/CHECK/i);
+    await expect(raw.execute({ sql: `UPDATE "AccountLine" SET "totalCents" = 1 WHERE "accountId" = ?`, args: [acc] })).rejects.toThrow(/no se edita/);
+    await expect(raw.execute({ sql: `INSERT INTO "PlaygroundSettings" ("id","tenantId","warningMinutes","graceMinutes","updatedAt") VALUES ('ps-bad','t-x',0,0,?)`, args: [now] })).rejects.toThrow(/CHECK|FOREIGN/i);
+    await raw.execute({ sql: `UPDATE "Account" SET "status" = 'CLOSED', "closedAt" = ? WHERE id = ?`, args: [now, acc] });
+    await expect(raw.execute({ sql: `INSERT INTO "AccountLine" ("id","tenantId","accountId","kind","description","quantity","unitPriceCents","totalCents","createdById") VALUES ('al-late',?,?,'EXTRA','tarde x',1,100,100,'u')`, args: [T, acc] })).rejects.toThrow(/cerrada/);
+    await expect(raw.execute({ sql: `UPDATE "Account" SET "status" = 'OPEN', "closedAt" = NULL WHERE id = ?`, args: [acc] })).rejects.toThrow(/cerrada/);
   });
 });

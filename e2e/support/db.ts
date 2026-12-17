@@ -216,3 +216,48 @@ export async function seedResponsiveData(tag: string) {
   void evUser;
   c.close();
 }
+
+/**
+ * Fase 7: escenario de control de tiempo y cuentas de consumo en el establecimiento «Eventos» (tiene ludoteca, inventario y reservas).
+ * Tres menores con sesión abierta en momentos distintos (quedan 8 min · 2 min pasados · 20 min pasados de 60 contratados), dos productos con
+ * stock, una reserva confirmada con adelanto y la caja abierta (si no hay un turno abierto). Idempotente.
+ */
+export async function seedTimeAccountsScenario(tag: string) {
+  const c = client(), at = now();
+  const one = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; return r ? String(r.id) : null; };
+  const tenantId = (await one(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Eventos`]))!, owner = (await one(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-ev@example.test`]))!;
+  if (await one(`SELECT "id" FROM "Product" WHERE "tenantId" = ? AND "name" = ?`, [tenantId, "Gaseosa E2E"])) { c.close(); return; }
+  const rate = randomUUID();
+  const stmts = [
+    { sql: `INSERT INTO "PlaygroundRate" ("id","tenantId","name","minutes","priceCents","extraMinuteCents") VALUES (?,?,?,?,?,?)`, args: [rate, tenantId, "Hora E2E", 60, 2000, 50] },
+    { sql: `INSERT INTO "Product" ("id","tenantId","name","sku","stock","priceCents","isActive","createdAt","updatedAt") VALUES (?,?,?,?,?,?,1,?,?)`, args: [randomUUID(), tenantId, "Gaseosa E2E", `${tag}-GAS`.slice(0, 40), 50, 350, at, at] },
+    { sql: `INSERT INTO "Product" ("id","tenantId","name","sku","stock","priceCents","isActive","createdAt","updatedAt") VALUES (?,?,?,?,?,?,1,?,?)`, args: [randomUUID(), tenantId, "Torta E2E", `${tag}-TOR`.slice(0, 40), 5, 5000, at, at] },
+    { sql: `INSERT INTO "Reservation" ("id","tenantId","serviceType","contactName","contactPhone","date","startTime","endTime","attendees","status","totalAmountCents","advanceRequiredCents","advancePaidCents","createdById","createdAt","updatedAt") VALUES (?,?,'LUDOTECA',?,?,?,?,?,?,'CONFIRMED',30000,10000,10000,?,?,?)`,
+      args: [randomUUID(), tenantId, "Anfitrión Cuenta E2E", "988111222", new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10), "15:00", "16:00", 8, owner, at, at] },
+  ];
+  for (const [name, bracelet, minsAgo] of [["Ana Tiempo E2E", "T1", 52], ["Beto Tiempo E2E", "T2", 62], ["Carla Tiempo E2E", "T3", 80]] as const) {
+    const child = randomUUID();
+    stmts.push({ sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [child, tenantId, name, at] });
+    stmts.push({ sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,?,'OPEN',?,60,2000,50,?)`, args: [randomUUID(), tenantId, child, rate, bracelet, new Date(Date.now() - minsAgo * 60_000).toISOString(), owner] });
+  }
+  if (!(await one(`SELECT "id" FROM "CashRegisterSession" WHERE "tenantId" = ? AND "status" = 'OPEN'`, [tenantId]))) stmts.push({ sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") VALUES (?,?,?,?)`, args: [randomUUID(), tenantId, 50000, owner] });
+  await c.batch(stmts, "write");
+  c.close();
+}
+
+/** Mueve la entrada de la sesión abierta de un menor para simular que lleva `minutes` dentro (los relojes de la pantalla salen de ese instante). */
+export async function setSessionMinutesIn(tag: string, childName: string, minutes: number) {
+  const c = client();
+  const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  await c.execute({ sql: `UPDATE "PlaygroundSession" SET "checkInAt" = ? WHERE "tenantId" = ? AND "status" = 'OPEN' AND "childId" IN (SELECT "id" FROM "Child" WHERE "tenantId" = ? AND "fullName" = ?)`, args: [new Date(Date.now() - minutes * 60_000).toISOString(), tenantId, tenantId, childName] });
+  c.close();
+}
+
+/** Id de la reserva de un contacto en el establecimiento «Eventos» (para abrir su ficha directamente). */
+export async function reservationIdFor(tag: string, contactName: string): Promise<string> {
+  const c = client();
+  const r = (await c.execute({ sql: `SELECT r."id" AS id FROM "Reservation" r JOIN "Tenant" t ON t."id" = r."tenantId" WHERE t."name" = ? AND r."contactName" = ?`, args: [`${tag} Eventos`, contactName] })).rows[0];
+  c.close();
+  if (!r) throw new Error(`reserva no encontrada: ${contactName}`);
+  return String(r.id);
+}
