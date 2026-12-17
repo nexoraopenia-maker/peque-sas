@@ -3,11 +3,13 @@ import { hasPermission, type Permission, type Role } from "@/lib/rbac/permission
 
 // Lógica pura del dashboard (sin BD): qué ve cada rol, límites de día en hora de Lima y cumpleaños próximos.
 
-export type WidgetKey = "playgroundPresent" | "daycarePresent" | "revenue" | "cash" | "reservations" | "events" | "birthdays" | "overdue" | "stock";
+export type WidgetKey = "playgroundPresent" | "playgroundEnding" | "occupancy" | "daycarePresent" | "revenue" | "cash" | "reservations" | "events" | "birthdays" | "overdue" | "stock";
 export type QuickAction = { href: string; label: string; hint: string; accent: "playground" | "daycare" | "reservations" | "cash" | "clients" };
 
 const WIDGETS: { key: WidgetKey; perm: Permission; module?: ModuleKey }[] = [
   { key: "playgroundPresent", perm: "playground:use", module: "PLAYGROUND" },
+  { key: "playgroundEnding", perm: "playground:use", module: "PLAYGROUND" },
+  { key: "occupancy", perm: "playground:use", module: "PLAYGROUND" },
   { key: "daycarePresent", perm: "daycare:attendance", module: "DAYCARE" },
   { key: "revenue", perm: "reports:view" },                    // ingresos: solo quien ve reportes (propietario/administrador)
   { key: "cash", perm: "cash:use" },

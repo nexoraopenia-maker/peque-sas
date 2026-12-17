@@ -3,7 +3,7 @@ export type PdfLine = { text: string; bold?: boolean };
 const W = 595, H = 842, MARGIN = 40, SIZE = 9, LEAD = 12, PER_PAGE = Math.floor((H - 2 * MARGIN) / LEAD);
 export const PDF_COLS = Math.floor((W - 2 * MARGIN) / (SIZE * 0.6)); // 95 caracteres por línea
 
-const winAnsi = (s: string): number[] => {
+export const winAnsi = (s: string): number[] => {
   const out: number[] = [];
   for (const ch of s.normalize("NFC")) {
     const c = ch.codePointAt(0)!;

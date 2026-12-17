@@ -6,6 +6,10 @@ import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { checkInSchema, incidentSchema, rateSchema } from "@/lib/validation/schemas";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
+import { admitWithCapacity } from "@/lib/playground/admission";
+import { customDuration } from "@/lib/playground/overage";
+import { getTicketSettings, ludotecaV2Ready } from "@/lib/playground/config";
+import { hasPermission } from "@/lib/rbac/permissions";
 import { parsePickup, resolvePickup } from "@/lib/safety/pickup";
 import { verifyMessage, verifyPickup } from "@/lib/safety/verify";
 import { logDenied } from "@/lib/safety/denied";
@@ -38,7 +42,9 @@ export async function createRateAction(_p: State, form: FormData): Promise<State
   return { ok: true };
 }
 
-export async function checkInAction(_p: State, form: FormData): Promise<State> {
+export type CheckInState = { error?: string; ok?: boolean; blocked?: { issues: string[]; canOverride: boolean }; ticket?: { sessionId: string; number: number; open: boolean }; warnings?: string[] } | undefined;
+
+export async function checkInAction(_p: CheckInState, form: FormData): Promise<CheckInState> {
   await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("playground:use");
   const parsed = checkInSchema.safeParse(Object.fromEntries(form));
@@ -52,24 +58,44 @@ export async function checkInAction(_p: State, form: FormData): Promise<State> {
     tdb.playgroundRate.findFirst({ where: { id: rateId, isActive: true } }),
   ]);
   if (!child || !rate) return { error: "Menor o tarifa no válidos" };
+  // Tiempo personalizado (opcional): minutos libres con precio proporcional a la tarifa elegida
+  const dur = customDuration(rate, form.get("customMinutes"));
+  if (!dur.ok) return { error: dur.error };
 
   try {
-    const id = await insertSessionIfCapacity(db, {
-      tenantId, childId, rateId, braceletCode, userId: user.id,
-      contractedMinutes: rate.minutes, basePriceCents: rate.priceCents, extraMinuteCents: rate.extraMinuteCents,
-    });
-    if (!id) return { error: "Aforo completo" };
+    let id: string; let ticket: { sessionId: string; number: number; open: boolean } | undefined;
+    let warnings: string[] = [];
+    if (await ludotecaV2Ready()) {
+      // V2-1: capacidad por zona/horario/edad, excepciones auditadas y ticket (migración 0026)
+      const canOverride = hasPermission(user.role, "capacity:override");
+      const r = await admitWithCapacity({
+        tenantId, userId: user.id, childId, braceletCode, zoneId: String(form.get("zoneId") ?? "") || null, canOverride,
+        overrideReason: form.get("override") === "on" ? String(form.get("overrideReason") ?? "") : null,
+        rate: { id: rate.id, name: rate.name, minutes: dur.minutes, priceCents: dur.priceCents, extraMinuteCents: rate.extraMinuteCents },
+      });
+      if (!r.ok) return r.code === "BAD_ZONE" ? { error: r.message } : { error: r.code === "BAD_REASON" ? r.message : undefined, blocked: { issues: r.issues, canOverride: r.canOverride } };
+      id = r.sessionId; warnings = r.warnings;
+      for (const x of r.exceptions) await audit({ tenantId, actorId: user.id, action: "playground.capacity.exception", entity: "PlaygroundSession", entityId: id, metadata: { kind: x.kind, occupancy: x.occupancy, capacity: x.capacity } });
+      if (r.ticketNumber !== null) ticket = { sessionId: id, number: r.ticketNumber, open: (await getTicketSettings(tenantId)).autoOpen };
+    } else {
+      const legacy = await insertSessionIfCapacity(db, {
+        tenantId, childId, rateId, braceletCode, userId: user.id,
+        contractedMinutes: dur.minutes, basePriceCents: dur.priceCents, extraMinuteCents: rate.extraMinuteCents,
+      });
+      if (!legacy) return { error: "Aforo completo" };
+      id = legacy;
+    }
     await audit({ tenantId, actorId: user.id, action: "playground.checkin", entity: "PlaygroundSession", entityId: id });
     after(() => notifyEntryExit({ tenantId, childId, kind: "ENTRY", source: "PLAYGROUND", refId: id }));   // aviso al apoderado, fuera de la respuesta
+    revalidatePath("/playground/live");
+    revalidatePath("/dashboard");
+    return { ok: true, ticket, warnings };
   } catch (e) {
     if (/UNIQUE|constraint/i.test(e instanceof Error ? e.message : "")) {
       return { error: "El menor ya tiene una sesión abierta o la pulsera está en uso" };
     }
     return { error: "No se pudo registrar el ingreso" };
   }
-  revalidatePath("/playground/live");
-  revalidatePath("/dashboard");
-  return { ok: true };
 }
 
 export async function checkOutAction(form: FormData) {

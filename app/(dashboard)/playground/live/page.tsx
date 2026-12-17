@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { ticketNumbers } from "@/lib/playground/tickets";
+import { sessionZoneNames } from "@/lib/playground/occupancy";
+import { ticketCode } from "@/lib/playground/ticket-pure";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { tenantHasModule } from "@/lib/plans/modules";
@@ -69,8 +73,9 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   // Los que vencen primero, arriba: lo urgente nunca queda al fondo de la lista
   const dueAt = (x: { checkInAt: Date; contractedMinutes: number }) => stateTimeline(x).dueAt;
   const ordered = [...allSessions].sort((a, b) => dueAt(a) - dueAt(b));
+  const [tickets, zoneNames] = await Promise.all([ticketNumbers(tenantId, ordered.map((x) => x.id)), sessionZoneNames(tenantId, ordered.map((x) => x.id))]);
   const nq = norm(q);
-  const sessions = nq ? ordered.filter((x) => [x.braceletCode, x.child.fullName, ...x.child.guardians.map((g) => g.guardian.fullName), ...x.child.authorizedPickups.map((a) => a.fullName)].some((t) => norm(t).includes(nq))) : ordered;
+  const sessions = nq ? ordered.filter((x) => [x.braceletCode, tickets.has(x.id) ? ticketCode(tickets.get(x.id)!) : "", zoneNames.get(x.id) ?? "", x.child.fullName, ...x.child.guardians.map((g) => g.guardian.fullName), ...x.child.authorizedPickups.map((a) => a.fullName)].some((t) => norm(t).includes(nq))) : ordered;
   const accounts = await sessionAccounts(tenantId, sessions.map((x) => x.id));
   // personas autorizadas con la vigencia vencida no se ofrecen (el servidor también las rechaza)
   const expired = await expiredIds(tenantId, sessions.flatMap((x) => x.child.authorizedPickups.map((a) => a.id)), limaDate());
@@ -109,7 +114,9 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
           return (
             <li key={s.id} className="space-y-2 rounded-lg border border-border p-4">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-medium">{s.child.fullName} <span className="text-xs text-muted-foreground">#{s.braceletCode}</span></p>
+                <p className="font-medium">{s.child.fullName} <span className="text-xs text-muted-foreground">#{s.braceletCode}</span>
+                  {tickets.has(s.id) && <> <Link href={`/playground/tickets/${s.id}`} className="text-xs underline" data-testid="ticket-code">{ticketCode(tickets.get(s.id)!)}</Link></>}
+                  {zoneNames.get(s.id) && <> <Badge tone="info">{zoneNames.get(s.id)}</Badge></>}</p>
                 <SessionClock item={stateTimeline(s, timeSettings)} checkInAt={s.checkInAt.getTime()} serverNow={now.getTime()} />
               </div>
               <p className="text-sm text-muted-foreground">

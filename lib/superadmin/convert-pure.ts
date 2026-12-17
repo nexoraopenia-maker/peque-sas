@@ -18,7 +18,7 @@ export const PURGE_COVERAGE: Record<string, string[]> = {
   Child: ["ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
   Guardian: ["ChildGuardian", "ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"],
   Product: ["StockMovement", "PlaygroundConsumption"],
-  PlaygroundSession: ["PlaygroundConsumption", "PlaygroundExtension"],
+  PlaygroundSession: ["PlaygroundConsumption", "PlaygroundExtension", "PlaygroundTicket", "PlaySessionZone"],
   Enrollment: ["DaycareAttendance", "DaycareInvoice"],
   Reservation: ["ReservationChecklistItem", "ReservationLine", "ReservationStaff", "ReservationKitUse"],
   Sale: ["SaleItem"],

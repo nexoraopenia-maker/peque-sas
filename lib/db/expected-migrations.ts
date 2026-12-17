@@ -9,4 +9,5 @@ export const EXPECTED_MIGRATIONS = [
   "0021_automations", "0022_pickup_incidents",
   "0023_events", "0024_import_batches",
   "0025_time_accounts",
+  "0026_ludoteca_v2",
 ] as const;

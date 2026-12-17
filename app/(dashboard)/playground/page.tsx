@@ -3,6 +3,7 @@ import { requireModule, requirePermission } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { tenantDb } from "@/lib/db/tenant";
 import { RateForm } from "./forms";
+import { getCapacityConfig } from "@/lib/playground/config";
 import { QuickCheckIn } from "@/components/playground/quick-checkin";
 import { createPackageAction } from "@/actions/prepaid";
 import { formatSoles } from "@/lib/billing/money";
@@ -18,7 +19,7 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
   const { user, tenantId } = await requirePermission("playground:use");
   const { e, ok } = await searchParams;
   const tdb = tenantDb(tenantId);
-  const [timeSettings, settingsOk] = await Promise.all([getTimeSettings(tenantId), settingsReady()]);
+  const [timeSettings, settingsOk, capacity] = await Promise.all([getTimeSettings(tenantId), settingsReady(), getCapacityConfig(tenantId)]);
   const [rates, packages] = await Promise.all([
     tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
     tdb.prepaidPackage.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),
@@ -27,13 +28,13 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Ludoteca</h1>
-        <Link href="/playground/live" className="underline">Ver en vivo →</Link>
+        <span className="flex gap-4">{hasPermission(user.role, "settings:limited") && <Link href="/playground/settings" className="underline" data-testid="v2-settings-link">Ajustes de capacidad, ticket y tiempo adicional</Link>}<Link href="/playground/live" className="underline">Ver en vivo →</Link></span>
       </div>
       <ErrorBanner message={e} />
       <OkBanner message={ok} />
       <section className="space-y-2">
         <h2 className="font-semibold">Registrar ingreso</h2>
-        <QuickCheckIn autoFocus canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+        <QuickCheckIn zones={capacity.zones.map((z) => ({ id: z.id, label: z.name }))} autoFocus canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
       </section>
       {hasPermission(user.role, "settings:limited") && <section className="space-y-2"><h2 className="font-semibold">Tarifas</h2><RateForm /></section>}
       {hasPermission(user.role, "settings:limited") && (

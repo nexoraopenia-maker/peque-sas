@@ -261,3 +261,43 @@ export async function reservationIdFor(tag: string, contactName: string): Promis
   if (!r) throw new Error(`reserva no encontrada: ${contactName}`);
   return String(r.id);
 }
+
+/**
+ * V2-1: menores y un apoderado reconocibles en el establecimiento «Eventos» para probar ingresos con zona, excepciones y ticket.
+ * Idempotente. Los nombres llevan «V2» para poder limpiarlos sin tocar el resto de los escenarios.
+ */
+export async function seedLudotecaV2Scenario(tag: string) {
+  const c = client(), at = now();
+  const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  if ((await c.execute({ sql: `SELECT "id" FROM "Child" WHERE "tenantId" = ? AND "fullName" = ?`, args: [tenantId, "Zeta Uno V2"] })).rows.length) { c.close(); return; }
+  const g = randomUUID();
+  const stmts = [{ sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","phone","phoneDigits","updatedAt") VALUES (?,?,?,?,?,?)`, args: [g, tenantId, "Rosa Quispe V2", "987654321", "987654321", at] }];
+  for (const name of ["Zeta Uno V2", "Zeta Dos V2", "Zeta Tres V2", "Zeta Cuatro V2"]) {
+    const child = randomUUID();
+    stmts.push({ sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [child, tenantId, name, at] });
+    stmts.push({ sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","canPickup","isEmergencyContact") VALUES (?,?,?,1,0)`, args: [tenantId, child, g] });
+  }
+  await c.batch(stmts, "write");
+  c.close();
+}
+
+/** V2-1: deja el establecimiento «Eventos» como estaba (sin sesiones, tickets, zonas ni ajustes de la V2-1) para no afectar a las demás pruebas. */
+export async function resetLudotecaV2(tag: string) {
+  const c = client();
+  const tenantId = String((await c.execute({ sql: `SELECT "id" FROM "Tenant" WHERE "name" = ?`, args: [`${tag} Eventos`] })).rows[0]!.id);
+  const kids = `(SELECT "id" FROM "Child" WHERE "tenantId" = ? AND "fullName" LIKE 'Zeta % V2')`;
+  const sessions = `(SELECT "id" FROM "PlaygroundSession" WHERE "tenantId" = ? AND "childId" IN ${kids})`;
+  const stmts = [
+    { sql: `DELETE FROM "PlaygroundTicket" WHERE "tenantId" = ? AND "sessionId" IN ${sessions}`, args: [tenantId, tenantId, tenantId] },
+    { sql: `DELETE FROM "PlaySessionZone" WHERE "tenantId" = ? AND "sessionId" IN ${sessions}`, args: [tenantId, tenantId, tenantId] },
+    { sql: `DELETE FROM "PlayCapacityException" WHERE "tenantId" = ?`, args: [tenantId] },
+    { sql: `DELETE FROM "PlaygroundSession" WHERE "tenantId" = ? AND "childId" IN ${kids}`, args: [tenantId, tenantId] },
+    { sql: `DELETE FROM "PlayCapacityRule" WHERE "tenantId" = ?`, args: [tenantId] },
+    { sql: `DELETE FROM "PlayZone" WHERE "tenantId" = ?`, args: [tenantId] },
+    { sql: `DELETE FROM "PlayCapacitySettings" WHERE "tenantId" = ?`, args: [tenantId] },
+    { sql: `DELETE FROM "PlaygroundTicketSettings" WHERE "tenantId" = ?`, args: [tenantId] },
+    { sql: `DELETE FROM "PlaygroundOverageRule" WHERE "tenantId" = ?`, args: [tenantId] },
+  ];
+  for (const st of stmts) await c.execute(st);
+  c.close();
+}

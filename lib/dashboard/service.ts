@@ -5,11 +5,17 @@ import { db } from "@/lib/db";
 import { getOpenSession, sessionTotals } from "@/lib/billing/service";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
+import { getTimeSettings } from "@/lib/playground/settings";
+import { getOccupancy, type OccupancyData } from "@/lib/playground/occupancy";
+import { stateTimeline } from "@/lib/playground/time";
 import { limaDayBounds, upcomingBirthdays, type Birthday, type WidgetKey } from "./pure";
 
 export type DashboardData = {
   today: string;
   playgroundPresent?: { present: number; capacity: number };
+  /** niños presentes con la línea de tiempo de cada uno (el panel decide en vivo quién está por vencer, agotado o excedido) */
+  ending?: { items: { id: string; name: string; bracelet: string; warnAt: number; dueAt: number; billedFrom: number }[]; serverNow: number; soundDefault: boolean };
+  occupancy?: OccupancyData;
   daycarePresent?: { present: number; capacity: number };
   revenue?: { totalCents: number; sales: number };
   cash?: { open: boolean; openedAt: Date | null; shiftSalesCents: number; shiftSales: number };
@@ -33,6 +39,14 @@ export async function getDashboard(tenantId: string, wanted: Set<WidgetKey>, now
   const tenant = need("playgroundPresent") || need("daycarePresent") ? await db.tenant.findUnique({ where: { id: tenantId }, select: { playgroundCapacity: true, daycareCapacity: true } }) : null;
 
   await Promise.all([
+    need("playgroundEnding") && (async () => {
+      const [sessions, rules] = await Promise.all([
+        tdb.playgroundSession.findMany({ where: { status: "OPEN" }, select: { id: true, braceletCode: true, checkInAt: true, contractedMinutes: true, child: { select: { fullName: true } } }, orderBy: { checkInAt: "asc" }, take: 500 }),
+        getTimeSettings(tenantId),
+      ]);
+      out.ending = { serverNow: now.getTime(), soundDefault: rules.soundEnabled, items: sessions.map((s) => ({ id: s.id, name: s.child.fullName, bracelet: s.braceletCode, ...stateTimeline(s, rules) })) };
+    })(),
+    need("occupancy") && getOccupancy(tenantId, now).then((o) => { out.occupancy = o; }),
     need("playgroundPresent") && tdb.playgroundSession.count({ where: { status: "OPEN" } }).then((n) => { out.playgroundPresent = { present: n, capacity: tenant?.playgroundCapacity ?? 0 }; }),
     need("daycarePresent") && tdb.daycareAttendance.count({ where: { date: today, status: "PRESENT", checkOutAt: null } }).then((n) => { out.daycarePresent = { present: n, capacity: tenant?.daycareCapacity ?? 0 }; }),
     need("revenue") && Promise.all([tdb.sale.aggregate({ where: { createdAt: { gte: start, lt: end } }, _sum: { totalCents: true }, _count: { _all: true } }), refundsBetween(tenantId, start, new Date(end.getTime() - 1))]).then(([a, rf]) => { out.revenue = { totalCents: (a._sum.totalCents ?? 0) - rf.totalCents, sales: a._count._all }; }),   // las devoluciones del día restan (Fase 6b)

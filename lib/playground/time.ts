@@ -76,6 +76,15 @@ export function parseTimeRules(i: { warningMinutes: unknown; graceMinutes: unkno
   return { ok: true, rules: { warningMinutes: w, graceMinutes: g } };
 }
 
+/** Cuenta regresiva «mm:ss» (con horas si pasa de 59 min): la que se muestra en el panel de recepción. */
+export function formatClock(ms: number): string {
+  const sign = ms < 0 ? "-" : "";
+  const total = Math.floor(Math.abs(ms) / 1000);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${sign}${h}:${p(m)}:${p(sec)}` : `${sign}${p(m)}:${p(sec)}`;
+}
+
 export function formatDuration(ms: number): string {
   const sign = ms < 0 ? "-" : "";
   const total = Math.floor(Math.abs(ms) / 1000);

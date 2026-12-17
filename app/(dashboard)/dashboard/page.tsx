@@ -3,6 +3,9 @@ import { AlertTriangle, Baby, Blocks, CakeSlice, CalendarClock, CalendarDays, Pa
 import { requirePermission } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { QuickCheckIn } from "@/components/playground/quick-checkin";
+import { LiveAlerts } from "@/components/playground/time-alerts";
+import { OccupancyPanel } from "@/components/playground/occupancy-panel";
+import { getCapacityConfig } from "@/lib/playground/config";
 import { hasPermission } from "@/lib/rbac/permissions";
 import { getDashboard } from "@/lib/dashboard/service";
 import { dashboardPlan, whenLabel } from "@/lib/dashboard/pure";
@@ -25,6 +28,7 @@ export default async function DashboardPage() {
   const plan = dashboardPlan(user.role, user.tenant?.modules);
   const d = await getDashboard(tenantId, plan.widgets);
   const canBook = hasPermission(user.role, "reservations:write");
+  const zones = plan.widgets.has("playgroundPresent") ? (await getCapacityConfig(tenantId)).zones : [];
   const rates = plan.widgets.has("playgroundPresent") ? await tenantDb(tenantId).playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }) : null;
 
   return (
@@ -48,7 +52,13 @@ export default async function DashboardPage() {
 
       {rates && (
         <Panel title="Registrar ingreso a la ludoteca">
-          <QuickCheckIn canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+          <QuickCheckIn zones={zones.map((z) => ({ id: z.id, label: z.name }))} canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+        </Panel>
+      )}
+
+      {d.ending && (
+        <Panel title="NIÑOS PRÓXIMOS A TERMINAR" action={<Link href="/playground/live" className="text-sm font-medium underline">Ver en vivo</Link>}>
+          <LiveAlerts items={d.ending.items} serverNow={d.ending.serverNow} soundDefault={d.ending.soundDefault} seconds />
         </Panel>
       )}
 
@@ -67,6 +77,8 @@ export default async function DashboardPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        {d.occupancy && <Panel title="Ocupación de la ludoteca" action={<Link href="/playground/settings" className="text-sm font-medium underline">Configurar</Link>}><OccupancyPanel data={d.occupancy} /></Panel>}
+
         {d.reservations && (
           <Panel title="Reservas de hoy" action={<Link href="/reservations" className="text-sm font-medium underline">Ver calendario</Link>}>
             {d.reservations.items.length === 0 ? (

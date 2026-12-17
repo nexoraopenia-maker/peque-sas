@@ -9,7 +9,7 @@ export type Permission =
   | "families:read" | "families:write"
   | "cash:use"
   | "reservations:read" | "reservations:write" | "refunds:manage"
-  | "playground:use" | "playground:extend"
+  | "playground:use" | "playground:extend" | "capacity:override"
   | "teacherboard:use"
   | "whatsapp:use" | "whatsapp:configure"
   | "automations:manage"
@@ -34,9 +34,9 @@ const R = (...p: Permission[]) => new Set<Permission>(p);
 export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   SUPERADMIN: R(),
   OWNER: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
-    "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
+    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
   ADMIN: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
-    "playground:use", "playground:extend", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
+    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
   RECEPTION: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
     "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue"),
   TEACHER: R("dashboard:view", "incidents:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance"),
@@ -51,7 +51,7 @@ export const hasPermission = (role: Role, perm: Permission) => ROLE_PERMISSIONS[
  */
 export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "reservations:read": "RESERVATIONS", "reservations:write": "RESERVATIONS", "refunds:manage": "RESERVATIONS",
-  "playground:use": "PLAYGROUND", "playground:extend": "PLAYGROUND",
+  "playground:use": "PLAYGROUND", "playground:extend": "PLAYGROUND", "capacity:override": "PLAYGROUND",
   "teacherboard:use": "TEACHER_BOARD",
   "whatsapp:use": "WHATSAPP", "whatsapp:configure": "WHATSAPP",
   "automations:manage": "AUTOMATIONS",

@@ -113,3 +113,8 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - **Decisión de diseño:** todo en tablas NUEVAS (`PlaygroundSettings`, `Account`, `AccountLine`); el cobro de ludoteca ya existente y los consumos de siempre no cambian sin la 0025. La gracia se descuenta sin saltos (decisión revisable).
 - **Pendiente:** OK del propietario para ensayar y aplicar la 0025 en producción.
 
+## Cierre de la Fase 7 y V2-1: ludoteca inteligente (implementada y probada; migración 0026 NO aplicada en producción)
+- **Fase 7 cerrada en producción:** 0025 ensayada sobre una copia de producción (sin cambios en las demás tablas, `integrity_check` ok), aplicada, `/api/health` en 25/25, integrada a `main` (`586e33d`) y desplegada. El enlace «Cuentas» del menú (`b03e90e`) queda pendiente de publicar hasta el OK del propietario.
+- **V2-1 (rama `v2-1-ludoteca`):** sección «Niños próximos a terminar» en el dashboard, estado morado, reglas de tiempo adicional (minuto/bloque, redondeo), ticket (58/80 mm, QR, PDF, reimpresión, WhatsApp), capacidad por zona/horario/edad con excepciones autorizadas y auditadas, panel de ocupación. Detalle, decisiones, base de datos, pruebas y límites en `docs/LUDOTECA_V2.md`. Dependencia nueva única: `qrcode-generator` 2.0.4.
+- **Pendiente:** OK del propietario para ensayar y aplicar la 0026 en producción y para publicar la rama.
+

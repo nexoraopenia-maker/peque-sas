@@ -109,3 +109,5 @@ Emisión de comprobantes con Nubefact · cobros reales con Mercado Pago · enví
 
 **Fase 7 — migración 0025 (`0025_time_accounts`, aditiva: 3 tablas nuevas, ninguna columna nueva).** Hasta aplicarla, los ajustes de tiempo, las cuentas de apoderado/grupo, los cargos libres y la cuenta del evento explican qué falta; el cobro de ludoteca, los consumos de siempre y las alertas siguen funcionando con los valores de siempre. Procedimiento habitual: ensayo sobre una copia de producción, `scripts/db-migrate.mjs` y comprobación de `/api/health` (25/25).
 
+**V2-1 — migración 0026 (`0026_ludoteca_v2`, aditiva: 8 tablas nuevas, ninguna columna nueva).** Hasta aplicarla, el ingreso usa el aforo general de siempre, el cobro es por minuto, no se emiten tickets y los ajustes nuevos explican qué falta; el panel principal sigue funcionando. Se activa sola (≤ 30 s) al aplicarla. Procedimiento: ensayo sobre una copia local de producción (`scripts/db-clone.mjs` + `scripts/db-migrate.mjs`), OK expreso, `node --env-file=.env.prod.local scripts/db-migrate.mjs` y comprobar `/api/health` (26/26). Nueva dependencia: `qrcode-generator` 2.0.4.
+

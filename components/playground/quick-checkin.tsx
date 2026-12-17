@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { checkInAction, searchChildrenAction, type ChildHit } from "@/actions/playground";
@@ -11,13 +12,15 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
-export type CheckInRate = { id: string; label: string; minutes: number };
+export type CheckInRate = { id: string; label: string; minutes: number; priceCents: number };
+export type CheckInZone = { id: string; label: string };
 
 /**
  * Registrar un ingreso en 3 acciones: (1) escribir para buscar (menor, apoderado, DNI o teléfono; sin listas de cientos de nombres),
  * (2) pulsar al menor, (3) «Registrar ingreso» con la tarifa y la pulsera ya sugeridas (se pueden cambiar). El servidor vuelve a validar todo.
  */
-export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false }: { rates: CheckInRate[]; autoFocus?: boolean; canManageRates?: boolean }) {
+export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRates = false }: { rates: CheckInRate[]; zones?: CheckInZone[]; autoFocus?: boolean; canManageRates?: boolean }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<ChildHit[]>([]);
   const [tooShort, setTooShort] = useState(true);
@@ -27,6 +30,12 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
   const [picked, setPicked] = useState<ChildHit | null>(null);
   const [rateId, setRateId] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  const [zoneId, setZoneId] = useState("");
+  const [custom, setCustom] = useState("");
+  const [override, setOverride] = useState(false);
+  const [reason, setReason] = useState("");
+  const [ticketHref, setTicketHref] = useState<string | null>(null);
+  const [warn, setWarn] = useState<string[]>([]);
   const [state, action, pending] = useActionState(checkInAction, undefined);
   const seq = useRef(0);
   const input = useRef<HTMLInputElement>(null);
@@ -48,15 +57,21 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
     return () => clearTimeout(t);
   }, [query, picked]);
 
-  // Éxito: mensaje y listo para el siguiente niño
+  // Éxito: mensaje y listo para el siguiente niño (si el ticket se abre solo, se pasa a la pantalla de impresión)
   useEffect(() => {
     if (!state?.ok) return;
     setDone(lastSubmit.current ? `${lastSubmit.current.name} ingresó con la pulsera ${lastSubmit.current.bracelet}.` : "Ingreso registrado.");
+    setWarn(state.warnings ?? []);
+    const href = state.ticket ? `/playground/tickets/${state.ticket.sessionId}` : null;
+    setTicketHref(href);
     setPicked(null); setQuery(""); setHits([]); setSearched(false);
-    input.current?.focus();
-  }, [state]);
+    if (href && state.ticket?.open) router.push(href); else input.current?.focus();
+  }, [state, router]);
 
-  const choose = (h: ChildHit) => { setPicked(h); setRateId(pickDefaultRate(rates, h.lastRateId) ?? ""); setDone(null); };
+  const sel = rates.find((r) => r.id === rateId);
+  const cm = Number(custom);
+  const customHint = sel && custom !== "" && Number.isInteger(cm) && cm >= 5 && cm <= 480 ? `${cm} min por S/ ${((sel.priceCents * cm) / sel.minutes / 100).toFixed(2)} (proporcional a la tarifa elegida)` : "Déjalo vacío para usar el tiempo de la tarifa.";
+  const choose = (h: ChildHit) => { setZoneId(""); setCustom(""); setOverride(false); setReason(""); setPicked(h); setRateId(pickDefaultRate(rates, h.lastRateId) ?? ""); setDone(null); };
 
   if (rates.length === 0) {
     return (
@@ -69,7 +84,8 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
 
   return (
     <div className="space-y-3">
-      {done && <Alert tone="success">✓ {done} Míralo en «Ver en vivo».</Alert>}
+      {done && <Alert tone="success">✓ {done} Míralo en «Ver en vivo».{ticketHref && <> <Link href={ticketHref} className="font-medium underline" data-testid="ticket-link">Ver / imprimir ticket</Link>.</>}</Alert>}
+      {warn.length > 0 && <Alert tone="warning" data-testid="admission-warnings">⚠ Ingreso permitido con advertencia: {warn.join(" · ")}.</Alert>}
 
       {!picked ? (
         <>
@@ -113,7 +129,20 @@ export function QuickCheckIn({ rates, autoFocus = false, canManageRates = false 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Tarifa"><Select name="rateId" value={rateId} onChange={(e) => setRateId(e.target.value)} required>{rates.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</Select></Field>
             <Field label="Pulsera" hint="Sugerida: la siguiente libre."><Input name="braceletCode" value={bracelet} onChange={(e) => setBracelet(e.target.value)} required maxLength={20} /></Field>
+            <Field label="Tiempo personalizado (min, opcional)" hint={customHint}><Input name="customMinutes" type="number" inputMode="numeric" min="5" max="480" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="ej. 45" /></Field>
           </div>
+          {zones.length > 0 && <Field label="Zona de juego" hint="Cada zona tiene su propia capacidad."><Select name="zoneId" value={zoneId} onChange={(e) => setZoneId(e.target.value)}><option value="">Sin zona específica</option>{zones.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}</Select></Field>}
+          {state?.blocked && (
+            <Alert tone="danger" data-testid="admission-blocked">
+              <p className="font-medium">No se puede registrar el ingreso: {state.blocked.issues.join(" · ")}.</p>
+              {state.blocked.canOverride ? (
+                <div className="mt-2 space-y-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="override" checked={override} onChange={(e) => setOverride(e.target.checked)} /> <span>Autorizar una excepción (queda registrada con mi usuario)</span></label>
+                  <Field label="Motivo de la excepción"><Input name="overrideReason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="ej. Hermano del cumpleañero, ingresa con su familia" /></Field>
+                </div>
+              ) : <p className="mt-1 text-sm">Solo un propietario o administrador puede autorizar una excepción.</p>}
+            </Alert>
+          )}
           {state?.error && <Alert tone="danger">{state.error}</Alert>}
           <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">{pending ? "Registrando…" : "Registrar ingreso"}</Button>
         </form>

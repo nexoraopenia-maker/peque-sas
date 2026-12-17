@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import type { PrismaClient } from "@/lib/generated/prisma/client";
 import { buildSplit, cashDifference, expectedCash, splitTotal, type Method, type Split } from "./money";
 import { settleTime } from "./money";
-import { extraMinutes } from "@/lib/playground/time";
+import { getOverageRule } from "@/lib/playground/config";
+import { overageCharge, overageUnits } from "@/lib/playground/overage";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { baseRateDescription } from "@/lib/playground/extend-pure";
 import { recordPickupEvent } from "@/lib/safety/events";
@@ -296,11 +297,18 @@ async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
   const products = await tx.product.findMany({ where: { tenantId, id: { in: consumptions.map((c) => c.productId) } } });
   const name = new Map(products.map((p) => [p.id, p.name]));
   const settings = await getTimeSettings(tenantId, tx as never);          // margen de gracia (0 si la migración 0025 no está o no se configuró)
-  const extra = extraMinutes(session, now, settings.graceMinutes);
-  const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
+  // Regla del tiempo adicional (V2-1, migración 0026): por minuto (como siempre) o por bloque, con redondeo. Sin regla configurada rige lo de siempre.
+  const rule = await getOverageRule(tenantId, tx as never);
+  const over = overageCharge(overageUnits(Math.max(0, now.getTime() - session.checkInAt.getTime() - session.contractedMinutes * 60_000), settings.graceMinutes, rule), rule, session.extraMinuteCents);
+  const perBlock = rule.mode === "PER_BLOCK";
+  const extra = over.minutes;
+  // Por minuto, la cuponera cubre también los minutos excedidos (como siempre). Por bloque, el excedente se cobra aparte: la cuponera cubre solo el tiempo contratado.
+  const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: perBlock ? 0 : extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
   const extended = await extendedMinutesFor(tenantId, sessionId, tx as never);   // tolera que la migración 0018 aún no esté aplicada
   const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
-  if (extra > 0) items.push({ kind: "EXTRA_MINUTES", description: `Minutos excedidos`, quantity: extra, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
+  if (over.units > 0) items.push(perBlock
+    ? { kind: "EXTRA_MINUTES", description: over.description, quantity: over.units, unitPriceCents: over.unitCents, totalCents: over.totalCents }
+    : { kind: "EXTRA_MINUTES", description: over.description, quantity: over.units, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
   if (t.prepaidCreditCents > 0) items.push({ kind: "PREPAID_CREDIT", description: `Cuponera: ${t.prepaidMinutesUsed} min`, quantity: t.prepaidMinutesUsed, unitPriceCents: 0, totalCents: -t.prepaidCreditCents });
   for (const c of consumptions) items.push({ kind: "PRODUCT", description: name.get(c.productId) ?? "Producto", quantity: c.quantity, unitPriceCents: c.unitPriceCents, totalCents: c.quantity * c.unitPriceCents, productId: c.productId });
   // Cuenta de consumo de la sesión (0025): sus cargos vigentes y cobrables se suman al detalle

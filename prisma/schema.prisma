@@ -294,6 +294,14 @@ model Tenant {
   playgroundSettings     PlaygroundSettings?
   accounts               Account[]
   accountLines           AccountLine[]
+  playgroundOverageRule  PlaygroundOverageRule?
+  playgroundTicketSettings PlaygroundTicketSettings?
+  playgroundTickets      PlaygroundTicket[]
+  playZones              PlayZone[]
+  playSessionZones       PlaySessionZone[]
+  playCapacitySettings   PlayCapacitySettings?
+  playCapacityRules      PlayCapacityRule[]
+  playCapacityExceptions PlayCapacityException[]
 }
 
 model User {
@@ -1950,4 +1958,127 @@ model AccountLine {
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, accountId])
+}
+
+/// V2-1 (migración 0026). Reglas del tiempo adicional: por minuto o por bloque, con redondeo. Sin fila rige lo de siempre.
+model PlaygroundOverageRule {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  mode            String   @default("PER_MINUTE")
+  blockMinutes    Int      @default(15)
+  blockPriceCents Int?
+  rounding        String   @default("UP")
+  updatedById     String?
+  updatedAt       DateTime @updatedAt
+}
+
+model PlaygroundTicketSettings {
+  id            String   @id @default(cuid())
+  tenantId      String   @unique
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  paperMm       Int      @default(80)
+  autoOpen      Boolean  @default(false)
+  showTerms     Boolean  @default(true)
+  showQr        Boolean  @default(true)
+  footerMessage String?
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+}
+
+/// Ticket de ingreso: uno por sesión; `terms` es la copia inmutable de las condiciones al emitirlo (JSON).
+model PlaygroundTicket {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  sessionId       String
+  number          Int
+  terms           String
+  printCount      Int       @default(0)
+  lastPrintedAt   DateTime?
+  lastPrintedById String?
+  sentAt          DateTime?
+  sentById        String?
+  createdById     String
+  createdAt       DateTime  @default(now())
+
+  @@unique([tenantId, sessionId])
+  @@unique([tenantId, number])
+}
+
+model PlayZone {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  name         String
+  kind         String   @default("AREA")
+  capacity     Int
+  minAgeMonths Int?
+  maxAgeMonths Int?
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model PlaySessionZone {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  sessionId    String
+  zoneId       String
+  assignedById String
+  assignedAt   DateTime @default(now())
+
+  @@unique([tenantId, sessionId])
+  @@index([tenantId, zoneId])
+}
+
+model PlayCapacitySettings {
+  id           String   @id @default(cuid())
+  tenantId     String   @unique
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  mode         String   @default("STRICT")
+  ageMode      String   @default("WARN")
+  alertPercent Int      @default(90)
+  hours        String?
+  updatedById  String?
+  updatedAt    DateTime @updatedAt
+}
+
+model PlayCapacityRule {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  zoneId      String?
+  label       String
+  weekdayMask Int      @default(127)
+  startMinute Int
+  endMinute   Int
+  capacity    Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model PlayCapacityException {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  childId        String
+  sessionId      String?
+  zoneId         String?
+  kind           String
+  reason         String
+  occupancy      Int
+  capacity       Int
+  authorizedById String
+  createdAt      DateTime @default(now())
+
+  @@index([tenantId, createdAt])
 }

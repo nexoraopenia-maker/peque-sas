@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { STATE_LABEL, formatDuration, stateAt, type SessionState } from "@/lib/playground/time";
+import { STATE_LABEL, formatClock, formatDuration, stateAt, type SessionState } from "@/lib/playground/time";
 
 /**
  * Alertas de tiempo en recepción. El tiempo real lo decide el servidor con timestamps persistidos; aquí solo se DIBUJA el reloj a partir de esos
@@ -8,8 +8,8 @@ import { STATE_LABEL, formatDuration, stateAt, type SessionState } from "@/lib/p
  */
 export type TimelineItem = { id: string; name: string; bracelet: string; warnAt: number; dueAt: number; billedFrom: number };
 
-const DOT: Record<SessionState, string> = { ACTIVE: "bg-success", DUE_SOON: "bg-warning", TIME_UP: "bg-danger animate-pulse", EXCEEDED: "bg-danger" };
-const TEXT: Record<SessionState, string> = { ACTIVE: "text-success-fg", DUE_SOON: "text-warning-fg", TIME_UP: "text-danger-fg", EXCEEDED: "text-danger-fg" };
+const DOT: Record<SessionState, string> = { ACTIVE: "bg-success", DUE_SOON: "bg-warning", TIME_UP: "bg-danger animate-pulse", EXCEEDED: "bg-tolerance" };
+const TEXT: Record<SessionState, string> = { ACTIVE: "text-success-fg", DUE_SOON: "text-warning-fg", TIME_UP: "text-danger-fg", EXCEEDED: "text-tolerance-fg" };
 /** El estado no se distingue SOLO por color: lleva su símbolo y su texto. */
 const ICON: Record<SessionState, string> = { ACTIVE: "●", DUE_SOON: "⚠", TIME_UP: "⏰", EXCEEDED: "⛔" };
 const STORE = "peques-sound";
@@ -55,7 +55,7 @@ function beep(ctx: AudioContext, times: number, freq: number) {
 }
 
 /** Banner con quién está por vencer, agotado o excedido, y sonido (activado con un clic: los navegadores no permiten sonar sin interacción). */
-export function LiveAlerts({ items, serverNow, soundDefault }: { items: TimelineItem[]; serverNow: number; soundDefault: boolean }) {
+export function LiveAlerts({ items, serverNow, soundDefault, seconds = false }: { items: TimelineItem[]; serverNow: number; soundDefault: boolean; /** cuenta regresiva con segundos (mm:ss), como en el panel principal */ seconds?: boolean }) {
   const now = useServerClock(serverNow);
   const [sound, setSound] = useState(false);
   const saved = useSyncExternalStore(subscribeStore, readStore, () => null);   // preferencia guardada (en el servidor no existe)
@@ -104,9 +104,9 @@ export function LiveAlerts({ items, serverNow, soundDefault }: { items: Timeline
       </div>
       <ul aria-live="polite" className="space-y-1">
         {alerting.map((s) => (
-          <li key={s.id} data-testid="alert-row" data-state={s.st} className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm ${s.st === "DUE_SOON" ? "border-warning/50 bg-warning/10" : s.st === "TIME_UP" ? "border-danger/40 bg-danger/10" : "border-danger/60 bg-danger/20"}`}>
+          <li key={s.id} data-testid="alert-row" data-state={s.st} className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm ${s.st === "DUE_SOON" ? "border-warning/50 bg-warning/10" : s.st === "TIME_UP" ? "border-danger/40 bg-danger/10" : "border-tolerance/60 bg-tolerance/15"}`}>
             <span><b>{s.name}</b> <span className="text-muted-foreground">#{s.bracelet}</span></span>
-            <span className={`font-medium ${TEXT[s.st]}`}><span aria-hidden>{ICON[s.st]}</span> {STATE_LABEL[s.st]} · {s.dueAt - now >= 0 ? `restan ${formatDuration(s.dueAt - now)}` : `pasado ${formatDuration(now - s.dueAt)}`}</span>
+            <span className={`font-medium ${TEXT[s.st]}`}><span aria-hidden>{ICON[s.st]}</span> {STATE_LABEL[s.st]} · {s.dueAt - now >= 0 ? `restan ${seconds ? formatClock(s.dueAt - now) : formatDuration(s.dueAt - now)}` : `pasado ${seconds ? formatClock(now - s.dueAt) : formatDuration(now - s.dueAt)}`}</span>
           </li>
         ))}
       </ul>

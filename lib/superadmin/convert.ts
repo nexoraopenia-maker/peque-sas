@@ -107,6 +107,12 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
       await tx.accountLine.deleteMany({ where: { tenantId: tid, OR: [{ accountId: { in: accounts } }, { productId: ps }] } });
       n(await tx.account.deleteMany({ where: { tenantId: tid, id: { in: accounts } } }));
     }
+    // V2-1 (migración 0026, puede no estar aplicada): tickets, zonas por sesión y excepciones de capacidad de las sesiones y menores de ejemplo
+    if (await tableExists("PlayZone", tx as never)) {
+      await tx.playgroundTicket.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });
+      await tx.playSessionZone.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });
+      await tx.playCapacityException.deleteMany({ where: { tenantId: tid, OR: [{ childId: kids }, { sessionId: { in: sessions } }] } });
+    }
     n(await tx.reservation.deleteMany({ where: { tenantId: tid, id: { in: resv } } }));
     n(await tx.playgroundSession.deleteMany({ where: { tenantId: tid, id: { in: sessions } } }));
     n(await tx.daycareAttendance.deleteMany({ where: { tenantId: tid, childId: kids } }));
