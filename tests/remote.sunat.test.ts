@@ -26,7 +26,7 @@ const emit = (t: string, u: string, saleId: string, over: Record<string, unknown
 const getDoc = (id: string) => db.sunatDocument.findFirstOrThrow({ where: { id } });
 const wipe = async (ids: string[]) => {
   const w = { where: { tenantId: { in: ids } } };
-  for (const m of ["sunatDocument", "sunatSeries", "sunatConfig", "expense", "saleItem", "sale", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "cashRegisterSession", "auditLog", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+  for (const m of ["sunatDocument", "sunatSeries", "sunatConfig", "expense", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "cashRegisterSession", "auditLog", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
 };
 /** Adaptador que falla/acepta según un guion, para probar reintentos sin red. */
 class Scripted implements SunatAdapter {

@@ -1,4 +1,6 @@
 import "server-only";
+import { movementsNetSql } from "@/lib/pos/drawer";
+import { consumeStock } from "@/lib/inventory/take";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { tableExists } from "@/lib/db/schema";
@@ -368,11 +370,12 @@ export async function refundReservation(i: RefundInput): Promise<{ id: string; d
         WHERE "id" = ${r.id} AND "tenantId" = ${i.tenantId} AND "status" <> 'COMPLETED' AND "advancePaidCents" >= ${i.amountCents}`;
       if (upd !== 1) throw new BillingError("El saldo cambió: revisa el monto e inténtalo de nuevo");
       if (i.method === "EFECTIVO") {
+        const net = await movementsNetSql(tx);                 // ingresos y retiros de efectivo del turno (V2-3)
         const n = await tx.$executeRaw`
           UPDATE "CashRegisterSession" SET "cashRefundsCents" = "cashRefundsCents" + ${i.amountCents}
           WHERE "id" = ${open.id} AND "tenantId" = ${i.tenantId} AND "status" = 'OPEN'
             AND ("openingBalanceCents" + COALESCE((SELECT SUM(s."cashCents") FROM "Sale" s WHERE s."tenantId" = ${i.tenantId} AND s."cashRegisterSessionId" = "CashRegisterSession"."id"), 0)
-                 - "cashRefundsCents" - "cashExpensesCents") >= ${i.amountCents}`;
+                 - "cashRefundsCents" - "cashExpensesCents" ${net}) >= ${i.amountCents}`;
         if (n !== 1) throw new BillingError("No hay suficiente efectivo en el cajón para esta devolución");
       }
       const row = await tx.refund.create({ data: { tenantId: i.tenantId, reservationId: r.id, amountCents: i.amountCents, method: i.method, reason, cashRegisterSessionId: open.id, idempotencyKey: i.idempotencyKey, createdById: i.userId } });
@@ -425,21 +428,15 @@ export async function consumeKits(tx: Tx, tenantId: string, userId: string, rese
   const shortages: string[] = []; let consumed = 0;
   for (const l of lines) for (const k of parseKit(l.kit)) {
     const needQty = k.quantity * l.quantity;
-    const claim = await tx.reservationKitUse.createMany({ data: [{ tenantId, reservationId, lineId: l.id, productId: k.productId, quantity: 0, shortage: 0 }] }).then(() => true, (e) => { if (isUnique(e)) return false; throw e; });
+    const useId = randomUUID();
+    const claim = await tx.reservationKitUse.createMany({ data: [{ id: useId, tenantId, reservationId, lineId: l.id, productId: k.productId, quantity: 0, shortage: 0 }] }).then(() => true, (e) => { if (isUnique(e)) return false; throw e; });
     if (!claim) continue;                                                                                      // ya consumido antes
-    const p = await tx.product.findFirst({ where: { id: k.productId, tenantId }, select: { id: true, name: true, stock: true } });
-    const take = Math.min(needQty, Math.max(0, p?.stock ?? 0));
-    let movementId: string | null = null;
-    if (p && take > 0) {
-      const u = await tx.product.updateMany({ where: { id: p.id, tenantId, stock: { gte: take } }, data: { stock: { decrement: take } } });
-      if (u.count !== 1) throw new BillingError("El stock cambió mientras se completaba la reserva: inténtalo de nuevo");
-      const after = await tx.product.findFirstOrThrow({ where: { id: p.id, tenantId }, select: { stock: true } });
-      movementId = (await tx.stockMovement.create({ data: { tenantId, productId: p.id, type: "OUT", quantity: take, stockAfter: after.stock, reason: `Kit de evento ${date}: ${l.name}`.slice(0, 200), createdById: userId } })).id;
-      consumed += take;
-    }
-    const short = needQty - take;
-    if (short > 0) shortages.push(p ? `${p.name}: faltaron ${short}` : `Insumo eliminado: faltaron ${short}`);
-    await tx.reservationKitUse.updateMany({ where: { tenantId, lineId: l.id, productId: k.productId }, data: { quantity: take, shortage: short, stockMovementId: movementId } });
+    // Mismo motor de inventario que las ventas (V2-3): movimiento etiquetado como consumo con su origen, recetas incluidas, sin descuentos duplicados
+    const p = await tx.product.findFirst({ where: { id: k.productId, tenantId }, select: { id: true, name: true } });
+    const r = await consumeStock(tx, tenantId, userId, k.productId, needQty, `Kit de evento ${date}: ${l.name}`, { type: "EVENT_KIT", id: useId });
+    consumed += r.taken;
+    if (r.short > 0) shortages.push(p ? `${p.name}: faltaron ${r.short}` : `Insumo eliminado: faltaron ${r.short}`);
+    await tx.reservationKitUse.updateMany({ where: { id: useId, tenantId }, data: { quantity: r.taken, shortage: r.short, stockMovementId: r.movementId } });
   }
   return { consumed, shortages };
 }

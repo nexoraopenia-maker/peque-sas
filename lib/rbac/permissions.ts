@@ -26,7 +26,9 @@ export type Permission =
   | "expenses:record"
   | "expenses:manage"
   | "reports:view"
-  | "sunat:issue" | "sunat:manage";
+  | "sunat:issue" | "sunat:manage"
+  | "pos:use" | "pos:manage" | "pos:authorize" | "kitchen:use"
+  | "cash:authorize";
 
 const R = (...p: Permission[]) => new Set<Permission>(p);
 
@@ -34,11 +36,13 @@ const R = (...p: Permission[]) => new Set<Permission>(p);
 export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   SUPERADMIN: R(),
   OWNER: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
-    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
+    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage",
+    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize"),
   ADMIN: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
-    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage"),
+    "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage",
+    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize"),
   RECEPTION: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
-    "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue"),
+    "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue", "pos:use", "kitchen:use"),
   TEACHER: R("dashboard:view", "incidents:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance"),
 };
 
@@ -62,9 +66,10 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "expenses:record": "EXPENSES", "expenses:manage": "EXPENSES",
   "reports:view": "REPORTS",
   "sunat:issue": "SUNAT", "sunat:manage": "SUNAT",
+  "pos:use": "POS", "pos:manage": "POS", "pos:authorize": "POS", "kitchen:use": "POS",
 };
 /** Permisos del núcleo: no dependen de ningún módulo (lista explícita para que una prueba detecte permisos nuevos sin clasificar). */
-export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "settings:manage", "settings:limited"];
+export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "cash:authorize", "settings:manage", "settings:limited"];
 
 /** ¿El rol tiene el permiso Y el establecimiento tiene el módulo que lo habilita? (usar en pantallas y rutas; la autorización real es la del servidor) */
 export const tenantCan = (role: Role, modules: unknown, perm: Permission) => hasPermission(role, perm) && (!PERMISSION_MODULE[perm] || tenantHasModule(modules, PERMISSION_MODULE[perm]!));

@@ -7,15 +7,15 @@ import { CORE_PERMISSIONS, PERMISSION_MODULE, ROLE_PERMISSIONS, hasPermission, t
 import { featureEnabled } from "@/lib/plans/pure";
 
 describe("registro de módulos", () => {
-  it("hay 14 módulos, claves únicas y todos los que pidió el producto", () => {
-    expect(MODULES).toHaveLength(14);
-    expect(new Set(MODULE_KEYS).size).toBe(14);
-    for (const k of ["PLAYGROUND", "DAYCARE", "SUBSCRIPTIONS", "RESERVATIONS", "INVENTORY", "EXPENSES", "SUNAT", "MARKETING", "WHATSAPP", "PARENT_PORTAL", "TEACHER_BOARD", "STAFF", "REPORTS", "AUTOMATIONS"]) expect(isModuleKey(k)).toBe(true);
+  it("hay 15 módulos, claves únicas y todos los que pidió el producto", () => {
+    expect(MODULES).toHaveLength(15);
+    expect(new Set(MODULE_KEYS).size).toBe(15);
+    for (const k of ["PLAYGROUND", "DAYCARE", "SUBSCRIPTIONS", "RESERVATIONS", "INVENTORY", "EXPENSES", "SUNAT", "MARKETING", "WHATSAPP", "PARENT_PORTAL", "TEACHER_BOARD", "STAFF", "REPORTS", "AUTOMATIONS", "POS"]) expect(isModuleKey(k)).toBe(true);
   });
   it("las dependencias apuntan a módulos que existen y no forman ciclos", () => {
     for (const m of MODULES) for (const r of m.requires) { expect(isModuleKey(r)).toBe(true); expect(requiresOf(r)).not.toContain(m.key); }
-    expect(requiresOf("SUBSCRIPTIONS")).toEqual(["DAYCARE"]); expect(requiresOf("TEACHER_BOARD")).toEqual(["DAYCARE"]); expect(requiresOf("AUTOMATIONS")).toEqual(["WHATSAPP"]);
-    expect(dependentsOf("DAYCARE").sort()).toEqual(["SUBSCRIPTIONS", "TEACHER_BOARD"]); expect(dependentsOf("WHATSAPP")).toEqual(["AUTOMATIONS"]);
+    expect(requiresOf("SUBSCRIPTIONS")).toEqual(["DAYCARE"]); expect(requiresOf("TEACHER_BOARD")).toEqual(["DAYCARE"]); expect(requiresOf("AUTOMATIONS")).toEqual(["WHATSAPP"]); expect(requiresOf("POS")).toEqual(["INVENTORY"]);
+    expect(dependentsOf("DAYCARE").sort()).toEqual(["SUBSCRIPTIONS", "TEACHER_BOARD"]); expect(dependentsOf("WHATSAPP")).toEqual(["AUTOMATIONS"]); expect(dependentsOf("INVENTORY")).toEqual(["POS"]);
   });
   it("lo guardado se valida al leer: claves desconocidas o basura no dan acceso", () => {
     expect([...moduleSet(["DAYCARE", "HACK", 5, null, "DAYCARE"])]).toEqual(["DAYCARE"]);
@@ -49,7 +49,7 @@ describe("dependencias y mensajes", () => {
 
 describe("plantillas", () => {
   it("las cuatro plantillas pedidas más «Personalizado» existen y todas cumplen las dependencias", () => {
-    expect(TEMPLATES.map((t) => t.label)).toEqual(["Solo ludoteca", "Solo guardería", "Ludoteca + guardería", "Ludoteca + eventos", "Personalizado"]);
+    expect(TEMPLATES.map((t) => t.label)).toEqual(["Solo ludoteca", "Solo guardería", "Ludoteca + guardería", "Ludoteca + eventos", "Ludoteca + cafetería", "Personalizado"]);
     expect(templateErrors()).toEqual([]);
     for (const t of TEMPLATES) if (t.modules) expect(explainSet(t.modules)).toEqual([]);
   });

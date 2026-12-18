@@ -2,6 +2,8 @@
  * Cuentas de consumo (lógica PURA, sin base de datos). Importes en céntimos enteros.
  *  SESSION · cuenta de una sesión de ludoteca: se liquida junto con la salida.
  *  GUARDIAN / GROUP · cuenta de un apoderado o de un grupo: se liquida sola, sin sesión.
+ *  Una cuenta GROUP con fila en TabInfo es una «cuenta de mesa o pedido» (V2-3, ver lib/pos/tabs.ts): sus comandas cargan aquí y se cobra en una venta aparte. La base solo admite los
+ *  cuatro tipos de arriba (restricción de la migración 0025), por eso la mesa se distingue por su fila de servicio y no por un tipo nuevo.
  *  EVENT · cuenta maestra de una reserva (cumpleaños/evento): al cerrarla se consolida en la reserva.
  * Un cargo «incluido» (en el paquete del evento) descuenta inventario pero no se cobra.
  */

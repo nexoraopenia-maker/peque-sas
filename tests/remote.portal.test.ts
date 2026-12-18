@@ -72,7 +72,7 @@ run("Fase 10: portal de padres (Turso remoto)", () => {
     const w = { where: { tenantId: { in: [A, B] } } };
     await db.parentAccessCode.deleteMany(w);
     await db.parentAuthEvent.deleteMany({ where: { OR: [{ key: { in: keys } }, { createdAt: { gte: startedAt } }] } });
-    for (const m of ["saleItem", "sale", "cashRegisterSession", "daycareIncident", "playgroundSession", "playgroundRate", "daycareProfile", "reservation", "prepaidLedger", "daycareInvoice", "daycareNotification", "daycareLog", "daycareAttendance", "enrollment", "childGuardian", "child", "guardian", "auditLog", "user"] as const) {
+    for (const m of ["saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "cashRegisterSession", "daycareIncident", "playgroundSession", "playgroundRate", "daycareProfile", "reservation", "prepaidLedger", "daycareInvoice", "daycareNotification", "daycareLog", "daycareAttendance", "enrollment", "childGuardian", "child", "guardian", "auditLog", "user"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });

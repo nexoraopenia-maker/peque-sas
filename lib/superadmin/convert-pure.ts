@@ -17,17 +17,17 @@ export const isDemoStaff = (u: { email: string; role: string }) => u.role !== "O
 export const PURGE_COVERAGE: Record<string, string[]> = {
   Child: ["ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
   Guardian: ["ChildGuardian", "ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"],
-  Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem"],
+  Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem", "ProductArea", "PosOrderItem"],
   StockMovement: ["StockMovementDetail"],
   Recipe: ["RecipeItem"],
   Purchase: ["PurchaseItem"],
   PlaygroundSession: ["PlaygroundConsumption", "PlaygroundExtension", "PlaygroundTicket", "PlaySessionZone"],
   Enrollment: ["DaycareAttendance", "DaycareInvoice"],
   Reservation: ["ReservationChecklistItem", "ReservationLine", "ReservationStaff", "ReservationKitUse"],
-  Sale: ["SaleItem"],
+  Sale: ["SaleItem", "SalePayment", "SaleArea", "SaleRefund"],
 };
 export type PurgeCounts = { families: number; children: number; products: number; staff: number; activity: number };
 
 /** Tablas con clave foránea hacia User que `convertDemoToReal` revisa antes de borrar un usuario de ejemplo (una prueba la compara con el esquema). AuditLog se anula sola (SET NULL). */
-export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation"];
+export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation", "CashMovement", "SaleRefund"];
 export const USER_REF_IGNORED = ["AuditLog"];

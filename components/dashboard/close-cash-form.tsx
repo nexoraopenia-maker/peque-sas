@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-export type CloseSummary = { openingCents: number; cashSalesCents: number; refundsCents: number; expensesCents: number; expectedCents: number; yapePlinCents: number; cardCents: number; transferCents: number; salesCount: number; totalCents: number };
+export type CloseSummary = { openingCents: number; cashSalesCents: number; refundsCents: number; expensesCents: number; /** ingresos − retiros de efectivo del turno (V2-3) */ movementsNetCents?: number; expectedCents: number; yapePlinCents: number; cardCents: number; transferCents: number; salesCount: number; totalCents: number };
 const ALERT_CENTS = 500; // diferencias mayores a S/ 5.00 avisan al propietario
 
 /**
@@ -46,6 +46,7 @@ export function CloseCashForm({ s }: { s: CloseSummary }) {
             <dl className="mt-4 space-y-1.5 text-sm">
               {([
                 ["Sencillo inicial", s.openingCents], ["+ Ventas en efectivo", s.cashSalesCents], ["− Devoluciones en efectivo", s.refundsCents], ["− Gastos del cajón", s.expensesCents],
+                ...((s.movementsNetCents ?? 0) !== 0 ? [["± Ingresos y retiros de efectivo", s.movementsNetCents ?? 0] as [string, number]] : []),
               ] as [string, number][]).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-muted-foreground">{k}</dt><dd>{formatSoles(v)}</dd></div>)}
               <div className="flex justify-between border-t border-border pt-1.5 font-medium"><dt>Efectivo esperado</dt><dd>{formatSoles(s.expectedCents)}</dd></div>
               <div className="flex justify-between font-medium"><dt>Efectivo contado</dt><dd>{cents === null ? "—" : formatSoles(cents)}</dd></div>

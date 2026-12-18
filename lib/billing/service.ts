@@ -15,6 +15,11 @@ import { tableExists } from "@/lib/db/schema";
 import { getTimeSettings } from "@/lib/playground/settings";
 import { closeAccountTx, liveLinesTx, sessionAccountTx, addLineTx, sessionChargeItems } from "@/lib/accounts/tx";
 import { chargedCents } from "@/lib/accounts/pure";
+import { listMethods } from "@/lib/pos/payments";
+import { legacyLines, resolvePayment, type PayLine, type PayLineInput } from "@/lib/pos/payments-pure";
+import { recordSaleDetail } from "@/lib/pos/sale-extras";
+import { movementsNet } from "@/lib/pos/drawer";
+import type { AreaKey } from "@/lib/pos/areas";
 
 
 /**
@@ -53,7 +58,11 @@ export async function retryBusy<T>(fn: () => Promise<T>, attempts = 12): Promise
 export const transact = <T>(fn: (tx: Tx) => Promise<T>) => retryBusy(() => db.$transaction(fn, TX));
 const isUnique = (e: unknown) => /UNIQUE|constraint/i.test(e instanceof Error ? e.message : "");
 
-export type Payment = { first: Method; firstAmountCents: number | null; second?: Method | null };
+/**
+ * Cómo se cobra. Esquema de siempre: `first` (+ `second` con el resto). V2-3: `lines` = hasta 4 medios configurables (Yape, Plin, otros), el último sin importe toma el resto;
+ * `posArea` = área de caja de los productos sin área configurada.
+ */
+export type Payment = { first: Method; firstAmountCents: number | null; second?: Method | null; lines?: PayLineInput[]; posArea?: AreaKey };
 
 // ---------- Turno de caja ----------
 export const getOpenSession = (tenantId: string) => db.cashRegisterSession.findFirst({ where: { tenantId, status: "OPEN" } });
@@ -96,7 +105,8 @@ export async function closeCashSession(tenantId: string, userId: string, declare
     const cash = a._sum.cashCents ?? 0;
     // Releer tras el cierre: un gasto del cajón que entró entre la lectura y el cierre ya está contado (después del cierre no entran más)
     const fin = await tx.cashRegisterSession.findFirstOrThrow({ where: { id: open.id, tenantId } });
-    const expected = expectedCash(open.openingBalanceCents, cash, fin.cashRefundsCents, fin.cashExpensesCents);
+    const mv = await movementsNet(tx, tenantId, open.id);          // ingresos y retiros de efectivo del turno (V2-3); 0 si la migración 0028 no está
+    const expected = expectedCash(open.openingBalanceCents, cash, fin.cashRefundsCents, fin.cashExpensesCents, mv.netCents);
     const diff = cashDifference(declaredCashCents, expected);
     await tx.cashRegisterSession.updateMany({
       where: { id: open.id, tenantId },
@@ -155,12 +165,15 @@ async function createSaleWithPromos(tx: Tx, p: {
   const plan = await preparePromos(tx, { tenantId: p.tenantId, subtotalCents: subtotal, input: marketing ? { ...p.promo, childId: p.childId ?? null, preferredGuardianId: p.preferredGuardianId ?? null } : {}, now });
   const total = subtotal - plan.discountCents;
   const earned = plan.guardianId ? pointsForPayment(total, plan.cfg) : 0;
+  const paid = await resolvePay(tx, p.tenantId, total, p.pay);
   const saleId = await insertSale(tx, {
-    tenantId: p.tenantId, userId: p.userId, kind: p.kind, split: splitFor(total, p.pay), items: [...p.items, ...plan.items], childId: p.childId, reservationId: p.reservationId,
+    tenantId: p.tenantId, userId: p.userId, kind: p.kind, split: paid.split, items: [...p.items, ...plan.items], childId: p.childId, reservationId: p.reservationId,
     playgroundSessionId: p.playgroundSessionId, idempotencyKey: p.idempotencyKey,
     promo: { discountCents: plan.discountCents, couponId: plan.couponId, pointsRedeemed: plan.pointsUsed, pointsEarned: earned, loyaltyGuardianId: plan.guardianId },
   });
   await recordPromos(tx, { tenantId: p.tenantId, userId: p.userId, saleId, plan, earned, now });
+  // V2-3: reparto por áreas de caja y detalle de pagos (misma transacción; sin la migración 0028 no hace nada)
+  await recordSaleDetail(tx, { tenantId: p.tenantId, saleId, saleKind: p.kind, items: [...p.items, ...plan.items], payLines: paid.lines, posArea: p.pay.posArea });
   return { saleId, totalCents: total };
 }
 
@@ -168,6 +181,17 @@ function splitFor(total: number, pay: Payment): Split {
   const s = buildSplit(total, pay.first, pay.firstAmountCents, pay.second);
   if (!s) throw new BillingError("Define cómo se paga el total (monto parcial requiere segundo método)");
   return s;
+}
+
+/** Separación por columna de caja y líneas de pago: con `lines` (métodos configurables) o con el esquema de siempre. */
+async function resolvePay(tx: Tx, tenantId: string, total: number, pay: Payment): Promise<{ split: Split; lines: PayLine[] }> {
+  if (pay.lines && pay.lines.length > 0) {
+    const r = resolvePayment(total, pay.lines, await listMethods(tenantId, { q: tx }));
+    if (!r.ok) throw new BillingError(r.error);
+    return { split: r.split, lines: r.lines };
+  }
+  const split = splitFor(total, pay);
+  return { split, lines: legacyLines(split) };
 }
 
 async function creditPrepaid(tx: Tx, p: { tenantId: string; userId: string; childId: string; minutes: number; type: "PURCHASE" | "CONSUME"; packageId?: string; saleId?: string; playgroundSessionId?: string }) {
@@ -354,14 +378,21 @@ export async function checkoutPlayground(i: {
 }
 
 // ---------- Cuentas de apoderado o grupo ----------
+/** Las cuentas de mesa o pedido (con fila en TabInfo) se cobran desde Cafetería; las de apoderado o grupo, desde Cuentas: cada una por su camino. */
+async function tabGuard(tx: Tx, tenantId: string, accountId: string, wantTab: boolean) {
+  const isTab = (await tableExists("TabInfo", tx as never)) && !!(await tx.tabInfo.findFirst({ where: { tenantId, accountId }, select: { id: true } }));
+  if (wantTab && !isTab) throw new BillingError("Cuenta no encontrada o ya cerrada");
+  if (!wantTab && isTab) throw new BillingError("Esta cuenta es de una mesa o pedido: se cobra desde Cafetería y mesas");
+}
 /**
  * Liquida una cuenta de apoderado/grupo en UNA venta (POS) con todos sus cargos vigentes. El inventario ya se descontó al cargar cada producto,
  * así que aquí no se descuenta de nuevo. Cuenta y venta se cierran juntas; dos cobros simultáneos no cobran dos veces.
  */
-export async function settleStandaloneAccount(i: { tenantId: string; userId: string; accountId: string; pay: Payment; idempotencyKey: string; promo?: PromoInput }) {
+export async function settleStandaloneAccount(i: { tenantId: string; userId: string; accountId: string; pay: Payment; idempotencyKey: string; promo?: PromoInput; tab?: boolean }) {
   return transact(async (tx) => {
     const acc = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, status: "OPEN", kind: { in: ["GUARDIAN", "GROUP"] } } });
     if (!acc) throw new BillingError("Cuenta no encontrada o ya cerrada");
+    await tabGuard(tx, i.tenantId, acc.id, i.tab === true);
     const lines = (await liveLinesTx(tx, i.tenantId, acc.id)).filter((l) => !l.included);
     if (lines.length === 0) throw new BillingError("La cuenta no tiene cargos: ciérrala sin cobro");
     const items: ItemInput[] = lines.map((l) => ({ kind: "PRODUCT", description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.totalCents, ...(l.productId ? { productId: l.productId } : {}) }));
@@ -372,10 +403,11 @@ export async function settleStandaloneAccount(i: { tenantId: string; userId: str
 }
 
 /** Cierra sin cobro una cuenta de apoderado/grupo que no tiene cargos vigentes (por ejemplo, abierta por error o con todos los cargos anulados). */
-export async function closeEmptyAccount(i: { tenantId: string; userId: string; accountId: string }) {
+export async function closeEmptyAccount(i: { tenantId: string; userId: string; accountId: string; tab?: boolean }) {
   return transact(async (tx) => {
     const acc = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, status: "OPEN", kind: { in: ["GUARDIAN", "GROUP"] } } });
     if (!acc) throw new BillingError("Cuenta no encontrada o ya cerrada");
+    await tabGuard(tx, i.tenantId, acc.id, i.tab === true);
     if ((await liveLinesTx(tx, i.tenantId, acc.id)).some((l) => !l.included)) throw new BillingError("La cuenta tiene cargos: cóbrala o anula los cargos");
     await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: acc.id, saleId: null, expectedCents: 0 });
   });

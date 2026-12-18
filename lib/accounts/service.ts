@@ -29,6 +29,7 @@ export async function addStandaloneLine(i: { tenantId: string; userId: string; a
   return transact(async (tx) => {
     const account = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, kind: { in: ["GUARDIAN", "GROUP"] } } });
     if (!account) throw new BillingError("Cuenta no encontrada");
+    if ((await tableExists("TabInfo", tx as never)) && (await tx.tabInfo.findFirst({ where: { tenantId: i.tenantId, accountId: account.id }, select: { id: true } }))) throw new BillingError("Esta cuenta es de una mesa o pedido: sus cargos se agregan con una comanda");
     return addLineTx(tx, { tenantId: i.tenantId, userId: i.userId, account, input: i.input });
   });
 }
@@ -99,7 +100,9 @@ export async function sessionAccounts(tenantId: string, sessionIds: string[]) {
 
 export async function listStandaloneAccounts(tenantId: string, status: "OPEN" | "CLOSED") {
   if (!(await accountsReady())) return [];
-  const accounts = await db.account.findMany({ where: { tenantId, kind: { in: ["GUARDIAN", "GROUP"] }, status }, orderBy: status === "OPEN" ? { openedAt: "asc" } : { closedAt: "desc" }, take: status === "OPEN" ? 100 : 20 });
+  // las cuentas de mesa o pedido (con fila en TabInfo) se ven en Cafetería y mesas, no aquí
+  const tabIds = (await tableExists("TabInfo")) ? (await db.tabInfo.findMany({ where: { tenantId }, select: { accountId: true } })).map((x) => x.accountId) : [];
+  const accounts = await db.account.findMany({ where: { tenantId, kind: { in: ["GUARDIAN", "GROUP"] }, status, ...(tabIds.length ? { id: { notIn: tabIds } } : {}) }, orderBy: status === "OPEN" ? { openedAt: "asc" } : { closedAt: "desc" }, take: status === "OPEN" ? 100 : 20 });
   const lines = accounts.length ? await db.accountLine.findMany({ where: { tenantId, accountId: { in: accounts.map((a) => a.id) } }, orderBy: { createdAt: "asc" } }) : [];
   return accounts.map((a) => ({ ...a, lines: lines.filter((l) => l.accountId === a.id) }));
 }

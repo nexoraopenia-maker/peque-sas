@@ -46,7 +46,7 @@ run("V2-1: ludoteca inteligente (base de pruebas)", () => {
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["playCapacityException", "playSessionZone", "playgroundTicket", "playCapacityRule", "playZone", "playCapacitySettings", "playgroundTicketSettings", "playgroundOverageRule", "playgroundSettings", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "accountLine", "account", "pickupEvent", "saleItem", "sale", "prepaidLedger", "playgroundConsumption", "playgroundSession", "playgroundRate", "reservation", "cashRegisterSession", "childGuardian", "guardian", "child", "auditLog"] as const) {
+    for (const m of ["playCapacityException", "playSessionZone", "playgroundTicket", "playCapacityRule", "playZone", "playCapacitySettings", "playgroundTicketSettings", "playgroundOverageRule", "playgroundSettings", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "accountLine", "account", "pickupEvent", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "prepaidLedger", "playgroundConsumption", "playgroundSession", "playgroundRate", "reservation", "cashRegisterSession", "childGuardian", "guardian", "child", "auditLog"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.user.deleteMany({ where: { tenantId: { in: [A, B] } } });

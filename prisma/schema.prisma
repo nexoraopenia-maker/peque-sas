@@ -312,6 +312,18 @@ model Tenant {
   suppliers              Supplier[]
   purchases              Purchase[]
   purchaseItems          PurchaseItem[]
+  paymentMethodConfigs   PaymentMethodConfig[]
+  salePayments           SalePayment[]
+  saleAreas              SaleArea[]
+  productAreas           ProductArea[]
+  cashMovements          CashMovement[]
+  saleRefunds            SaleRefund[]
+  diningTables           DiningTable[]
+  tabInfos               TabInfo[]
+  posOrders              PosOrder[]
+  posOrderItems          PosOrderItem[]
+  posOrderEvents         PosOrderEvent[]
+  accountMoves           AccountMove[]
 }
 
 model User {
@@ -2251,4 +2263,217 @@ model PurchaseItem {
 
   @@index([tenantId, purchaseId])
   @@index([tenantId, productId])
+}
+
+// ===== V2-3 (migración 0028): POS, caja por áreas, comandas, cocina y mesas =====
+/// Métodos de pago configurables. `base` = columna de caja en la que suma (solo EFECTIVO toca el cajón).
+model PaymentMethodConfig {
+  id                String   @id @default(cuid())
+  tenantId          String
+  tenant            Tenant   @relation(fields: [tenantId], references: [id])
+  code              String
+  label             String
+  base              String
+  requiresReference Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([tenantId, code])
+}
+
+/// Cómo se pagó cada venta (inmutable): una fila por método usado.
+model SalePayment {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  saleId      String
+  methodCode  String
+  methodLabel String
+  base        String
+  amountCents Int
+  reference   String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, saleId])
+}
+
+/// Área de caja de cada parte de una venta (inmutable). La suma de las áreas de una venta es su total.
+model SaleArea {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  saleId      String
+  areaKey     String
+  amountCents Int
+  createdAt   DateTime @default(now())
+
+  @@unique([tenantId, saleId, areaKey])
+  @@index([tenantId, areaKey])
+}
+
+/// Área de caja de cada producto (sin fila: Cafetería).
+model ProductArea {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  productId String
+  areaKey   String
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, productId])
+}
+
+/// Ingresos y retiros de efectivo del cajón durante el turno (inmutable).
+model CashMovement {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  tenant                Tenant   @relation(fields: [tenantId], references: [id])
+  cashRegisterSessionId String
+  type                  String
+  amountCents           Int
+  reason                String
+  authorizedById        String?
+  idempotencyKey        String?
+  createdById           String
+  createdAt             DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, cashRegisterSessionId])
+}
+
+/// Devoluciones de ventas (inmutable): la venta cerrada no se modifica.
+model SaleRefund {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  tenant                Tenant   @relation(fields: [tenantId], references: [id])
+  saleId                String
+  cashRegisterSessionId String
+  areaKey               String?
+  base                  String
+  methodCode            String
+  amountCents           Int
+  reason                String
+  authorizedById        String
+  idempotencyKey        String?
+  createdById           String
+  createdAt             DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, saleId])
+  @@index([tenantId, createdAt])
+}
+
+model DiningTable {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  zone      String?
+  capacity  Int      @default(4)
+  posX      Int      @default(10)
+  posY      Int      @default(10)
+  shape     String   @default("SQUARE")
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+/// Datos de servicio de una cuenta de mesa/pedido (Account de tipo TAB).
+model TabInfo {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  accountId       String
+  serviceKind     String
+  tableId         String?
+  customerName    String?
+  guests          Int?
+  billRequestedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, accountId])
+  @@index([tenantId, tableId])
+}
+
+/// Comanda: una ronda de pedido. RECEIVED → CONFIRMED → PREPARING → READY → DELIVERED, o CANCELLED con motivo.
+model PosOrder {
+  id             String    @id @default(cuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  number         Int
+  accountId      String
+  source         String    @default("POS")
+  status         String    @default("RECEIVED")
+  notes          String?
+  idempotencyKey String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  confirmedAt    DateTime?
+  preparingAt    DateTime?
+  readyAt        DateTime?
+  deliveredAt    DateTime?
+  cancelledAt    DateTime?
+  cancelledById  String?
+  cancelReason   String?
+  authorizedById String?
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status])
+  @@index([tenantId, accountId])
+}
+
+model PosOrderItem {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  orderId        String
+  productId      String
+  description    String
+  quantity       Int
+  unitPriceCents Int
+  notes          String?
+  accountLineId  String?
+  createdAt      DateTime @default(now())
+
+  @@unique([tenantId, accountLineId])
+  @@index([tenantId, orderId])
+}
+
+model PosOrderEvent {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  orderId    String
+  fromStatus String?
+  toStatus   String
+  userId     String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, orderId])
+}
+
+/// Cada cargo que cambia de cuenta (dividir o unir cuentas).
+model AccountMove {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  lineId        String
+  fromAccountId String
+  toAccountId   String
+  kind          String
+  userId        String
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, lineId])
 }

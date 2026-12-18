@@ -1,0 +1,235 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { forbidden } from "next/navigation";
+import { randomUUID } from "node:crypto";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+import { BillingError, getOpenSession } from "@/lib/billing/service";
+import { parseSoles } from "@/lib/billing/money";
+import { promoFromForm } from "@/lib/billing/form";
+import { voucherFromForm, toSale } from "@/lib/sunat/form";
+import { issueAfterSale } from "@/lib/sunat/service";
+import { done, doneOk } from "@/lib/utils/flow";
+import { audit } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { createOrder, advanceOrder, cancelOrder, cancelOrderItem } from "@/lib/pos/orders";
+import { chargeTabTo, closeEmptyTab, mergeTabs, requestBill, settleTab, splitTab, transferTab } from "@/lib/pos/tabs";
+import { moveTable, saveTable, setTableActive } from "@/lib/pos/tables";
+import { paymentsReady, saveMethod } from "@/lib/pos/payments";
+import { auditRefund, refundSale, registerCashMovement } from "@/lib/pos/drawer";
+import { parsePosPayment } from "@/lib/pos/form";
+import { isAreaKey } from "@/lib/pos/areas";
+import { isOrderStatus, type ServiceKind } from "@/lib/pos/orders-pure";
+
+const text = (f: FormData, k: string, max = 300) => String(f.get(k) ?? "").trim().slice(0, max);
+const id = (f: FormData, k: string) => text(f, k, 64).replace(/[^\w-]/g, "");
+const POS = "/pos", KITCHEN = "/kitchen", CASH = "/cash-register";
+const tabUrl = (accountId: string) => `${POS}/tab/${accountId}`;
+/** Ruta de retorno del formulario: solo rutas internas (nunca «//otro-sitio» ni esquemas externos). */
+const safeBack = (raw: string, fallback: string) => (/^\/(?!\/)[\w\-/.?=&%]*$/.test(raw) ? raw : fallback);
+
+async function run<T>(back: string, fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (e) { if (e instanceof BillingError) done(back, e.message); throw e; }
+}
+const refresh = () => { revalidatePath(POS); revalidatePath(KITCHEN); revalidatePath("/products"); };
+
+// ---------- Comandas ----------
+/** Lee los ítems de la comanda (JSON del armador de pedidos): solo producto, cantidad y nota; el precio lo pone el servidor. */
+function itemsFromForm(f: FormData, back: string) {
+  let rows: unknown;
+  try { rows = JSON.parse(text(f, "items", 20_000) || "[]"); } catch { done(back, "El pedido no es válido: vuelve a armarlo"); }
+  if (!Array.isArray(rows)) done(back, "El pedido no es válido: vuelve a armarlo");
+  return rows.map((r: { productId?: unknown; quantity?: unknown; notes?: unknown }) => ({ productId: String(r?.productId ?? "").replace(/[^\w-]/g, "").slice(0, 64), quantity: Number(r?.quantity), notes: String(r?.notes ?? "").slice(0, 120) || null }));
+}
+
+export async function createOrderAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId") || null, tableId = id(form, "tableId") || null;
+  const kindRaw = text(form, "kind");
+  const kind: ServiceKind = kindRaw === "TAKEAWAY" || kindRaw === "COUNTER" ? kindRaw : "TABLE";
+  const back = accountId ? tabUrl(accountId) : tableId ? `${POS}?mesa=${tableId}` : POS;
+  const items = itemsFromForm(form, back);
+  const r = await run(back, () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items, notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
+  if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: items.length } });
+  refresh();
+  doneOk(tabUrl(r.accountId), r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`);
+}
+
+export async function advanceOrderAction(form: FormData) {
+  const user = await requireModule("POS");
+  if (!user.tenantId || !(userCan(user, "kitchen:use") || userCan(user, "pos:use"))) forbidden();      // cocina avanza sus comandas; caja y mozos también
+  const tenantId = user.tenantId;
+  const back = safeBack(text(form, "back", 200), KITCHEN);
+  const expect = text(form, "expect", 20);
+  const r = await run(back, () => advanceOrder({ tenantId, userId: user.id, orderId: id(form, "orderId"), expect: isOrderStatus(expect) ? expect : undefined }));
+  refresh();
+  doneOk(back, `Comanda: ${r.status === "CONFIRMED" ? "confirmada" : r.status === "PREPARING" ? "en preparación" : r.status === "READY" ? "lista" : "entregada"}`);
+}
+
+export async function cancelOrderAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const back = safeBack(text(form, "back", 200), POS);
+  const canAuthorize = userCan(user, "pos:authorize");
+  await run(back, () => cancelOrder({ tenantId, userId: user.id, orderId: id(form, "orderId"), reason: text(form, "reason", 120), canAuthorize }));
+  refresh();
+  doneOk(back, "Comanda cancelada (el inventario volvió al stock)");
+}
+
+export async function cancelItemAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const back = safeBack(text(form, "back", 200), POS);
+  const canAuthorize = userCan(user, "pos:authorize");
+  await run(back, () => cancelOrderItem({ tenantId, userId: user.id, itemId: id(form, "itemId"), reason: text(form, "reason", 120), canAuthorize }));
+  refresh();
+  doneOk(back, "Ítem anulado (el inventario volvió al stock)");
+}
+
+// ---------- Cuentas de mesa ----------
+export async function requestBillAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  await run(tabUrl(accountId), () => requestBill(tenantId, user.id, accountId));
+  refresh();
+  doneOk(tabUrl(accountId), "Cuenta solicitada");
+}
+
+export async function transferTabAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  await run(tabUrl(accountId), () => transferTab(tenantId, user.id, accountId, id(form, "tableId")));
+  refresh();
+  doneOk(tabUrl(accountId), "Cuenta transferida a la otra mesa");
+}
+
+export async function splitTabAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  const lineIds = form.getAll("lineId").map((v) => String(v).replace(/[^\w-]/g, ""));
+  const r = await run(tabUrl(accountId), () => splitTab(tenantId, user.id, accountId, lineIds));
+  refresh();
+  doneOk(tabUrl(r.accountId), `Cuenta dividida: «${r.label}» se cobra aparte`);
+}
+
+export async function mergeTabsAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const into = id(form, "accountId");
+  const r = await run(tabUrl(into), () => mergeTabs(tenantId, user.id, id(form, "fromId"), into));
+  refresh();
+  doneOk(tabUrl(into), `Cuentas unidas (${r.lines} cargos pasaron a esta cuenta)`);
+}
+
+export async function chargeTabToAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  const [type, target] = text(form, "target", 90).split(":");
+  if ((type !== "SESSION" && type !== "EVENT") || !target) done(tabUrl(accountId), "Elige la cuenta de destino");
+  const r = await run(tabUrl(accountId), () => chargeTabTo(tenantId, user.id, accountId, { type, id: target.replace(/[^\w-]/g, "") }));
+  refresh(); revalidatePath("/playground/live");
+  doneOk(POS, `La cuenta pasó a ${r.label} (${r.lines} cargos); se cobra junto con ${type === "SESSION" ? "la salida del menor" : "el saldo del evento"}`);
+}
+
+export async function settleTabAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  const pay = parsePosPayment(form);
+  if ("error" in pay) done(tabUrl(accountId), pay.error);
+  if (!(await getOpenSession(tenantId))) done(tabUrl(accountId), "No hay un turno de caja abierto: abre el turno para cobrar");
+  const { saleId } = await run(tabUrl(accountId), () => settleTab({ tenantId, userId: user.id, accountId, pay, idempotencyKey: text(form, "key", 64) || randomUUID(), promo: promoFromForm(form) }));
+  await audit({ tenantId, actorId: user.id, action: "tab.settle", entity: "Account", entityId: accountId, metadata: { saleId } });
+  const warn = await issueAfterSale({ tenantId, userId: user.id, saleId, choice: voucherFromForm(form) });
+  refresh(); revalidatePath(CASH);
+  toSale(saleId, warn);
+}
+
+export async function closeEmptyTabAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:use");
+  const accountId = id(form, "accountId");
+  await run(tabUrl(accountId), () => closeEmptyTab(tenantId, user.id, accountId));
+  await audit({ tenantId, actorId: user.id, action: "tab.close.empty", entity: "Account", entityId: accountId });
+  refresh();
+  doneOk(POS, "Cuenta cerrada sin cobro");
+}
+
+// ---------- Mesas ----------
+export async function saveTableAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  const back = "/pos/tables";
+  const tid = id(form, "tableId") || undefined;
+  await run(back, () => saveTable(tenantId, user.id, { id: tid, name: form.get("name"), zone: form.get("zone"), capacity: form.get("capacity"), posX: form.get("posX"), posY: form.get("posY"), shape: form.get("shape") }));
+  refresh();
+  doneOk(back, tid ? "Mesa actualizada" : "Mesa creada");
+}
+
+export async function moveTableAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  await run("/pos/tables", () => moveTable(tenantId, user.id, id(form, "tableId"), Number(form.get("posX")), Number(form.get("posY"))));
+  refresh();
+  doneOk("/pos/tables", "Mesa reubicada");
+}
+
+export async function toggleTableAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  const active = text(form, "active") === "1";
+  await run("/pos/tables", () => setTableActive(tenantId, user.id, id(form, "tableId"), active));
+  refresh();
+  doneOk("/pos/tables", active ? "Mesa activada" : "Mesa desactivada");
+}
+
+// ---------- Caja: ingresos, retiros y devoluciones ----------
+export async function cashMovementAction(form: FormData) {
+  const { user, tenantId } = await requirePermission("cash:authorize");
+  const cents = parseSoles(text(form, "amount"));
+  if (cents === null) done(CASH, "Importe inválido (máx. 2 decimales)");
+  const type = text(form, "type") === "DEPOSIT" ? "DEPOSIT" : "WITHDRAWAL";
+  await run(CASH, () => registerCashMovement({ tenantId, userId: user.id, authorizedById: user.id, type, amountCents: cents, reason: text(form, "reason", 120), idempotencyKey: text(form, "key", 64) || randomUUID() }));
+  revalidatePath(CASH);
+  doneOk(CASH, type === "DEPOSIT" ? "Ingreso de efectivo registrado" : "Retiro de efectivo registrado");
+}
+
+export async function refundSaleAction(form: FormData) {
+  const { user, tenantId } = await requirePermission("cash:authorize");
+  const saleId = id(form, "saleId"), back = `${CASH}/sales/${saleId}`;
+  const cents = parseSoles(text(form, "amount"));
+  if (cents === null) done(back, "Importe inválido (máx. 2 decimales)");
+  const area = text(form, "area");
+  const r = await run(back, () => refundSale({ tenantId, userId: user.id, authorizedById: user.id, saleId, methodCode: text(form, "method", 24), amountCents: cents, areaKey: isAreaKey(area) ? area : null, reason: text(form, "reason", 120), idempotencyKey: text(form, "key", 64) || randomUUID() }));
+  if (!r.duplicate) await auditRefund(tenantId, user.id, r.id, saleId, cents, user.id);
+  revalidatePath(CASH); revalidatePath(back);
+  doneOk(back, "Devolución registrada");
+}
+
+// ---------- Configuración ----------
+export async function savePaymentMethodAction(form: FormData) {
+  const { user, tenantId } = await requirePermission("settings:manage");
+  const back = "/settings/payments";
+  await run(back, () => saveMethod(tenantId, user.id, { code: text(form, "code", 24), label: text(form, "label", 30), base: text(form, "base", 20), requiresReference: form.get("requiresReference") === "on", isActive: form.get("isActive") === "on" }));
+  revalidatePath(back);
+  doneOk(back, "Método de pago guardado");
+}
+
+export async function saveProductAreaAction(form: FormData) {
+  await requireModule("INVENTORY");
+  const { user, tenantId } = await requirePermission("inventory:manage");
+  const back = "/settings/payments";
+  const productId = id(form, "productId"), area = text(form, "area");
+  if (!isAreaKey(area)) done(back, "Área no válida");
+  if (!(await paymentsReady())) done(back, "Falta aplicar la migración 0028 en la base de datos");
+  const p = await db.product.findFirst({ where: { id: productId, tenantId }, select: { id: true } });
+  if (!p) done(back, "Producto no encontrado");
+  await db.productArea.upsert({ where: { tenantId_productId: { tenantId, productId } }, create: { tenantId, productId, areaKey: area }, update: { areaKey: area } });
+  await audit({ tenantId, actorId: user.id, action: "product.area", entity: "Product", entityId: productId, metadata: { area } });
+  revalidatePath(back);
+  doneOk(back, "Área del producto guardada");
+}

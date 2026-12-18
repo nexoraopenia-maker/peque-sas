@@ -36,9 +36,9 @@ export function buildSplit(total: number, first: Method, firstAmountCents: numbe
 }
 export const splitTotal = (s: Split) => s.cash + s.yapePlin + s.card + s.transfer;
 
-/** Efectivo esperado en caja: apertura + ventas en efectivo − devoluciones en efectivo − gastos pagados del cajón. Los pagos electrónicos NO suman. */
-export const expectedCash = (openingBalanceCents: number, cashSalesCents: number, cashRefundsCents = 0, cashExpensesCents = 0) =>
-  openingBalanceCents + cashSalesCents - cashRefundsCents - cashExpensesCents;
+/** Efectivo esperado en caja: apertura + ventas en efectivo − devoluciones en efectivo − gastos pagados del cajón + ingresos − retiros del turno (V2-3). Los pagos electrónicos NO suman. */
+export const expectedCash = (openingBalanceCents: number, cashSalesCents: number, cashRefundsCents = 0, cashExpensesCents = 0, movementsNetCents = 0) =>
+  openingBalanceCents + cashSalesCents - cashRefundsCents - cashExpensesCents + movementsNetCents;
 export const cashDifference = (declaredCashCents: number, expectedCashCents: number) => declaredCashCents - expectedCashCents;
 
 export type TimeSettlementInput = {

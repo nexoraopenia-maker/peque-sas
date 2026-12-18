@@ -1,7 +1,7 @@
 import { MODULES, explainSet, sortModules, type ModuleKey } from "./modules";
 
 /** Plantillas de módulos por tipo de negocio (Fase 3). «Personalizado» no cambia nada: se elige módulo por módulo. */
-export type TemplateKey = "LUDOTECA" | "GUARDERIA" | "LUDOTECA_GUARDERIA" | "LUDOTECA_EVENTOS" | "CUSTOM";
+export type TemplateKey = "LUDOTECA" | "GUARDERIA" | "LUDOTECA_GUARDERIA" | "LUDOTECA_EVENTOS" | "LUDOTECA_CAFETERIA" | "CUSTOM";
 
 const BASE: ModuleKey[] = ["INVENTORY", "EXPENSES", "REPORTS", "STAFF"];
 const LUDOTECA: ModuleKey[] = ["PLAYGROUND", ...BASE];
@@ -12,6 +12,7 @@ export const TEMPLATES: { key: TemplateKey; label: string; description: string; 
   { key: "GUARDERIA", label: "Solo guardería", description: "Guardería con pizarra, mensualidades y portal de padres, más inventario, gastos, reportes y trabajadores.", modules: GUARDERIA },
   { key: "LUDOTECA_GUARDERIA", label: "Ludoteca + guardería", description: "Todo lo anterior junto.", modules: [...new Set<ModuleKey>([...LUDOTECA, ...GUARDERIA])] },
   { key: "LUDOTECA_EVENTOS", label: "Ludoteca + eventos", description: "Ludoteca con reservas y eventos, marketing, inventario, gastos, reportes y trabajadores.", modules: [...LUDOTECA, "RESERVATIONS", "MARKETING"] },
+  { key: "LUDOTECA_CAFETERIA", label: "Ludoteca + cafetería", description: "Ludoteca con cafetería: mesas, comandas, cocina, reservas y eventos, marketing, inventario, gastos, reportes y trabajadores.", modules: [...LUDOTECA, "POS", "RESERVATIONS", "MARKETING"] },
   { key: "CUSTOM", label: "Personalizado", description: "Eliges módulo por módulo.", modules: null },
 ];
 

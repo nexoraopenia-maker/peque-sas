@@ -5,7 +5,7 @@
 
 export type ModuleKey =
   | "PLAYGROUND" | "DAYCARE" | "TEACHER_BOARD" | "SUBSCRIPTIONS" | "RESERVATIONS" | "INVENTORY" | "EXPENSES" | "REPORTS"
-  | "SUNAT" | "MARKETING" | "WHATSAPP" | "AUTOMATIONS" | "PARENT_PORTAL" | "STAFF";
+  | "SUNAT" | "MARKETING" | "WHATSAPP" | "AUTOMATIONS" | "PARENT_PORTAL" | "STAFF" | "POS";
 
 export type ModuleDef = { key: ModuleKey; label: string; description: string; requires: ModuleKey[] };
 
@@ -16,6 +16,7 @@ export const MODULES: ModuleDef[] = [
   { key: "SUBSCRIPTIONS", label: "Mensualidades", description: "Cuotas mensuales de la guardería, vencimientos y cobros.", requires: ["DAYCARE"] },
   { key: "RESERVATIONS", label: "Reservas y eventos", description: "Calendario, cumpleaños, eventos, adelantos y recordatorios.", requires: [] },
   { key: "INVENTORY", label: "Inventario y ventas", description: "Productos, stock y venta de productos en caja.", requires: [] },
+  { key: "POS", label: "Cafetería y comandas", description: "Mapa de mesas, comandas con flujo de estados, pantalla de cocina, para llevar y mostrador, y cobro por cuenta.", requires: ["INVENTORY"] },
   { key: "EXPENSES", label: "Gastos", description: "Registro de gastos y egresos, con o sin dinero del cajón.", requires: [] },
   { key: "REPORTS", label: "Reportes", description: "Ingresos, egresos, utilidad y exportación.", requires: [] },
   { key: "SUNAT", label: "Comprobantes electrónicos (SUNAT)", description: "Boletas y facturas electrónicas, notas de crédito y reintentos.", requires: [] },

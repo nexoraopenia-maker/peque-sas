@@ -61,7 +61,7 @@ run("Fase 13: fidelización, cupones, consentimiento y campañas (Turso remoto)"
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["pickupEvent", "campaignRecipient", "campaign", "couponRedemption", "saleItem", "sale", "loyaltyLedger", "consentEvent", "coupon", "loyaltyConfig", "prepaidLedger", "playgroundSession", "playgroundRate", "prepaidPackage", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "cashRegisterSession", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "enrollment", "childGuardian", "child", "guardian", "auditLog", "user"] as const)
+    for (const m of ["pickupEvent", "campaignRecipient", "campaign", "couponRedemption", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "loyaltyLedger", "consentEvent", "coupon", "loyaltyConfig", "prepaidLedger", "playgroundSession", "playgroundRate", "prepaidPackage", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "cashRegisterSession", "whatsAppMessage", "whatsAppConversation", "whatsAppConfig", "enrollment", "childGuardian", "child", "guardian", "auditLog", "user"] as const)
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });
   }, 240000);

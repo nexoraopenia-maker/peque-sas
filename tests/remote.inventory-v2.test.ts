@@ -41,7 +41,7 @@ run("V2-2: catálogo, recetas e inventario (base de pruebas)", () => {
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "accountLine", "account", "saleItem", "sale", "stockMovement", "product", "cashRegisterSession", "auditLog"] as const) {
+    for (const m of ["stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "accountLine", "account", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "stockMovement", "product", "cashRegisterSession", "auditLog"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.user.deleteMany({ where: { tenantId: { in: [A, B] } } });

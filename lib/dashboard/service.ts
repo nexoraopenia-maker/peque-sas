@@ -1,4 +1,5 @@
 import { refundsBetween } from "@/lib/reservations/events";
+import { saleRefundsTotal } from "@/lib/pos/drawer";
 import "server-only";
 import { tenantDb } from "@/lib/db/tenant";
 import { db } from "@/lib/db";
@@ -50,7 +51,7 @@ export async function getDashboard(tenantId: string, wanted: Set<WidgetKey>, now
     need("occupancy") && getOccupancy(tenantId, now).then((o) => { out.occupancy = o; }),
     need("playgroundPresent") && tdb.playgroundSession.count({ where: { status: "OPEN" } }).then((n) => { out.playgroundPresent = { present: n, capacity: tenant?.playgroundCapacity ?? 0 }; }),
     need("daycarePresent") && tdb.daycareAttendance.count({ where: { date: today, status: "PRESENT", checkOutAt: null } }).then((n) => { out.daycarePresent = { present: n, capacity: tenant?.daycareCapacity ?? 0 }; }),
-    need("revenue") && Promise.all([tdb.sale.aggregate({ where: { createdAt: { gte: start, lt: end } }, _sum: { totalCents: true }, _count: { _all: true } }), refundsBetween(tenantId, start, new Date(end.getTime() - 1))]).then(([a, rf]) => { out.revenue = { totalCents: (a._sum.totalCents ?? 0) - rf.totalCents, sales: a._count._all }; }),   // las devoluciones del día restan (Fase 6b)
+    need("revenue") && Promise.all([tdb.sale.aggregate({ where: { createdAt: { gte: start, lt: end } }, _sum: { totalCents: true }, _count: { _all: true } }), refundsBetween(tenantId, start, new Date(end.getTime() - 1)), saleRefundsTotal(tenantId, start, new Date(end.getTime() - 1))]).then(([a, rf, sr]) => { out.revenue = { totalCents: (a._sum.totalCents ?? 0) - rf.totalCents - sr, sales: a._count._all }; }),   // las devoluciones del día restan (Fase 6b)
     need("cash") && (async () => {
       const open = await getOpenSession(tenantId);
       const t = open ? await sessionTotals(tenantId, open.id) : null;

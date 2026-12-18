@@ -20,11 +20,11 @@ const cash = { first: "EFECTIVO" as const, firstAmountCents: null };
 const input = (o: Partial<ProductInput> = {}): ProductInput => ({ name: "P", sku: null, unit: "unidad", priceCents: 1000, minStock: 0, isActive: true, kind: "FINISHED", sellable: true, categoryId: null, description: null, unitCostMilli: null, availability: "AVAILABLE", availabilityUntil: null, availabilityNote: null, ...o });
 
 run("Ensayo 0027 sobre la copia anonimizada de producción", () => {
-  it("la base es la copia, sin migraciones pendientes, y los 95 modelos (85 + 10 nuevos) se consultan sin error", async () => {
+  it("la base es la copia, sin migraciones pendientes, y los 95 modelos (85 + 10 nuevos, más los de migraciones posteriores) se consultan sin error", async () => {
     expect(process.env.TURSO_DATABASE_URL).toMatch(/^file:/);
     expect(await schemaStatus()).toMatchObject({ ok: true, pending: [] });
     const names = Object.keys(Prisma.ModelName);
-    expect(names.length).toBe(95);
+    expect(names.length).toBeGreaterThanOrEqual(95);
     for (const m of names) await expect((db as unknown as Record<string, { count: () => Promise<number> }>)[lower(m)]!.count(), m).resolves.toBeTypeOf("number");
   });
 

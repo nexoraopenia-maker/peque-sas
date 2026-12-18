@@ -27,7 +27,7 @@ const wipe = async () => {
   const w = { where: { tenantId: { in: ids } } };
   await db.paymentEvent.deleteMany({ where: { OR: [{ eventId: { startsWith: tag } }, { tenantId: { in: ids } }] } });
   await db.auditLog.deleteMany({ where: { OR: [{ tenantId: { in: ids } }, { actorId: SA }] } });
-  for (const m of ["saasInvoice", "subscription", "sunatDocument", "sunatConfig", "saleItem", "sale", "cashRegisterSession", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+  for (const m of ["saasInvoice", "subscription", "sunatDocument", "sunatConfig", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "cashRegisterSession", "user"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
   await db.user.deleteMany({ where: { id: SA } });
   await db.tenant.deleteMany({ where: { id: { in: ids } } });
   await db.plan.deleteMany({ where: { name: { startsWith: tag } } });

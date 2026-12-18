@@ -1,4 +1,5 @@
 import "server-only";
+import { movementsNetSql } from "@/lib/pos/drawer";
 import { db } from "@/lib/db";
 import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
 import { limaDate } from "@/lib/utils/date";
@@ -38,11 +39,12 @@ export async function createExpense(i: NewExpense): Promise<{ id: string; duplic
     const id = await retryBusy(() => db.$transaction(async (tx: Tx) => {
       let sessionId: string | null = null;
       if (i.source === "CASH_DRAWER") {
+        const net = await movementsNetSql(tx);                 // ingresos y retiros de efectivo del turno (V2-3)
         const n = await tx.$executeRaw`
           UPDATE "CashRegisterSession" SET "cashExpensesCents" = "cashExpensesCents" + ${i.amountCents}
           WHERE "tenantId" = ${i.tenantId} AND "status" = 'OPEN'
             AND ("openingBalanceCents" + COALESCE((SELECT SUM(s."cashCents") FROM "Sale" s WHERE s."tenantId" = ${i.tenantId} AND s."cashRegisterSessionId" = "CashRegisterSession"."id"), 0)
-                 - "cashRefundsCents" - "cashExpensesCents") >= ${i.amountCents}`;
+                 - "cashRefundsCents" - "cashExpensesCents" ${net}) >= ${i.amountCents}`;
         const open = await tx.cashRegisterSession.findFirst({ where: { tenantId: i.tenantId, status: "OPEN" }, select: { id: true } });
         if (!open) throw new BillingError("No hay turno de caja abierto: abre el turno para pagar un gasto con el efectivo del cajón");
         if (n !== 1) throw new BillingError("No hay suficiente efectivo en el cajón para este gasto");

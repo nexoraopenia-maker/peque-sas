@@ -30,7 +30,7 @@ run("Fase 3: módulos por cliente (base de pruebas)", () => {
   afterAll(async () => {
     const w = { where: { tenantId: { in: tenants } } };
     await db.auditLog.deleteMany({ where: { OR: [{ tenantId: { in: tenants } }, { actorId: { in: [SA, SAoff, ownA] } }] } });
-    for (const m of ["saleItem", "sale", "cashRegisterSession", "reservation", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "parentAccessCode", "childGuardian", "guardian", "child"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+    for (const m of ["saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "cashRegisterSession", "reservation", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "stockMovement", "product", "parentAccessCode", "childGuardian", "guardian", "child"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     await db.subscription.deleteMany(w); await db.saasInvoice.deleteMany(w);
     await db.user.deleteMany({ where: { OR: [{ tenantId: { in: tenants } }, { id: { in: [SA, SAoff] } }] } });
     await db.tenant.deleteMany({ where: { id: { in: tenants } } });

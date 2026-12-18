@@ -59,6 +59,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
     ["StockMovement", `"createdById" = ?`], ["PlaygroundSession", `"checkedInById" = ? OR "checkedOutById" = ?`], ["AuthorizedPickup", `"createdById" = ?`],
     ["PlaygroundIncident", `"reportedById" = ?`], ["PlaygroundExtension", `"createdById" = ?`], ["UserInvite", `"userId" = ?`], ["Impersonation", `"targetUserId" = ?`],
     ["PickupEvent", `"recordedById" = ?`], ["ReservationStaff", `"userId" = ?`], ["Refund", `"createdById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
+    ["CashMovement", `"createdById" = ? OR "authorizedById" = ?`], ["SaleRefund", `"createdById" = ? OR "authorizedById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;
@@ -93,6 +94,12 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     if (await tableExists("PlaygroundExtension", tx as never)) await tx.playgroundExtension.deleteMany({ where: { tenantId: tid, sessionId: { in: sessions } } });   // 0018 puede no estar aplicada
     await tx.playgroundConsumption.deleteMany({ where: { tenantId: tid, OR: [{ sessionId: { in: sessions } }, { productId: ps }] } });
     const sales = (await tx.sale.findMany({ where: { tenantId: tid, OR: [{ childId: kids }, { playgroundSessionId: { in: sessions } }] }, select: { id: true } })).map((s) => s.id);
+    // V2-3 (migración 0028, puede no estar aplicada): devoluciones, pagos y reparto por áreas de esas ventas; ítems de comanda y área de los productos de ejemplo
+    if (await tableExists("SaleArea", tx as never)) {
+      for (const m of ["saleRefund", "salePayment", "saleArea"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });
+      await tx.posOrderItem.deleteMany({ where: { tenantId: tid, productId: ps } });
+      await tx.productArea.deleteMany({ where: { tenantId: tid, productId: ps } });
+    }
     await tx.saleItem.deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });
     n(await tx.sale.deleteMany({ where: { tenantId: tid, id: { in: sales } } }));
     const resv = (await tx.reservation.findMany({ where: { tenantId: tid, childId: kids }, select: { id: true } })).map((r) => r.id);

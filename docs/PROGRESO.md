@@ -124,3 +124,8 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - **V2-2 (rama `v2-2-catalogo`):** categorías, fichas con costo/disponibilidad/foto, historial de precios, recetas con descuento idempotente de ingredientes, tipos de movimiento, compras y proveedores, alertas de stock mínimo, almacenamiento de fotos S3 compatible (sin proveedor contratado). Detalle, decisiones, base de datos, pruebas y límites en `docs/CATALOGO_INVENTARIO.md`. Sin dependencias nuevas.
 - **Pendiente:** OK del propietario para ensayar (y luego aplicar) la 0027, publicar las ramas y elegir proveedor de fotos.
 
+
+## Ensayo de la 0027 y V2-3 (POS, caja por áreas, comandas, cocina y mesas): implementada y probada; migraciones 0026, 0027 y 0028 NO aplicadas en producción
+- **Ensayo de la 0027** sobre una copia anonimizada de producción (`docs/ENSAYO_0027.md`): 85 tablas idénticas, integridad ok, rollback y restauración verificados, 312 pruebas de integración y 97 de navegador sobre la copia.
+- **V2-3 (rama `v2-3-pos-cocina`, migración 0028):** métodos de pago configurables (Yape y Plin por separado, hasta 4 medios por venta), caja central con reparto por áreas, ingresos/retiros, devoluciones de ventas (registro aparte), módulo «Cafetería y comandas» (mapa de mesas, comandas con estados y autorización, cocina, para llevar y mostrador, dividir/unir/transferir/cargar a ludoteca o evento) y kits de evento por el motor de inventario. Detalle y límites en `docs/POS_CAJA_V2.md`.
+- **Pendiente:** OK para ensayar la 0028 (y el camino acumulado 0026→0028) sobre una copia anonimizada, aplicar en producción y publicar ramas; revisar variables de Preview en Vercel antes de subir cualquier rama; proveedor de fotos (Cloudflare R2 elegido, sin contratar).

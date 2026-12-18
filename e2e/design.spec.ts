@@ -50,7 +50,7 @@ test.describe("escritorio", () => {
     const nav = page.getByRole("complementary", { name: "Navegación principal" });
     for (const g of ["Operación", "Finanzas", "Clientes", "Configuración"]) await expect(nav.getByRole("group", { name: g })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
-    for (const l of ["Ludoteca", "Guardería", "Pizarra", "Reservas", "Caja", "Familias"]) await expect(nav.getByRole("link", { name: l })).toBeVisible();
+    for (const l of ["Ludoteca", "Guardería", "Pizarra", "Reservas", "Caja", "Familias"]) await expect(nav.getByRole("link", { name: l, exact: true })).toBeVisible();
     // El establecimiento no contrató WhatsApp ni SUNAT: sus enlaces no existen
     for (const l of ["Bandeja WhatsApp", "Chatbot", "Facturación SUNAT"]) await expect(nav.getByRole("link", { name: l })).toHaveCount(0);
     // …y bloquear en servidor sigue siendo real aunque se escriba la URL a mano

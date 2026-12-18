@@ -32,7 +32,7 @@ run("Fase 9: reservas y calendario (Turso remoto)", () => {
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.reservationChecklistItem.deleteMany(w);
+    await db.saleRefund.deleteMany(w); await db.cashMovement.deleteMany(w); await db.salePayment.deleteMany(w); await db.saleArea.deleteMany(w); await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.reservationChecklistItem.deleteMany(w);
     await db.reservation.deleteMany(w); await db.scheduleBlock.deleteMany(w); await db.reservationSpace.deleteMany(w);
     await db.cashRegisterSession.deleteMany(w); await db.child.deleteMany(w); await db.user.deleteMany(w);
     await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });

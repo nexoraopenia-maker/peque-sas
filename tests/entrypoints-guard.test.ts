@@ -13,6 +13,7 @@ import { CORE_PERMISSIONS, PERMISSION_MODULE } from "@/lib/rbac/permissions";
  */
 const CORE_ACTIONS: Record<string, string[]> = {
   "actions/cash.ts": ["openCashAction", "closeCashAction"],
+  "actions/pos.ts": ["cashMovementAction", "refundSaleAction", "savePaymentMethodAction"],   // ingresos/retiros, devoluciones y medios de pago son de la caja (núcleo); el resto de las acciones exige el módulo POS
   "actions/families.ts": ["createFamilyAction"],
   "actions/family-import.ts": ["uploadFamiliesCsvAction", "applyFamiliesImportAction", "discardFamiliesPreviewAction", "undoFamiliesImportAction"],   // families:write (núcleo)
   "actions/pickups.ts": ["addAuthorizedPickupAction", "revokeAuthorizedPickupAction", "setCanPickupAction", "setPickupValidityAction"],
