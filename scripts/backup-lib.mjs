@@ -58,3 +58,28 @@ export function sqlLiteral(v) {
   if (buf) return `X'${buf.toString("hex")}'`;
   throw new Error(`tipo de valor no admitido en el volcado: ${typeof v}`);
 }
+
+/**
+ * Instantánea COMPLETA de una base en DOS peticiones (lista de tablas + un único lote de lectura con esquema, todas las filas, migraciones, integridad y claves foráneas).
+ * Mismo resultado que readSchemaObjects + fingerprintAll, pero sin una petición por tabla: con latencia de red alta pasa de ~250 a 2 peticiones. Pensada para bases pequeñas
+ * (las filas de todas las tablas viajan en una sola respuesta); para bases grandes usa fingerprintAll (paginado).
+ */
+export async function snapshotAll(client) {
+  const names = (await client.execute(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)).rows.map((r) => String(r.name));
+  const stmts = [
+    { sql: `SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL` },
+    ...names.map((t) => ({ sql: `SELECT * FROM ${quoteId(t)} ORDER BY rowid` })),
+    { sql: "PRAGMA integrity_check" }, { sql: "PRAGMA foreign_key_check" },
+  ];
+  const res = await client.batch(stmts, "read");
+  const objs = res[0].rows.map((r) => ({ type: String(r.type), name: String(r.name), tbl: String(r.tbl_name), sql: String(r.sql) }));
+  const fp = {}; let applied = [];
+  names.forEach((t, i) => {
+    const rs = res[1 + i], h = tableHasher();
+    for (const row of rs.rows) h.add(rs.columns, row);
+    fp[t] = h.done();
+    if (t === "_app_migrations") applied = rs.rows.map((r) => String(r.name)).sort();
+  });
+  const integrity = String(res[1 + names.length].rows[0][0]), fk = res[2 + names.length].rows.length;
+  return { objs, digest: schemaDigest(objs), fp, applied, tables: names, integrity, fk };
+}

@@ -13,7 +13,7 @@ import { createClient } from "@libsql/client";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { fingerprintAll, readSchemaObjects } from "./backup-lib.mjs";
+import { snapshotAll } from "./backup-lib.mjs";
 
 const arg = (k) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3);
 const execute = process.argv.includes("--execute"), healthUrl = arg("health-url"), maxSeconds = Number(arg("max-seconds") || 20);
@@ -33,16 +33,16 @@ const stop = (code, msg) => { console.log(`\n⛔ PARADA: ${msg}`); stopped = cod
 console.log(`${execute ? "EJECUCIÓN" : "SIMULACRO (no se escribe nada)"} — commit ${commit.slice(0, 7)} — base ${isSafe ? "de pruebas/local" : "PRODUCCIÓN (confirmada)"}`);
 
 async function snapshot() {
-  const tx = await c.transaction("read");
-  const objs = await readSchemaObjects(tx), fp = await fingerprintAll(tx); delete fp["_app_migrations"];
-  const applied = (await tx.execute("SELECT name FROM _app_migrations ORDER BY name")).rows.map((r) => String(r.name));
-  const integrity = String((await tx.execute("PRAGMA integrity_check")).rows[0][0]), fk = (await tx.execute("PRAGMA foreign_key_check")).rows.length;
-  tx.close();
-  return { objs, fp, applied, tables: Object.keys(fp), integrity, fk };
+  const x = await snapshotAll(c);                                   // instantánea consistente en 2 peticiones
+  delete x.fp["_app_migrations"];
+  return { objs: x.objs, fp: x.fp, applied: x.applied, tables: Object.keys(x.fp), integrity: x.integrity, fk: x.fk };
 }
 const health = async () => { if (!healthUrl) return true; try { const r = await fetch(`${healthUrl.replace(/\/$/, "")}/api/health`, { cache: "no-store" }); return r.status === 200 && (await r.json()).status === "ok"; } catch { return false; } };
 const same = (a, b, only) => (only ?? Object.keys(a.fp)).filter((t) => !b.fp[t] || a.fp[t].rows !== b.fp[t].rows || a.fp[t].sha256 !== b.fp[t].sha256);
 
+// Validación PREVIA de las ocho: si cualquiera difiere del manifiesto aprobado, no se aplica NINGUNA
+const tampered = manifest.filter((m) => sha(readFileSync(`prisma/migrations/${m.name}/migration.sql`, "utf8")) !== m.migrationSha256).map((m) => m.name);
+if (tampered.length) { stop(2, `archivo(s) distintos del manifiesto aprobado (${tampered.join(", ")}): no se aplica ninguna migración`); c.close(); process.exit(2); }
 let state = await snapshot();
 const planned = new Set(state.applied);                                  // en el simulacro, lo que «se aplicaría» cuenta como aplicado para las dependencias
 if (state.integrity !== "ok" || state.fk !== 0) stop(2, `la base ya tiene problemas de integridad antes de empezar (integrity=${state.integrity}, claves foráneas rotas=${state.fk})`);

@@ -11,7 +11,7 @@ import { createClient } from "@libsql/client";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { fingerprintAll, readSchemaObjects, schemaDigest } from "./backup-lib.mjs";
+import { schemaDigest, snapshotAll } from "./backup-lib.mjs";
 
 const arg = (k) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3);
 const phase = arg("phase") || "pre", expectCommit = arg("expect-commit"), healthUrl = arg("health-url"), backupManifest = arg("backup-manifest");
@@ -43,13 +43,11 @@ for (const m of manifest) {
 // 2) base de datos
 console.log("Base de datos");
 const c = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN, intMode: "bigint" });
-const tx = await c.transaction("read");                              // instantánea única
-const objs = await readSchemaObjects(tx);
-const applied = new Map((await tx.execute("SELECT name, checksum FROM _app_migrations ORDER BY name")).rows.map((r) => [String(r.name), String(r.checksum)]));
-const tables = (await tx.execute(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)).rows.map((r) => String(r.name));
-const integrity = String((await tx.execute("PRAGMA integrity_check")).rows[0][0]), fk = (await tx.execute("PRAGMA foreign_key_check")).rows.length;
-const fp = backupManifest ? await fingerprintAll(tx) : null;
-tx.close(); c.close();
+const snap = await snapshotAll(c);                                   // instantánea única en 2 peticiones
+const { objs, tables, integrity, fk } = snap;
+const applied = new Map((await c.execute("SELECT name, checksum FROM _app_migrations ORDER BY name")).rows.map((r) => [String(r.name), String(r.checksum)]));
+const fp = backupManifest ? snap.fp : null;
+c.close();
 const digest = schemaDigest(objs);
 check(integrity === "ok" && fk === 0, `integrity_check=${integrity}, claves foráneas rotas=${fk}`);
 const repoChecksum = (n) => createHash("sha256").update(readFileSync(`prisma/migrations/${n}/migration.sql`, "utf8")).digest("hex");
