@@ -150,3 +150,6 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - **Investigación SUNAT (sin implementar):** nota de débito, UBL, firma y SIRE con fuentes oficiales y lo no confirmado señalado, en `docs/SUNAT_NOTA_DEBITO_SIRE.md`. La nota de débito exige reconstruir `SunatDocument` (restricción CHECK de tipo): queda pendiente de autorización expresa, ensayo y confirmación del JSON de Nubefact.
 - **Pruebas:** 663 unitarias, 358 de integración y 121 de navegador; tsc, ESLint (0 advertencias), `prisma validate` y build correctos.
 - **Pendiente:** al integrar con V2-6 (0031 y 0032) resolver los conflictos de `lib/db/expected-migrations.ts` y de las listas de `tests/schema-compat.test.ts`; autorización para aplicar 0026–0033 en producción.
+
+## V2-9: informe de diseño del modo sin conexión (solo documentación)
+- **V2-9 (rama `v2-9-offline-informe`):** `docs/OFFLINE_PWA_INFORME.md` describe lo que existe (PWA instalable sin datos en caché), las restricciones del sistema actual (Server Actions, idempotencia, validaciones atómicas), cuatro niveles de diseño con su riesgo y la decisión que se pide. **No se implementó nada**; se recomienda el plan de contingencia imprimible y no hacer cobros ni caja sin conexión.
