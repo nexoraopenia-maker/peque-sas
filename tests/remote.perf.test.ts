@@ -56,7 +56,7 @@ run("V2-10: rendimiento con un establecimiento grande (base de pruebas)", () => 
     const plan = dashboardPlan("OWNER", MODULE_KEYS);
     const d = await timed(() => getDashboard(A, plan.widgets));
     const to = limaDate(), from = limaDate(new Date(Date.now() - 30 * 86_400_000));
-    const r = await timed(() => getReport(A, from, to, "day"));
+    const r = await timed(() => getReport(A, from, to, "DAY"));
     const ar = await timed(() => areaReport(A, from, to));
     const m = await timed(() => listMemberships(A));
     for (const [name, t] of Object.entries({ dashboard: d, reporte: r, areas: ar, membresias: m })) expect(t.ms, `${name} tardó ${Math.round(t.ms)} ms`).toBeLessThan(LIMIT_MS);
