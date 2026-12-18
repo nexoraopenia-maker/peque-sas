@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requirePermission } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { setWorkerActiveAction } from "@/actions/workers";
@@ -18,11 +19,14 @@ export default async function UsersPage() {
               <p className="text-sm text-muted-foreground">{u.email} · {u.role}</p>
             </div>
             {u.id !== user.id && u.role !== "OWNER" && (
+              <div className="flex items-center gap-4">
+              <Link href={`/settings/users/${u.id}/permissions`} className="text-sm underline">Permisos</Link>
               <form action={setWorkerActiveAction}>
                 <input type="hidden" name="id" value={u.id} />
                 <input type="hidden" name="active" value={String(!u.isActive)} />
                 <button className="text-sm underline">{u.isActive ? "Desactivar" : "Reactivar"}</button>
               </form>
+              </div>
             )}
           </li>
         ))}

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { limaDate } from "@/lib/utils/date";
 import { ErrorBanner } from "@/components/dashboard/banner";
@@ -40,7 +40,7 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
   const present = attendances.filter((a) => a.status === "PRESENT").length;
   const absent = attendances.filter((a) => a.status === "ABSENT").length;
   const late = attendances.filter((a) => a.lateMinutes > 0).length;
-  const manage = hasPermission(user.role, "daycare:manage");
+  const manage = userCan(user, "daycare:manage");
   const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
   return (
@@ -52,7 +52,7 @@ export default async function DaycarePage({ searchParams }: { searchParams: Prom
           <Link href="/daycare/attendance">Asistencia mensual</Link>
           <Link href="/daycare/incidents">Incidencias</Link>
           <Link href="/daycare/report">Reporte a padres</Link>
-          {hasPermission(user.role, "teacherboard:use") && <Link href="/teachers/board">Pizarra →</Link>}
+          {userCan(user, "teacherboard:use") && <Link href="/teachers/board">Pizarra →</Link>}
         </nav>
       </div>
       <ErrorBanner message={e} />

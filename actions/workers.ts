@@ -6,7 +6,7 @@ import { BillingError } from "@/lib/billing/errors";
 import { createUserWithinLimit, setUserActiveWithinLimit } from "@/lib/plans/limits";
 import { workerSchema } from "@/lib/validation/schemas";
 import { generateTempPassword, hashPassword } from "@/lib/auth/password";
-import { audit } from "@/lib/audit";
+import { audit, auditChange } from "@/lib/audit";
 
 type State = { error?: string; created?: { email: string; tempPassword: string } } | undefined;
 
@@ -38,6 +38,6 @@ export async function setWorkerActiveAction(form: FormData) {
   let changed = false;
   try { changed = await setUserActiveWithinLimit(tenantId, id, active); }
   catch (e) { if (e instanceof BillingError) redirect(`/settings/users?e=${encodeURIComponent(e.message)}`); throw e; }
-  if (changed) await audit({ tenantId, actorId: user.id, action: active ? "user.activate" : "user.deactivate", entity: "User", entityId: id });
+  if (changed) await auditChange({ tenantId, actorId: user.id, action: active ? "user.activate" : "user.deactivate", entity: "User", entityId: id, before: { isActive: !active }, after: { isActive: active }, always: true });
   revalidatePath("/settings/users");
 }

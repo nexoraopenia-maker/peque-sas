@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { formatSoles } from "@/lib/billing/money";
 import { isMonthString, limaDate } from "@/lib/utils/date";
@@ -31,7 +31,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
       <ErrorBanner message={q.e} />
       <div className="flex flex-wrap items-end gap-3">
         <form method="GET" className="flex items-end gap-2"><Field label="Mes"><input type="month" name="month" defaultValue={month} className={input} /></Field><button className="h-9 rounded-md border border-input px-3 text-sm">Ver</button></form>
-        {hasPermission(user.role, "daycare:manage") && (
+        {userCan(user, "daycare:manage") && (
           <form action={generateInvoicesAction}><input type="hidden" name="period" value={month} /><Button variant="outline">Generar mensualidades de {month}</Button></form>
         )}
       </div>

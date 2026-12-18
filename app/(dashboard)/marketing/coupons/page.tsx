@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { listCoupons } from "@/lib/marketing/coupons";
 import { formatSoles } from "@/lib/billing/money";
 import { createCouponAction, toggleCouponAction } from "@/actions/marketing";
@@ -14,7 +14,7 @@ const day = (d: Date | null) => (d ? d.toLocaleDateString("es-PE", { timeZone: "
 export default async function CouponsPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
   const { user, tenantId } = await requirePermission("coupons:view");
   const { e, ok } = await searchParams;
-  const canManage = hasPermission(user.role, "coupons:manage");
+  const canManage = userCan(user, "coupons:manage");
   const coupons = await listCoupons(tenantId);
   const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
   return (

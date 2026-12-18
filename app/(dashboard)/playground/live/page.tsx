@@ -4,8 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { ticketNumbers } from "@/lib/playground/tickets";
 import { sessionZoneNames } from "@/lib/playground/occupancy";
 import { ticketCode } from "@/lib/playground/ticket-pure";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantHasModule } from "@/lib/plans/modules";
 import { tenantDb } from "@/lib/db/tenant";
 import { stateTimeline } from "@/lib/playground/time";
@@ -44,9 +44,9 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const { user, tenantId } = await requirePermission("playground:use");
   const { e, ok, q: rawQ } = await searchParams;
   const q = (rawQ ?? "").slice(0, 60);
-  const canCharge = hasPermission(user.role, "cash:use");
+  const canCharge = userCan(user, "cash:use");
   const hasInventory = tenantHasModule(mu.tenant?.modules, "INVENTORY");
-  const canExtend = hasPermission(user.role, "playground:extend"); // recepción, administrador y dueño; las docentes no
+  const canExtend = userCan(user, "playground:extend"); // recepción, administrador y dueño; las docentes no
   const tdb = tenantDb(tenantId);
   const [rates, extended, timeSettings, acctReady] = await Promise.all([
     tdb.playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }),

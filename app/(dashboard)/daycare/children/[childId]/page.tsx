@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { ErrorBanner } from "@/components/dashboard/banner";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ export default async function ChildProfilePage({ params, searchParams }: { param
   const child = await tdb.child.findFirst({ where: { id: childId }, include: { guardians: { include: { guardian: true } }, authorizedPickups: { where: { isActive: true } } } });
   if (!child) notFound();
   const profile = await tdb.daycareProfile.findFirst({ where: { childId } });
-  const canEdit = hasPermission(user.role, "daycare:manage");
+  const canEdit = userCan(user, "daycare:manage");
   const v = (x?: string | null) => x ?? "";
   return (
     <div className="space-y-4">

@@ -1,5 +1,5 @@
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
-import { hasPermission, type Permission, type Role } from "@/lib/rbac/permissions";
+import { hasPermission, type Permission, type PermissionOverride, type Role } from "@/lib/rbac/permissions";
 
 // Lógica pura del dashboard (sin BD): qué ve cada rol, límites de día en hora de Lima y cumpleaños próximos.
 
@@ -30,8 +30,8 @@ const ACTIONS: (QuickAction & { perm: Permission; module?: ModuleKey })[] = [
 ];
 
 /** Qué widgets y accesos rápidos corresponden a un rol según los módulos del establecimiento. Se decide en el servidor. */
-export function dashboardPlan(role: Role, modules: unknown): { widgets: Set<WidgetKey>; actions: QuickAction[] } {
-  const ok = (perm: Permission, module?: ModuleKey) => hasPermission(role, perm) && (!module || tenantHasModule(modules, module));
+export function dashboardPlan(role: Role, modules: unknown, overrides?: readonly PermissionOverride[]): { widgets: Set<WidgetKey>; actions: QuickAction[] } {
+  const ok = (perm: Permission, module?: ModuleKey) => hasPermission(role, perm, overrides) && (!module || tenantHasModule(modules, module));
   return {
     widgets: new Set(WIDGETS.filter((w) => ok(w.perm, w.module)).map((w) => w.key)),
     actions: ACTIONS.filter((a) => ok(a.perm, a.module)).map((a) => ({ href: a.href, label: a.label, hint: a.hint, accent: a.accent })),

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePermission, requireModule } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, requireModule, userCan } from "@/lib/rbac";
+
 import { BillingError } from "@/lib/billing/service";
 import { parseSoles } from "@/lib/billing/money";
 import { createExpense, setCashierLimit, voidExpense } from "@/lib/expenses/service";
@@ -19,7 +19,7 @@ export async function createExpenseAction(form: FormData) {
   if (amount === null) done(back, "Monto inválido (S/, máx. 2 decimales)");
   const category = String(form.get("category") ?? "") as ExpenseCategory, source = String(form.get("source") ?? "") as ExpenseSource;
   if (!CATEGORIES.includes(category) || !SOURCES.includes(source)) done(back, "Categoría u origen inválido");
-  const canManage = hasPermission(user.role, "expenses:manage");
+  const canManage = userCan(user, "expenses:manage");
   // Quien no administra no puede elegir la fecha: si la envía (formulario manipulado) se rechaza en vez de ignorarla en silencio
   if (!canManage && String(form.get("date") ?? "").trim()) done(back, "Los cajeros solo registran gastos de hoy");
   try {

@@ -7,7 +7,8 @@ import { createCreditNote, createDocumentForSale, retryDocument, retryPendingFor
 import { voucherFromForm } from "@/lib/sunat/form";
 import { CREDIT_REASON_LABEL, type CreditReason } from "@/lib/sunat/pure";
 import { done, doneOk } from "@/lib/utils/flow";
-import { audit } from "@/lib/audit";
+import { audit, auditChange } from "@/lib/audit";
+import { db } from "@/lib/db";
 
 const CFG = "/settings/sunat", PANEL = "/reports/invoices";
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -20,12 +21,14 @@ export async function saveSunatConfigAction(form: FormData) {
   const { user, tenantId } = await requirePermission("settings:manage");
   await requireFeature("SUNAT");
   const provider = text(form, "provider") === "NUBEFACT" ? "NUBEFACT" : "MOCK";
+  const before = await db.sunatConfig.findFirst({ where: { tenantId } });
   await guard(CFG, () => saveSunatConfig({
     tenantId, userId: user.id, provider, sunatApiUrl: text(form, "sunatApiUrl"), sunatToken: text(form, "sunatToken"), rucEmisor: text(form, "rucEmisor"), razonSocial: text(form, "razonSocial"),
     serieBoleta: text(form, "serieBoleta"), serieFactura: text(form, "serieFactura"), serieNcBoleta: text(form, "serieNcBoleta"), serieNcFactura: text(form, "serieNcFactura"),
     igvBp: Math.round(Number(text(form, "igvPct")) * 100), autoIssue: form.get("autoIssue") === "on",
   }));
-  await audit({ tenantId, actorId: user.id, action: "sunat.config.save", entity: "SunatConfig", metadata: { provider } });
+  // V2-8: valor anterior y nuevo de cada campo; el token del PSE se enmascara (nunca se guarda en la auditoría)
+  await auditChange({ tenantId, actorId: user.id, action: "sunat.config.save", entity: "SunatConfig", before, after: await db.sunatConfig.findFirst({ where: { tenantId } }), always: true, metadata: { provider } });
   revalidatePath(CFG); doneOk(CFG, "Configuración guardada. Prueba la conexión para poder activarla.");
 }
 export async function testSunatAction() {

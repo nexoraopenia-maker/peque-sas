@@ -18,7 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (user.role === "SUPERADMIN" || !user.tenant) redirect("/superadmin/dashboard");
   const t = user.tenant;
   const features = { WHATSAPP: featureEnabled(t, "WHATSAPP"), SUNAT: featureEnabled(t, "SUNAT"), REPORTS: featureEnabled(t, "REPORTS"), AUTOMATIONS: featureEnabled(t, "AUTOMATIONS") };
-  const sections = buildSections({ role: user.role, modules: t.modules, features });
+  const sections = buildSections({ role: user.role, modules: t.modules, features, overrides: user.permissionOverrides });
   // Aviso de suscripción solo para el propietario (quien puede pagar)
   const sub = user.role === "OWNER" && !t.plan.isDemo ? await db.subscription.findFirst({ where: { tenantId: t.id }, select: { status: true, currentPeriodEnd: true, graceUntil: true } }) : null;
   const due = dueInfo(sub, new Date());

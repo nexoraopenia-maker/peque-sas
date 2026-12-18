@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { posProducts } from "@/lib/inventory/catalog";
 import { randomUUID } from "node:crypto";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantHasModule } from "@/lib/plans/modules";
 import { formatSoles } from "@/lib/billing/money";
 import { getOpenSession } from "@/lib/billing/service";
@@ -26,7 +26,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const mu = await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("cash:use");
   const { e, ok } = await searchParams;
-  const canVoid = hasPermission(user.role, "cash:use");
+  const canVoid = userCan(user, "cash:use");
   const hasInventory = tenantHasModule(mu.tenant?.modules, "INVENTORY");
   const [ready, open, closed, openCash, products] = await Promise.all([
     accountsReady(), listStandaloneAccounts(tenantId, "OPEN"), listStandaloneAccounts(tenantId, "CLOSED"), getOpenSession(tenantId),

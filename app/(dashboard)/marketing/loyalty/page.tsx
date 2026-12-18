@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { db } from "@/lib/db";
 import { getLoyaltyConfig, loyaltyBalance } from "@/lib/marketing/loyalty";
 import { saveLoyaltyAction } from "@/actions/marketing";
@@ -17,7 +17,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
   const { user, tenantId } = await requirePermission("coupons:view");
   const { e, ok, q } = await searchParams;
   const cfg = await getLoyaltyConfig(tenantId);
-  const canConfig = hasPermission(user.role, "loyalty:configure");
+  const canConfig = userCan(user, "loyalty:configure");
   const term = (q ?? "").trim().slice(0, 40);
   const found = term
     ? await db.guardian.findMany({ where: { tenantId, OR: [{ dni: term }, { phoneDigits: term.replace(/\D/g, "") || "—" }, { fullName: { contains: term } }] }, take: 5, select: { id: true, fullName: true, dni: true, marketingConsent: true } })

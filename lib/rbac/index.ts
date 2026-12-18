@@ -7,7 +7,8 @@ import { ensureSchemaFlags } from "@/lib/db/schema";
 import { IMPERSONATION_DENIED_PERMISSIONS, readImpersonation, requestInfo, logImpersonationRequest } from "@/lib/auth/impersonation";
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
 import { featureEnabled, type Feature } from "@/lib/plans/pure";
-import { tenantCan, type Permission, type Role } from "./permissions";
+import { tenantCan, type Permission, type PermissionOverride, type Role } from "./permissions";
+import { loadOverrides } from "./overrides";
 
 export class ForbiddenError extends Error {
   constructor(msg = "No autorizado") { super(msg); }
@@ -37,7 +38,8 @@ const load = cache(async (allowBilling: boolean) => {
   if (user.role !== "SUPERADMIN" && user.tenant?.status === "SUSPENDED" && !(allowBilling && user.tenant.suspensionSource === "BILLING")) return null;
   // Demo vencida: se bloquea el acceso (los datos se conservan)
   if (user.role !== "SUPERADMIN" && user.tenant?.status === "DEMO" && user.tenant.demoExpiresAt && user.tenant.demoExpiresAt < new Date()) return null;
-  return user;
+  // V2-8: excepciones de permiso de este usuario (se leen en cada petición: un cambio del propietario rige de inmediato)
+  return { ...user, permissionOverrides: await loadOverrides(user.tenantId, user.id) };
 });
 
 export const getCurrentUser = () => load(false);
@@ -94,8 +96,8 @@ export async function getCurrentTenant() {
  * Para rutas (route handlers) que devuelven Response en lugar de lanzar: ¿el usuario tiene el permiso por rol Y su establecimiento el módulo?
  * (los route handlers usaban hasPermission, que solo mira el rol).
  */
-export function userCan<U extends { role: Role; tenantId: string | null; tenant?: { modules: unknown } | null }>(user: U, perm: Permission): user is U & { tenantId: string } {
-  return user.role !== "SUPERADMIN" && !!user.tenantId && tenantCan(user.role, user.tenant?.modules, perm);
+export function userCan<U extends { role: Role; tenantId: string | null; tenant?: { modules: unknown } | null; permissionOverrides?: readonly PermissionOverride[] }>(user: U, perm: Permission): user is U & { tenantId: string } {
+  return user.role !== "SUPERADMIN" && !!user.tenantId && tenantCan(user.role, user.tenant?.modules, perm, user.permissionOverrides);
 }
 
 export async function requireRole(...roles: Role[]) {
@@ -107,7 +109,7 @@ export async function requireRole(...roles: Role[]) {
 export async function requirePermission(perm: Permission) {
   const user = await requireUser();
   // Rol Y módulo: sin el módulo que habilita el permiso (Fase 3) el establecimiento recibe 403 aunque el rol lo permita
-  if (user.role === "SUPERADMIN" || !user.tenantId || !tenantCan(user.role, user.tenant?.modules, perm)) forbidden();
+  if (user.role === "SUPERADMIN" || !user.tenantId || !tenantCan(user.role, user.tenant?.modules, perm, user.permissionOverrides)) forbidden();
   // Credenciales, usuarios, mensajes a clientes y facturación: nunca durante una sesión de soporte
   if ((IMPERSONATION_DENIED_PERMISSIONS as readonly string[]).includes(perm)) await forbidIfImpersonating();
   return { user, tenantId: user.tenantId };

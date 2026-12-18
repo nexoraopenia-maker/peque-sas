@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { AlertTriangle, Baby, Blocks, CakeSlice, CalendarClock, CalendarDays, PartyPopper, Plus, TrendingUp, Wallet, Package } from "lucide-react";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, userCan } from "@/lib/rbac";
 import { tenantDb } from "@/lib/db/tenant";
 import { QuickCheckIn } from "@/components/playground/quick-checkin";
 import { LiveAlerts } from "@/components/playground/time-alerts";
 import { OccupancyPanel } from "@/components/playground/occupancy-panel";
 import { getCapacityConfig } from "@/lib/playground/config";
-import { hasPermission } from "@/lib/rbac/permissions";
+
 import { getDashboard } from "@/lib/dashboard/service";
 import { dashboardPlan, whenLabel } from "@/lib/dashboard/pure";
 import { formatSoles } from "@/lib/billing/money";
@@ -25,9 +25,9 @@ const svc = (s: string) => SERVICE_LABEL[s as keyof typeof SERVICE_LABEL] ?? s;
 
 export default async function DashboardPage() {
   const { user, tenantId } = await requirePermission("dashboard:view");
-  const plan = dashboardPlan(user.role, user.tenant?.modules);
+  const plan = dashboardPlan(user.role, user.tenant?.modules, user.permissionOverrides);
   const d = await getDashboard(tenantId, plan.widgets);
-  const canBook = hasPermission(user.role, "reservations:write");
+  const canBook = userCan(user, "reservations:write");
   const zones = plan.widgets.has("playgroundPresent") ? (await getCapacityConfig(tenantId)).zones : [];
   const rates = plan.widgets.has("playgroundPresent") ? await tenantDb(tenantId).playgroundRate.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }) : null;
 
@@ -52,7 +52,7 @@ export default async function DashboardPage() {
 
       {rates && (
         <Panel title="Registrar ingreso a la ludoteca">
-          <QuickCheckIn zones={zones.map((z) => ({ id: z.id, label: z.name }))} canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+          <QuickCheckIn zones={zones.map((z) => ({ id: z.id, label: z.name }))} canManageRates={userCan(user, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
         </Panel>
       )}
 
@@ -133,7 +133,7 @@ export default async function DashboardPage() {
         {d.birthdays && (
           <Panel title="Cumpleaños próximos (14 días)" action={<Link href="/families" className="text-sm font-medium underline">Ver familias</Link>}>
             {d.birthdays.length === 0 ? (
-              <EmptyState icon={<CakeSlice />} title="Ningún cumpleaños cercano" description="Registra la fecha de nacimiento de los menores para ver aquí sus cumpleaños." action={hasPermission(user.role, "families:write") ? <Link href="/families" className={buttonVariants({ variant: "outline" })}>Ir a familias</Link> : undefined} className="border-0 p-4" />
+              <EmptyState icon={<CakeSlice />} title="Ningún cumpleaños cercano" description="Registra la fecha de nacimiento de los menores para ver aquí sus cumpleaños." action={userCan(user, "families:write") ? <Link href="/families" className={buttonVariants({ variant: "outline" })}>Ir a familias</Link> : undefined} className="border-0 p-4" />
             ) : (
               <ul className="divide-y divide-border">
                 {d.birthdays.map((b) => (

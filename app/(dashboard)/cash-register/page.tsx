@@ -13,7 +13,7 @@ import { userCan } from "@/lib/rbac";
 import { CloseCashForm } from "@/components/dashboard/close-cash-form";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { ExpenseForm } from "@/components/dashboard/expense-form";
-import { tenantCan } from "@/lib/rbac/permissions";
+
 import { tenantHasModule } from "@/lib/plans/modules";
 import { getCashierLimit } from "@/lib/expenses/service";
 import { PromoFields } from "@/components/dashboard/promo-fields";
@@ -125,10 +125,10 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
           </section>
           )}
 
-          {tenantCan(user.role, user.tenant?.modules, "expenses:record") && (
+          {userCan(user, "expenses:record") && (
             <section className="space-y-2">
               <h2 className="font-semibold">Gasto del turno</h2>
-              <ExpenseForm canManage={tenantCan(user.role, user.tenant?.modules, "expenses:manage")} back="/cash-register" limitCents={await getCashierLimit(tenantId)} />
+              <ExpenseForm canManage={userCan(user, "expenses:manage")} back="/cash-register" limitCents={await getCashierLimit(tenantId)} />
             </section>
           )}
 

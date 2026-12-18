@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { requirePermission, requireFeature } from "@/lib/rbac";
+import { requirePermission, requireFeature, userCan } from "@/lib/rbac";
 import { hasPermission } from "@/lib/rbac/permissions";
+import { loadOverridesMany } from "@/lib/rbac/overrides";
 import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { inServiceWindow } from "@/lib/whatsapp/phone";
@@ -39,7 +40,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     tdb.whatsAppConversation.count({ where: { status: "OPEN", needsHuman: true } }),
   ]);
   const name = new Map(users.map((u) => [u.id, u.name]));
-  const staff = users.filter((u) => hasPermission(u.role, "whatsapp:use"));
+  const overrides = await loadOverridesMany(tenantId, users.map((u) => u.id));
+  const staff = users.filter((u) => hasPermission(u.role, "whatsapp:use", overrides.get(u.id)));
 
   const selected = q.c ? await tdb.whatsAppConversation.findFirst({ where: { id: q.c } }) : null;
   const [messages, notes, panel] = selected
@@ -67,7 +69,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       <AutoRefresh seconds={20} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Bandeja de WhatsApp {counts > 0 && <span className="ml-2 rounded-full bg-danger/20 px-2 py-0.5 text-sm text-danger-fg">{counts} por atender</span>}</h1>
-        {hasPermission(user.role, "whatsapp:configure") && <Link href="/settings/whatsapp/bot" className="text-sm underline">Configurar el bot</Link>}
+        {userCan(user, "whatsapp:configure") && <Link href="/settings/whatsapp/bot" className="text-sm underline">Configurar el bot</Link>}
       </div>
       <ErrorBanner message={q.e} />
       <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)_300px]">

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { posProducts } from "@/lib/inventory/catalog";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { formatSoles } from "@/lib/billing/money";
@@ -60,9 +60,9 @@ export default async function ReservationDetailPage({ params, searchParams }: { 
     hasInventory ? posProducts(tenantId) : [],
   ]);
   const balance = balanceCents(r);
-  const canWrite = hasPermission(user.role, "reservations:write");
-  const canCharge = hasPermission(user.role, "cash:use");
-  const canRefund = hasPermission(user.role, "refunds:manage");
+  const canWrite = userCan(user, "reservations:write");
+  const canCharge = userCan(user, "cash:use");
+  const canRefund = userCan(user, "refunds:manage");
   const active = isActive(r.status);
   const refundInfo = ev.ready && r.status !== "COMPLETED" && r.advancePaidCents > 0 ? await refundable(db, tenantId, id, r.advancePaidCents) : null;
   const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";

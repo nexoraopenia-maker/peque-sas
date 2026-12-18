@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { formatSoles } from "@/lib/billing/money";
-import { hasPermission } from "@/lib/rbac/permissions";
+
 import { tableExists } from "@/lib/db/schema";
 import { AREA_LABEL, isAreaKey } from "@/lib/pos/areas";
 import { legacyLines } from "@/lib/pos/payments-pure";
@@ -37,7 +37,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
     getSunatConfig(tenantId),
     db.sunatDocument.findFirst({ where: { tenantId, saleId: sale.id }, select: { id: true, kind: true, status: true, serie: true, number: true, lastError: true, creditedAt: true, pdf: true } }),
   ]);
-  const canIssue = hasPermission(user.role, "sunat:issue"), canManage = hasPermission(user.role, "sunat:manage");
+  const canIssue = userCan(user, "sunat:issue"), canManage = userCan(user, "sunat:manage");
   // V2-3: cómo se pagó (por método configurado), a qué áreas pertenece y lo devuelto; las ventas anteriores a la migración 0028 se muestran por columna
   const v2 = await tableExists("SalePayment");
   const [payRows, areaRows, refundInfo, methods] = await Promise.all([
@@ -47,7 +47,7 @@ export default async function SalePage({ params, searchParams }: { params: Promi
     v2 ? listMethods(tenantId, { includeInactive: true }) : [],
   ]);
   const lines: [string, number][] = payRows.length ? payRows.map((p) => [p.methodLabel + (p.reference ? ` (op. ${p.reference})` : ""), p.amountCents] as [string, number]) : legacyLines({ cash: sale.cashCents, yapePlin: sale.yapePlinCents, card: sale.cardCents, transfer: sale.transferCents }).map((l) => [l.label, l.amountCents] as [string, number]);
-  const canRefund = hasPermission(user.role, "cash:authorize") && !!refundInfo && (sale.kind === "POS" || sale.kind === "PLAYGROUND") && !refundInfo.hasVoucher && sale.pointsEarned === 0 && sale.pointsRedeemed === 0 && !sale.couponId;
+  const canRefund = userCan(user, "cash:authorize") && !!refundInfo && (sale.kind === "POS" || sale.kind === "PLAYGROUND") && !refundInfo.hasVoucher && sale.pointsEarned === 0 && sale.pointsRedeemed === 0 && !sale.couponId;
   const refundMethods = methods.filter((m) => (refundInfo?.left[m.base] ?? 0) > 0);
   return (
     <div className="mx-auto max-w-md space-y-3">

@@ -5,6 +5,7 @@ import { OUTBOUND_MEDIA } from "./graph";
 import { markInboundHandled } from "./bot/handoff";
 import { deliver, type Fetch, type SendResult } from "./service";
 import { hasPermission } from "@/lib/rbac/permissions";
+import { loadOverrides } from "@/lib/rbac/overrides";
 import { limaDate } from "@/lib/utils/date";
 
 /**
@@ -25,7 +26,7 @@ export async function claimConversation(tenantId: string, userId: string, id: st
 export async function assignConversation(tenantId: string, id: string, assigneeId: string | null) {
   if (assigneeId) {
     const u = await db.user.findFirst({ where: { id: assigneeId, tenantId, isActive: true }, select: { role: true } });
-    if (!u || !hasPermission(u.role, "whatsapp:use")) throw new InboxError("Ese usuario no puede atender WhatsApp");
+    if (!u || !hasPermission(u.role, "whatsapp:use", await loadOverrides(tenantId, assigneeId))) throw new InboxError("Ese usuario no puede atender WhatsApp");
   }
   const r = await retryBusy(() => db.whatsAppConversation.updateMany({ where: scope(tenantId, id), data: assigneeId ? { assignedToId: assigneeId, botEnabled: false, needsHuman: false, botLockedUntil: null } : { assignedToId: null } }));
   must(r.count, "Conversación no encontrada");

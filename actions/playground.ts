@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { requireModule, requirePermission } from "@/lib/rbac";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { tenantDb } from "@/lib/db/tenant";
 import { checkInSchema, incidentSchema, rateSchema } from "@/lib/validation/schemas";
@@ -9,7 +9,7 @@ import { insertSessionIfCapacity } from "@/lib/playground/checkin";
 import { admitWithCapacity } from "@/lib/playground/admission";
 import { customDuration } from "@/lib/playground/overage";
 import { getTicketSettings, ludotecaV2Ready } from "@/lib/playground/config";
-import { hasPermission } from "@/lib/rbac/permissions";
+
 import { parsePickup, resolvePickup } from "@/lib/safety/pickup";
 import { verifyMessage, verifyPickup } from "@/lib/safety/verify";
 import { logDenied } from "@/lib/safety/denied";
@@ -67,7 +67,7 @@ export async function checkInAction(_p: CheckInState, form: FormData): Promise<C
     let warnings: string[] = [];
     if (await ludotecaV2Ready()) {
       // V2-1: capacidad por zona/horario/edad, excepciones auditadas y ticket (migración 0026)
-      const canOverride = hasPermission(user.role, "capacity:override");
+      const canOverride = userCan(user, "capacity:override");
       const r = await admitWithCapacity({
         tenantId, userId: user.id, childId, braceletCode, zoneId: String(form.get("zoneId") ?? "") || null, canOverride,
         overrideReason: form.get("override") === "on" ? String(form.get("overrideReason") ?? "") : null,

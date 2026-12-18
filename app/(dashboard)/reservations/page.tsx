@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { limaDate } from "@/lib/utils/date";
@@ -67,9 +67,9 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Reservas</h1>
         <nav className="flex flex-wrap gap-3 text-sm underline">
-          {hasPermission(user.role, "reservations:write") && <Link href="/reservations/new">+ Nueva reserva</Link>}
+          {userCan(user, "reservations:write") && <Link href="/reservations/new">+ Nueva reserva</Link>}
           <Link href="/reservations/reminders">Recordatorios</Link>
-          {hasPermission(user.role, "settings:limited") && <Link href="/reservations/settings">Espacios y bloqueos</Link>}
+          {userCan(user, "settings:limited") && <Link href="/reservations/settings">Espacios y bloqueos</Link>}
         </nav>
       </div>
       <ErrorBanner message={q.e} />

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { audit } from "@/lib/audit";
+import { audit, auditChange } from "@/lib/audit";
 import { done, doneOk } from "@/lib/utils/flow";
 import { BillingError } from "@/lib/billing/errors";
 import { createCategory, createProduct, setImageKey, updateProduct } from "@/lib/inventory/catalog";
@@ -50,8 +50,11 @@ export async function updateProductAction(form: FormData) {
   const p = parseProductForm(form);
   if (!p.ok) done(HOME, p.error);
   try {
+    const before = await db.product.findFirst({ where: { id, tenantId } });
     const r = await updateProduct(tenantId, user.id, id, p.input);
-    await audit({ tenantId, actorId: user.id, action: "product.update", entity: "Product", entityId: id, metadata: { priceChanged: r.priceChanged, costChanged: r.costChanged, priceCents: p.input.priceCents, availability: p.input.availability } });
+    const after = await db.product.findFirst({ where: { id, tenantId } });
+    // V2-8: queda el valor anterior y el nuevo de cada campo que cambió (precio, costo, mínimo, estado…)
+    await auditChange({ tenantId, actorId: user.id, action: "product.update", entity: "Product", entityId: id, before, after, always: true, metadata: { priceChanged: r.priceChanged, costChanged: r.costChanged, priceCents: p.input.priceCents, availability: p.input.availability } });
   } catch (e) { if (unique(e)) done(HOME, "Ya existe un producto con ese SKU"); fail(HOME, e); }
   refresh();
   doneOk(HOME, "Producto actualizado");

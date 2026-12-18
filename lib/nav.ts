@@ -1,5 +1,5 @@
 import { tenantHasModule, type ModuleKey } from "@/lib/plans/modules";
-import { tenantCan, type Role, type Permission } from "@/lib/rbac/permissions";
+import { tenantCan, type Role, type Permission, type PermissionOverride } from "@/lib/rbac/permissions";
 import type { Feature } from "@/lib/plans/pure";
 
 /**
@@ -46,14 +46,15 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/settings/payments", label: "Medios de pago", icon: "cash", group: "configuracion", accent: "settings", perm: "settings:manage" },
   { href: "/settings/portal", label: "Portal de padres", icon: "portal", group: "configuracion", accent: "settings", perm: "settings:limited", module: "PARENT_PORTAL" },
   { href: "/settings/users", label: "Trabajadores", icon: "users", group: "configuracion", accent: "settings", perm: "users:manage" },
+  { href: "/settings/audit", label: "Auditoría", icon: "reports", group: "configuracion", accent: "settings", perm: "settings:manage" },
   { href: "/billing", label: "Suscripción", icon: "billing", group: "configuracion", accent: "settings", perm: "settings:manage" },
 ];
 
-export type NavContext = { role: Role; modules: unknown; features: Record<Feature, boolean> };
+export type NavContext = { role: Role; modules: unknown; features: Record<Feature, boolean>; overrides?: readonly PermissionOverride[] };
 
 export function allowedItems(ctx: NavContext, items: NavItem[] = NAV_ITEMS): NavItem[] {
   // rol + módulo del permiso (tenantCan) + módulo propio del elemento (para permisos compartidos, p. ej. «settings:limited»)
-  return items.filter((i) => tenantCan(ctx.role, ctx.modules, i.perm) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.anyModule || i.anyModule.some((m) => tenantHasModule(ctx.modules, m))) && (!i.feature || ctx.features[i.feature]));
+  return items.filter((i) => tenantCan(ctx.role, ctx.modules, i.perm, ctx.overrides) && (!i.module || tenantHasModule(ctx.modules, i.module)) && (!i.anyModule || i.anyModule.some((m) => tenantHasModule(ctx.modules, m))) && (!i.feature || ctx.features[i.feature]));
 }
 
 /** Secciones con sus enlaces permitidos; las secciones vacías no se muestran. */

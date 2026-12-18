@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { getOpenSession } from "@/lib/billing/service";
 import { formatSoles } from "@/lib/billing/money";
 import { getCashierLimit, listExpenses } from "@/lib/expenses/service";
@@ -21,7 +21,7 @@ const q = z.object({
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { user, tenantId } = await requirePermission("expenses:record");
   const f = q.parse(await searchParams);
-  const canManage = hasPermission(user.role, "expenses:manage");
+  const canManage = userCan(user, "expenses:manage");
   const open = await getOpenSession(tenantId);
   const limit = await getCashierLimit(tenantId);
   const from = f.from ?? `${limaDate().slice(0, 7)}-01`, to = f.to ?? limaDate();
@@ -35,7 +35,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <ErrorBanner message={f.e} /><OkBanner message={f.ok} />
       {!open && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">No hay turno de caja abierto: no se pueden pagar gastos con el efectivo del cajón.{canManage ? " Los pagos por otros medios sí se pueden registrar." : ""}</p>}
       <ExpenseForm canManage={canManage} back="/expenses" limitCents={limit} />
-      {hasPermission(user.role, "settings:manage") && (
+      {userCan(user, "settings:manage") && (
         <form action={setCashierLimitAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3 text-sm">
           <label>Tope por gasto del cajero (S/)<input name="limit" inputMode="decimal" required defaultValue={(limit / 100).toFixed(2)} className={input + " ml-2 w-28"} /></label>
           <button className="h-9 rounded-md border border-input px-3">Guardar tope</button>

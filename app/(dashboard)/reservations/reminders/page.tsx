@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { limaDate } from "@/lib/utils/date";
 import { addDays } from "@/lib/reservations/calendar";
@@ -21,7 +21,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
     where: { status: { in: ["PENDING", "CONFIRMED"] }, date: { gte: today, lte: addDays(today, 2) } },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
   });
-  const canWrite = hasPermission(user.role, "reservations:write");
+  const canWrite = userCan(user, "reservations:write");
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold">Recordatorios</h1><Link href="/reservations" className="underline">← Calendario</Link></div>

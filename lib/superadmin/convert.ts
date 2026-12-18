@@ -62,6 +62,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
     ["CashMovement", `"createdById" = ? OR "authorizedById" = ?`], ["SaleRefund", `"createdById" = ? OR "authorizedById" = ?`],
     ["Membership", `"createdById" = ?`], ["MembershipLedger", `"createdById" = ?`], ["LoyaltyRewardRedemption", `"createdById" = ?`],
     ["Workshop", `"responsibleUserId" = ?`], ["WorkshopEnrollment", `"createdById" = ?`], ["WorkshopAttendance", `"recordedById" = ?`], ["WorkshopProgress", `"createdById" = ?`],
+    ["UserPermission", `"userId" = ? OR "createdById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;

@@ -33,5 +33,5 @@ export const PURGE_COVERAGE: Record<string, string[]> = {
 export type PurgeCounts = { families: number; children: number; products: number; staff: number; activity: number };
 
 /** Tablas con clave foránea hacia User que `convertDemoToReal` revisa antes de borrar un usuario de ejemplo (una prueba la compara con el esquema). AuditLog se anula sola (SET NULL). */
-export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation", "CashMovement", "SaleRefund", "Membership", "MembershipLedger", "LoyaltyRewardRedemption", "Workshop", "WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress"];
+export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation", "CashMovement", "SaleRefund", "Membership", "MembershipLedger", "LoyaltyRewardRedemption", "Workshop", "WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress", "UserPermission"];
 export const USER_REF_IGNORED = ["AuditLog"];

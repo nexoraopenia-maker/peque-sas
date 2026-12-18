@@ -1,5 +1,5 @@
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { FamilyForm, PickupForm } from "./form";
 import { revokeAuthorizedPickupAction, setCanPickupAction, setPickupValidityAction } from "@/actions/pickups";
@@ -35,7 +35,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
   const q = (sp.q ?? "").slice(0, 80).trim();
   const page = Math.min(500, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const waActive = !!(await loadActive(tenantId));
-  const sellPackages = hasPermission(user.role, "cash:use") && tenantHasModule(user.tenant?.modules, "PLAYGROUND");
+  const sellPackages = userCan(user, "cash:use") && tenantHasModule(user.tenant?.modules, "PLAYGROUND");
   const packages = sellPackages ? await tenantDb(tenantId).prepaidPackage.findMany({ where: { isActive: true }, orderBy: { minutes: "asc" } }) : [];
   const tdb = tenantDb(tenantId);
   const include = { guardians: { include: { guardian: true } }, authorizedPickups: { where: { isActive: true } } } as const;
@@ -55,7 +55,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
   }
   const validity = await validityMap(tenantId, children.flatMap((c) => c.authorizedPickups.map((a) => a.id)));
   const todayLima = limaDate();
-  const canWrite = hasPermission(user.role, "families:write");
+  const canWrite = userCan(user, "families:write");
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (n: number) => `/families?${new URLSearchParams({ ...(q ? { q } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
   return (
@@ -69,7 +69,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
       </form>
       {q && !searching && <Alert tone="info">Escribe al menos 2 letras o números para buscar.</Alert>}
       <p aria-live="polite" className="text-sm text-muted-foreground">{searching ? `${total} ${total === 1 ? "resultado" : "resultados"} para «${q}»` : `${total} ${total === 1 ? "familia registrada" : "familias registradas"}`}{pages > 1 ? ` · página ${page} de ${pages}` : ""}</p>
-      {hasPermission(user.role, "families:write") && <FamilyForm />}
+      {userCan(user, "families:write") && <FamilyForm />}
       <ul className="divide-y divide-border rounded-lg border border-border">
         {children.length === 0 && <li className="p-2">{searching ? <EmptyState title="Sin resultados" description="Prueba con otra parte del nombre, con el DNI o con el teléfono." className="border-0" /> : <EmptyState title="Aún no hay familias registradas" description="Registra la primera con el formulario de arriba." className="border-0" />}</li>}
         {children.map((c) => (
@@ -78,7 +78,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
             <p className="text-sm text-muted-foreground">
               {c.guardians.map((g) => `${g.guardian.fullName}${g.guardian.phone ? ` · ${g.guardian.phone}` : ""}`).join(", ")}
             </p>
-            {hasPermission(user.role, "families:write") && user.tenant?.portalEnabled && tenantHasModule(user.tenant?.modules, "PARENT_PORTAL") && (
+            {userCan(user, "families:write") && user.tenant?.portalEnabled && tenantHasModule(user.tenant?.modules, "PARENT_PORTAL") && (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="text-muted-foreground">Portal de padres:</p>
                 {c.guardians.map((g) => (
@@ -91,7 +91,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                 ))}
               </div>
             )}
-            {hasPermission(user.role, "families:write") && tenantHasModule(user.tenant?.modules, "MARKETING") && (
+            {userCan(user, "families:write") && tenantHasModule(user.tenant?.modules, "MARKETING") && (
               <div className="mt-2 space-y-1 text-sm">
                 <p className="text-muted-foreground">Promociones por WhatsApp (consentimiento, Ley 29733):</p>
                 {c.guardians.map((g) => (
@@ -135,7 +135,7 @@ export default async function FamiliesPage({ searchParams }: { searchParams: Pro
                   </div>
                 );
               })}
-              {hasPermission(user.role, "families:write") && <PickupForm childId={c.id} />}
+              {userCan(user, "families:write") && <PickupForm childId={c.id} />}
             </div>
             {sellPackages && (
               <div className="mt-2 text-sm">

@@ -48,7 +48,37 @@ export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   TEACHER: R("dashboard:view", "incidents:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance", "workshops:run"),
 };
 
-export const hasPermission = (role: Role, perm: Permission) => ROLE_PERMISSIONS[role].has(perm);
+/**
+ * V2-8 — Excepciones de permiso por usuario. Sobre lo que da el rol: DENY quita un permiso y GRANT añade uno. Reglas (en código, no en la base):
+ * el OWNER no tiene excepciones, SUPERADMIN tampoco, y estos permisos NO se pueden conceder a nadie porque son de administración del establecimiento.
+ */
+export type PermissionOverride = { permission: string; effect: "GRANT" | "DENY" };
+export const NEVER_GRANTABLE: readonly Permission[] = ["users:manage", "settings:manage"];
+export const OVERRIDE_EXEMPT_ROLES: readonly Role[] = ["SUPERADMIN", "OWNER"];
+export const ALL_PERMISSIONS: readonly Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flatMap((s) => [...s]))].sort() as Permission[];
+export const isPermission = (p: string): p is Permission => (ALL_PERMISSIONS as readonly string[]).includes(p);
+
+/** ¿Es válida esta excepción para este rol? (permiso conocido; sin excepciones para OWNER/SUPERADMIN; sin conceder permisos de administración) */
+export function overrideProblem(role: Role, o: PermissionOverride): string | null {
+  if (OVERRIDE_EXEMPT_ROLES.includes(role)) return "El propietario conserva todos sus permisos; no admite excepciones";
+  if (!isPermission(o.permission)) return "Permiso desconocido";
+  if (o.effect === "GRANT" && NEVER_GRANTABLE.includes(o.permission)) return "Ese permiso solo lo tiene el propietario y no se puede conceder";
+  if (o.effect === "GRANT" && ROLE_PERMISSIONS[role].has(o.permission)) return "El rol ya incluye ese permiso";
+  if (o.effect === "DENY" && !ROLE_PERMISSIONS[role].has(o.permission)) return "El rol no incluye ese permiso: no hay nada que quitar";
+  return null;
+}
+
+/** Permisos efectivos: los del rol, más las concesiones y menos las restricciones válidas (una excepción inválida se ignora: nunca da más acceso por error). */
+export function effectivePermissions(role: Role, overrides: readonly PermissionOverride[] = []): Set<Permission> {
+  const set = new Set(ROLE_PERMISSIONS[role]);
+  for (const o of overrides) {
+    if (overrideProblem(role, o) !== null) continue;
+    if (o.effect === "GRANT") set.add(o.permission as Permission); else set.delete(o.permission as Permission);
+  }
+  return set;
+}
+
+export const hasPermission = (role: Role, perm: Permission, overrides?: readonly PermissionOverride[]) => (overrides?.length ? effectivePermissions(role, overrides) : ROLE_PERMISSIONS[role]).has(perm);
 
 /**
  * Módulo que habilita cada permiso (Fase 3). Un permiso sin módulo pertenece al NÚCLEO (siempre activo): dashboard, familias, caja y ajustes
@@ -76,4 +106,4 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
 export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "cash:authorize", "settings:manage", "settings:limited"];
 
 /** ¿El rol tiene el permiso Y el establecimiento tiene el módulo que lo habilita? (usar en pantallas y rutas; la autorización real es la del servidor) */
-export const tenantCan = (role: Role, modules: unknown, perm: Permission) => hasPermission(role, perm) && (!PERMISSION_MODULE[perm] || tenantHasModule(modules, PERMISSION_MODULE[perm]!));
+export const tenantCan = (role: Role, modules: unknown, perm: Permission, overrides?: readonly PermissionOverride[]) => hasPermission(role, perm, overrides) && (!PERMISSION_MODULE[perm] || tenantHasModule(modules, PERMISSION_MODULE[perm]!));

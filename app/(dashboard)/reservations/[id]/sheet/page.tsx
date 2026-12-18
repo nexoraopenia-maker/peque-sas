@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { formatSoles } from "@/lib/billing/money";
 import { balanceCents, SERVICE_LABEL, STATUS_LABEL } from "@/lib/reservations/status";
@@ -22,7 +22,7 @@ export default async function SheetPage({ params }: { params: Promise<{ id: stri
   const r = await tdb.reservation.findFirst({ where: { id }, include: { checklist: { orderBy: { createdAt: "asc" } } } });
   if (!r) notFound();
   const [space, ev] = await Promise.all([r.spaceId ? tdb.reservationSpace.findFirst({ where: { id: r.spaceId } }) : null, eventDetail(tenantId, id)]);
-  const money = hasPermission(user.role, "cash:use");
+  const money = userCan(user, "cash:use");
   return (
     <div className="mx-auto max-w-3xl space-y-4 text-sm print:max-w-none" data-testid="production-sheet">
       <div className="flex items-center justify-between gap-2 print:hidden"><Link href={`/reservations/${r.id}`} className="underline">← Volver a la reserva</Link><PrintButton label="Imprimir hoja" /></div>

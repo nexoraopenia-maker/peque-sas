@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { requireModule, requirePermission } from "@/lib/rbac";
-import { hasPermission } from "@/lib/rbac/permissions";
+import { requireModule, requirePermission, userCan } from "@/lib/rbac";
+
 import { tenantDb } from "@/lib/db/tenant";
 import { RateForm } from "./forms";
 import { getCapacityConfig } from "@/lib/playground/config";
@@ -28,16 +28,16 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Ludoteca</h1>
-        <span className="flex gap-4">{hasPermission(user.role, "settings:limited") && <Link href="/playground/settings" className="underline" data-testid="v2-settings-link">Ajustes de capacidad, ticket y tiempo adicional</Link>}<Link href="/playground/live" className="underline">Ver en vivo →</Link></span>
+        <span className="flex gap-4">{userCan(user, "settings:limited") && <Link href="/playground/settings" className="underline" data-testid="v2-settings-link">Ajustes de capacidad, ticket y tiempo adicional</Link>}<Link href="/playground/live" className="underline">Ver en vivo →</Link></span>
       </div>
       <ErrorBanner message={e} />
       <OkBanner message={ok} />
       <section className="space-y-2">
         <h2 className="font-semibold">Registrar ingreso</h2>
-        <QuickCheckIn zones={capacity.zones.map((z) => ({ id: z.id, label: z.name }))} autoFocus canManageRates={hasPermission(user.role, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
+        <QuickCheckIn zones={capacity.zones.map((z) => ({ id: z.id, label: z.name }))} autoFocus canManageRates={userCan(user, "settings:limited")} rates={rates.map((r) => ({ id: r.id, minutes: r.minutes, priceCents: r.priceCents, label: `${r.name} · ${formatSoles(r.priceCents)}` }))} />
       </section>
-      {hasPermission(user.role, "settings:limited") && <section className="space-y-2"><h2 className="font-semibold">Tarifas</h2><RateForm /></section>}
-      {hasPermission(user.role, "settings:limited") && (
+      {userCan(user, "settings:limited") && <section className="space-y-2"><h2 className="font-semibold">Tarifas</h2><RateForm /></section>}
+      {userCan(user, "settings:limited") && (
         <section className="space-y-2" data-testid="time-settings">
           <h2 className="font-semibold">Alertas y tolerancia de tiempo</h2>
           {!settingsOk && <p className="text-sm text-warning-fg">Falta aplicar la migración <b>0025</b>: mientras tanto rigen los valores de siempre (aviso a los 5 min, sin margen de gracia) y estos ajustes no se pueden guardar.</p>}
@@ -53,7 +53,7 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
       <ul className="text-sm text-muted-foreground">
         {rates.map((r) => <li key={r.id}>{r.name}: {r.minutes} min · S/ {(r.priceCents / 100).toFixed(2)} · extra S/ {(r.extraMinuteCents / 100).toFixed(2)}/min</li>)}
       </ul>
-      {hasPermission(user.role, "settings:limited") && (
+      {userCan(user, "settings:limited") && (
         <section className="space-y-2">
           <h2 className="font-semibold">Paquetes de cuponera</h2>
           <form action={createPackageAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
