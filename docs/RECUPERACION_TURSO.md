@@ -53,6 +53,9 @@ Tiempo de recuperación medido (local): descifrar + restaurar + verificar < 10 s
 5. Comprobar `/api/health` y las pantallas principales. Conservar la base original sin borrar hasta confirmar.
 Lo que se pierde: los datos posteriores al punto elegido. Por eso la migración se hace **antes** de que el código nuevo escriba datos y con la copia inmediatamente anterior.
 
+## 4b. Simulacro automatizado con la CLI oficial (preparado el 18/12/2026, noche)
+`scripts/turso-cloud-drill.sh <base-de-produccion> plan` (plan real y ventana) · `pitr` (punto de restauración: copia a un instante, validada con la verificación previa y comparada con producción; se conserva) · `respaldo` (restaura NUESTRO respaldo cifrado en una base nueva con `--from-dump`, lo compara con el original y la destruye). Todo con la sesión local de la CLI; tokens de solo lectura de 1 día; nada se imprime. Probado en modo simulacro; **pendiente de ejecutar** (necesita tu sesión).
+
 ## 5. Qué necesito de ti (sin credenciales por chat)
 Una de estas dos vías, a tu elección:
 - **Tú ejecutas** los comandos del §2 (instalas la CLI e inicias sesión) y me pasas solo el resultado; o

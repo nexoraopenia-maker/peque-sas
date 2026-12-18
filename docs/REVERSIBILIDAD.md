@@ -5,8 +5,8 @@
 ## 1. Las tres reversiones
 | | **Código** | **Esquema** (`rollback.sql`) | **Datos** (restauración) |
 |---|---|---|---|
-| Qué devuelve | La versión anterior de la aplicación (`586e33d`) | Las tablas, índices y disparadores de antes (las 52 tablas nuevas desaparecen; el disparador de `AccountLine` vuelve al original) | Los **datos** de un instante pasado, en una base **nueva** |
-| Cómo | Vercel → Deployments → «Promote» (o *Instant Rollback*) del despliegue anterior | `scripts/db-rollback-guarded.mjs --to=0026_ludoteca_v2 --execute` (de la 0033 a la 0026, cada una en un lote atómico) | PITR de Turso o respaldo cifrado → base nueva → cambiar variables → redeploy (`docs/RECUPERACION_TURSO.md`) |
+| Qué devuelve | La versión anterior de la aplicación (`586e33d`) | Las tablas, índices y disparadores de antes (las 52 tablas nuevas desaparecen; el disparador de `AccountLine` vuelve al original; la 0034 vuelve al disparador de la 0028) | Los **datos** de un instante pasado, en una base **nueva** |
+| Cómo | Vercel → Deployments → «Promote» (o *Instant Rollback*) del despliegue anterior | `scripts/db-rollback-guarded.mjs --to=0026_ludoteca_v2 --execute` (de la 0034 a la 0026, cada una en un lote atómico) | PITR de Turso o respaldo cifrado → base nueva → cambiar variables → redeploy (`docs/RECUPERACION_TURSO.md`) |
 | Rapidez | Segundos | Segundos | Minutos (más el redeploy) |
 | ¿Pierde datos? | **No** (los datos nuevos se quedan en la base, ignorados por el código antiguo) | **SÍ si alguna tabla nueva tiene filas** y no recupera cargos que ya cambiaron de cuenta | **SÍ: todo lo posterior al punto elegido** |
 | ¿Seguro? | **Sí**: el código actual de producción pasa su suite completa sobre la base migrada (integración 287/287, navegador 81/81) | Solo si `db-rollback-check`/`db-rollback-guarded` dicen «seguro» (todo vacío) | Solo para corrupción o pérdida real |
@@ -36,3 +36,7 @@
 
 ## 5. Recomendación
 Tratar la actualización como **«solo hacia adelante» para el esquema** y apoyarse en la reversión de **código** (segura). Usar la reversión de esquema únicamente en la ventana entre «migrar» y «desplegar/usar», cuando todo está vacío. Hacer la copia de datos inmediatamente anterior (Turso + `db-backup.mjs`) siempre.
+
+## 6. La 0034 (añadida el 18/12/2026)
+Su reversión **no toca datos** (solo restaura el texto exacto del disparador de la 0028): es la única reversión de esquema siempre segura. Revertirla devuelve el esquema a la huella de la 0033 (`d2b46d71…`).
+

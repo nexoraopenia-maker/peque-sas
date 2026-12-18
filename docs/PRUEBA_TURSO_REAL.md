@@ -1,5 +1,7 @@
 # Prueba contra Turso REAL no productivo — guía para ejecutarla tú (sin credenciales por el chat)
 
+> **Actualización (18/12/2026, noche):** la CLI oficial ya está instalada para tu usuario en `~/.local/bin/turso` (binario del release oficial v1.0.34, SHA-256 verificado). Basta con que inicies sesión en **tu** terminal: `~/.local/bin/turso auth login`. Después, todo (plan, base de desarrollo con ensayo completo, punto de restauración y restauración del respaldo propio) lo ejecuta `scripts/turso-cloud-drill.sh <base-de-produccion> plan|dev|pitr|respaldo` sin que ninguna credencial pase por el chat.
+
 **Estado: PENDIENTE.** No se ha creado ninguna base en Turso ni se ha usado ninguna credencial. Todo lo demás (servidor libSQL oficial en local, protocolo remoto, latencia simulada) está probado; **esta prueba cierra la única brecha que queda**: la red real, TLS/autenticación y los límites de Turso Cloud.
 **Producción no interviene en ningún paso.** La base de prueba es **nueva, de desarrollo y vacía**; el script se niega a ejecutarse si el archivo no tiene permisos `600`, si el nombre de la base no contiene `dev`/`test`/`staging`, si coincide con la de producción (compara con `.env.prod.local` sin imprimir nada) o si la base no está vacía.
 

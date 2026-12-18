@@ -12,13 +12,14 @@ set -euo pipefail
 PROD="${1:-}"; STEP="${2:-}"; DRY=0; [ "${3:-}" = "--dry-run" ] && DRY=1
 [ -n "$PROD" ] && [ -n "$STEP" ] || { echo "Uso: scripts/turso-cloud-drill.sh <base-de-produccion> plan|dev|pitr|respaldo [--dry-run]"; exit 1; }
 cd "$(dirname "$0")/.."
+PROD_ENV="${PROD_ENV:-.env.prod.local}"      # archivo con las credenciales de producción (solo lectura; nunca se imprime)
 T="${TURSO_BIN:-$HOME/.local/bin/turso}"
 STAMP="$(date -u +%m%d%H%M)"
 TMP="$(mktemp -d)"; chmod 700 "$TMP"; trap 'rm -rf "${TMP:?}"; unset TOK_PROD TOK_COPY TOK_BK' EXIT
 run() { if [ "$DRY" = 1 ]; then printf '   [simulacro] %s\n' "$*"; else "$@"; fi; }
 say() { printf '\n== %s ==\n' "$*"; }
 # token/URL de producción desde .env.prod.local (sin imprimir)
-prodv() { grep -E "^$1=" .env.prod.local | head -1 | sed -E "s/^$1=//; s/^[\"']//; s/[\"']\$//"; }
+prodv() { grep -E "^$1=" "$PROD_ENV" | head -1 | sed -E "s/^$1=//; s/^[\"']//; s/[\"']\$//"; }
 
 say "Sesión y plan (solo lectura)"
 if [ "$DRY" = 0 ]; then "$T" auth whoami >/dev/null 2>&1 || { echo "✗ No hay sesión de la CLI. En TU terminal: $T auth login"; exit 1; }; echo "✓ sesión activa de la CLI oficial"; fi
@@ -27,7 +28,7 @@ run "$T" plan show
 
 say "Identidad de la base de producción (sin imprimir URLs)"
 if [ "$DRY" = 0 ]; then
-  [ -f .env.prod.local ] || { echo "✗ falta .env.prod.local"; exit 1; }
+  [ -f "$PROD_ENV" ] || { echo "✗ falta el archivo de producción ($PROD_ENV)"; exit 1; }
   URL_T="$("$T" db show "$PROD" --url)"; URL_E="$(prodv TURSO_DATABASE_URL)"
   H() { node -e 'try{console.log(new URL(process.argv[1].replace(/^libsql:/,"https:")).hostname)}catch{console.log(process.argv[1])}' "$1"; }
   [ "$(H "$URL_T")" = "$(H "$URL_E")" ] || { echo "✗ «${PROD}» NO es la base de .env.prod.local. Abortado."; exit 1; }

@@ -1,6 +1,7 @@
 # Auditoría de la migración 0028 — disparadores de `AccountLine` y movimiento de cargos (18/12/2026)
 
 **Alcance:** lo **único** que la 0028 modifica de lo que ya existe en producción: el disparador `AccountLine_immutable` (reemplazado) y el nuevo `AccountLine_move_logged`, más las tres operaciones que mueven cargos (dividir, unir, pasar a la cuenta de un menor o de un evento) y la tabla de registro `AccountMove`.
+**Actualización (18/12/2026, noche): el propietario eligió la opción C; el endurecimiento es la migración `0034_account_move_hardening` (`docs/MIGRACION_0034.md`). La 0028 no se ha modificado.**
 **Resultado: sin hallazgos bloqueantes.** Un hallazgo de defensa en profundidad (bajo), con corrección propuesta y validada, **no aplicada** (modificar una migración requiere tu autorización).
 
 ## 1. Qué cambió

@@ -24,7 +24,7 @@ step() { printf '\n== %s ==\n' "$*"; }
 step "0) Salvaguardas"
 PERM=$(stat -f '%Lp' "$ENVF" 2>/dev/null || stat -c '%a' "$ENVF")
 [ "$PERM" = "600" ] || { echo "✗ El archivo debe tener permisos 600 (ahora $PERM). Ejecuta: chmod 600 \"$ENVF\""; exit 1; }
-node --env-file="$ENVF" --input-type=module - <<'EOF'
+PROD_ENV="${PROD_ENV:-.env.prod.local}" node --env-file="$ENVF" --input-type=module - <<'EOF'
 import { readFileSync, existsSync } from "node:fs";
 const url = process.env.TURSO_DATABASE_URL ?? "";
 const local = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url);
@@ -33,7 +33,9 @@ if (!url) fail("El archivo no define TURSO_DATABASE_URL.");
 if (!local && !process.env.TURSO_AUTH_TOKEN) fail("El archivo no define TURSO_AUTH_TOKEN.");
 if (!local && !/(dev|test|staging)/i.test(url)) fail("El nombre de la base NO indica desarrollo (debe contener dev, test o staging). Abortado.");
 let prod = "";
-if (existsSync(".env.prod.local")) { const m = /^TURSO_DATABASE_URL=["']?([^"'\n]+)/m.exec(readFileSync(".env.prod.local", "utf8")); prod = m?.[1] ?? ""; }
+const PE = process.env.PROD_ENV || ".env.prod.local";
+if (!existsSync(PE)) fail(`No encuentro el archivo de producción (${PE}) para comprobar que NO es esa base. Define PROD_ENV.`);
+{ const m = /^TURSO_DATABASE_URL=["']?([^"'\n]+)/m.exec(readFileSync(PE, "utf8")); prod = m?.[1] ?? ""; }
 if (prod && prod === url) fail("Esta base es la de PRODUCCIÓN. Abortado.");
 const host = (u) => { try { return new URL(u.replace(/^libsql:/, "https:")).hostname; } catch { return u; } };
 if (prod && host(prod) === host(url)) fail("Esta base tiene el mismo servidor que la de PRODUCCIÓN. Abortado.");

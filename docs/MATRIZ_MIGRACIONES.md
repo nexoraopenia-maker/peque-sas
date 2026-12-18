@@ -1,4 +1,4 @@
-# Matriz de migraciones 0026 → 0033 (ensayo del 18/12/2026)
+# Matriz de migraciones 0026 → 0034 (ensayo del 18/12/2026; 0034 añadida el mismo día)
 
 **Estado:** ensayadas **solo sobre copias anonimizadas y aisladas**. **Ninguna aplicada en producción** (sigue en 0001–0025, código `586e33d`). Este documento no autoriza ni ejecuta nada en producción.
 
@@ -36,6 +36,7 @@ Riesgo = impacto sobre lo que **ya existe** en producción si algo saliera mal (
 | 0031 `menu_qr` | V2-6 Carta QR y configuradores | **7**: AccountLineOption, MenuConflict, MenuGroup, MenuOption, MenuProduct, MenuSettings, PosOrderItemOption | 10 / 2 | No | **0028** (+ `AccountLine`, `Product`, `Tenant`) | **Bajo-medio** (exige 0028) | 19 sentencias; idem |
 | 0032 `menu_templates` | V2-6 Food Experience | 0 (reconstruye `MenuProduct`) | 1 / 0 | No: reconstruye una tabla **creada por la 0031**, no de producción | **0031** | **Medio-bajo** | 5 sentencias (`CREATE`, `INSERT…SELECT`, `DROP`, `RENAME`, índice) en un lote atómico; filas conservadas idénticas; CHECK ampliado; reversión degrada solo SHAKE/DESSERT/DRINK a GENERIC (prueba dedicada de 5 casos) |
 | 0033 `security` | V2-8 Permisos por usuario y auditoría | **2**: AuditDiff, UserPermission | 5 / 2 | No | `AuditLog`, `Tenant`, `User` | **Bajo** | 9 sentencias; idem |
+| 0034 `account_move_hardening` | V2-10 Endurecimiento del disparador de la 0028 (opción C, 18/12) | 0 | 0 / 1 (reemplaza `AccountLine_move_logged`) | Sí: el disparador que creó la 0028 sobre `AccountLine` (sin datos ni tablas) | **0028** | **Bajo** | 2 sentencias; reversión restaura la 0028 byte a byte; ver `docs/MIGRACION_0034.md` |
 | **Total** | | **52 tablas nuevas** (77 → 129) | 97 índices y 35 disparadores creados (netos 96 y 34: el de `AccountLine` y el índice de `MenuProduct` se reemplazan); objetos de esquema 250 → 432 (+182) | **Solo el disparador de `AccountLine`** | | | **0 tablas de producción modificadas** |
 
 Fases sin migración: **V2-7** (portal de padres), **V2-9** (informe de modo sin conexión), **V2-10** (integración y pruebas).
