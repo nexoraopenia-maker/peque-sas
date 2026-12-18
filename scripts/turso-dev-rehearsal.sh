@@ -90,7 +90,9 @@ RUN scripts/db-rollback-check.mjs | tail -3 || true
 
 if [ "$SUITES" = "1" ]; then
   step "5) Suite de integración de la aplicación contra la base de desarrollo"
-  RUN_REMOTE_TESTS=1 node --env-file="$ENVF" node_modules/vitest/vitest.mjs run remote --no-file-parallelism 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E "FAIL|Test Files|Tests |Error:" | head -12
+  LOGF="${SUITE_LOG:-$HOME/peque-sas-backups/ensayos/turso-dev-suite-$(date -u +%Y%m%dT%H%M%SZ).log}"; mkdir -p "$(dirname "$LOGF")"      # salida COMPLETA (sin datos sensibles) fuera del repo
+  RUN_REMOTE_TESTS=1 node --env-file="$ENVF" node_modules/vitest/vitest.mjs run remote --no-file-parallelism --reporter=verbose 2>&1 | sed 's/\x1b\[[0-9;]*m//g' > "$LOGF" || true
+  echo "registro completo de la suite: $LOGF"; grep -E "Test Files|Tests " "$LOGF" | tail -2; grep -E "^ FAIL " "$LOGF" | sed -E 's/ > .*//' | sort | uniq -c | head -40
 fi
 step "RESUMEN (sin datos sensibles; puedes copiarlo)"
 echo "commit: $COMMIT · $(date -u +%FT%TZ)"
