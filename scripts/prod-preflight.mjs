@@ -57,14 +57,14 @@ const old = dirs.filter((d) => d <= "0025_time_accounts");
 if (phase === "pre") {
   check(applied.size === 25 && old.every((n) => applied.get(n) === repoChecksum(n)), `${applied.size} migraciones registradas; las 25 de producción coinciden con el checksum del repositorio`);
   check(manifest.every((m) => !applied.has(m.name)), "ninguna de las 8 migraciones está aplicada todavía");
-  const created = manifest.flatMap((m) => m.tablesCreated);
+  const created = [...new Set(manifest.flatMap((m) => m.tablesCreated))];
   check(created.every((t) => !tables.includes(t)), `ninguna de las ${created.length} tablas nuevas existe todavía (sin conflictos)`);
   check(tables.length === 78, `${tables.length} tablas (77 de la aplicación + _app_migrations)`);
   check(digest.startsWith(SCHEMA_PROD_25), `huella del esquema = la de producción conocida (${digest.slice(0, 12)}…)`);
 } else {
   check(applied.size === 33 && dirs.every((n) => applied.has(n)), `${applied.size} migraciones registradas (33 esperadas)`);
   check(manifest.every((m) => applied.get(m.name) === m.migrationSha256 || applied.get(m.name) === repoChecksum(m.name)), "las 8 nuevas constan con el checksum del repositorio");
-  const created = manifest.flatMap((m) => m.tablesCreated);
+  const created = [...new Set(manifest.flatMap((m) => m.tablesCreated))];
   check(created.every((t) => tables.includes(t)), `las ${created.length} tablas nuevas existen`);
   check(tables.length === 130, `${tables.length} tablas (129 de la aplicación + _app_migrations)`);
   check(digest.startsWith(SCHEMA_AFTER_33), `huella del esquema = la ensayada (${digest.slice(0, 12)}…)`);

@@ -44,6 +44,7 @@ const health = async () => { if (!healthUrl) return true; try { const r = await 
 const same = (a, b, only) => (only ?? Object.keys(a.fp)).filter((t) => !b.fp[t] || a.fp[t].rows !== b.fp[t].rows || a.fp[t].sha256 !== b.fp[t].sha256);
 
 let state = await snapshot();
+const planned = new Set(state.applied);                                  // en el simulacro, lo que «se aplicaría» cuenta como aplicado para las dependencias
 if (state.integrity !== "ok" || state.fk !== 0) stop(2, `la base ya tiene problemas de integridad antes de empezar (integrity=${state.integrity}, claves foráneas rotas=${state.fk})`);
 if (!stopped && !(await health())) stop(2, "/api/health no está ok antes de empezar");
 for (const m of manifest) {
@@ -51,10 +52,10 @@ for (const m of manifest) {
   const file = `prisma/migrations/${m.name}/migration.sql`, sql = readFileSync(file, "utf8");
   if (sha(sql) !== m.migrationSha256) { stop(2, `${m.name}: el archivo NO coincide con el manifiesto aprobado`); break; }
   if (state.applied.includes(m.name)) { console.log(`= ${m.name}: ya aplicada, se salta`); continue; }
-  const missing = m.dependsOn.filter((d) => !state.applied.includes(d));
+  const missing = m.dependsOn.filter((d) => !planned.has(d));
   if (missing.length) { stop(2, `${m.name} depende de ${missing.join(", ")}, que no está aplicada`); break; }
   const st = split(sql);
-  if (!execute) { console.log(`· ${m.name}: se aplicaría (${st.length} sentencias, ${m.tablesCreated.length} tablas nuevas${m.touchesExisting.length ? `, ⚠ toca algo existente: ${m.touchesExisting.join("; ")}` : ""})`); continue; }
+  if (!execute) { planned.add(m.name); console.log(`· ${m.name}: se aplicaría (${st.length} sentencias, ${m.tablesCreated.length} tablas nuevas${m.touchesExisting.length ? `, ⚠ toca algo existente: ${m.touchesExisting.join("; ")}` : ""})`); continue; }
   const t0 = Date.now();
   try { await c.batch([...st.map((s) => ({ sql: s })), { sql: "INSERT INTO _app_migrations (name, checksum) VALUES (?, ?)", args: [m.name, sha(sql)] }], "write"); }
   catch (e) {
@@ -75,7 +76,7 @@ for (const m of manifest) {
   if (post.integrity !== "ok" || post.fk !== 0) problems.push(`integridad: integrity=${post.integrity}, claves foráneas rotas=${post.fk}`);
   if (!post.applied.includes(m.name)) problems.push("no quedó registrada");
   console.log(`${problems.length ? "✗" : "✓"} ${m.name}: ${st.length} sentencias en ${secs.toFixed(2)} s · ${newT.length} tablas nuevas vacías · tablas previas intactas · integridad ok`);
-  state = post;
+  state = post; planned.add(m.name);
   if (problems.length) { stop(4, `${m.name}: ${problems.join(" | ")}. NO se revierte automáticamente: decidir con docs/RUNBOOK_APLICACION_PRODUCCION.md`); break; }
   if (secs > maxSeconds) { stop(5, `${m.name} tardó ${secs.toFixed(1)} s (> ${maxSeconds} s): revisar la latencia antes de continuar`); break; }
   if (!(await health())) { stop(6, `/api/health dejó de estar ok tras ${m.name}`); break; }
