@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { EXPECTED_MIGRATIONS } from "@/lib/db/expected-migrations";
 import { analyze, migrationNames } from "./support/migration-analysis";
 
@@ -61,5 +62,22 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
   it("(informe) escribe el análisis si se pide", () => {
     if (process.env.MATRIX_OUT) writeFileSync(process.env.MATRIX_OUT, JSON.stringify(all, null, 2));
     expect(all.length).toBeGreaterThanOrEqual(33);
+  });
+});
+
+// MANIFIESTO APROBADO: las ocho migraciones exactas (huella SHA-256 de cada migration.sql y rollback.sql, tablas que crean y sentencias).
+// Si cualquiera cambia después de la aprobación, esta prueba falla. Para regenerarlo a propósito: UPDATE_MANIFEST=1 npx vitest run tests/migrations-deps.test.ts
+const MANIFEST = "docs/evidencia/migraciones-esperadas.json";
+const sha = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
+const currentManifest = () => ({
+  descripcion: "Migraciones 0026–0033 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
+  migraciones: pending.map((m) => ({ name: m.name, statements: m.statements, tablesCreated: m.tablesLiveAfter, migrationSha256: sha(`prisma/migrations/${m.name}/migration.sql`), rollbackSha256: sha(`prisma/migrations/${m.name}/rollback.sql`), touchesExisting: m.touchesExisting, dependsOn: m.dependsOnMigrations.filter((d) => d > "0025_time_accounts") })),
+});
+describe("manifiesto de las ocho migraciones aprobadas", () => {
+  it("coincide EXACTAMENTE con los archivos actuales (nombre, huellas, tablas que crean y lo que tocan)", () => {
+    if (process.env.UPDATE_MANIFEST === "1") writeFileSync(MANIFEST, JSON.stringify(currentManifest(), null, 2) + "\n");
+    const approved = JSON.parse(readFileSync(MANIFEST, "utf8"));
+    expect(approved.migraciones.map((m: { name: string }) => m.name)).toEqual(["0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security"]);
+    expect(currentManifest()).toEqual(approved);
   });
 });

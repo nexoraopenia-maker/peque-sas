@@ -9,7 +9,7 @@ try { process.loadEnvFile(".env.local"); } catch { /* en CI las variables ya est
 export const client = () => {
   const url = process.env.TURSO_DATABASE_URL;
   if (!url) throw new Error("TURSO_DATABASE_URL no definida (.env.local)");
-  if (!url.startsWith("libsql://") && !url.startsWith("file:")) throw new Error("URL de base de datos inesperada");
+  if (!url.startsWith("libsql://") && !url.startsWith("file:") && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url)) throw new Error("URL de base de datos inesperada");
   assertSafeTestDb(url); // nunca contra una base con clientes reales
   return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 };

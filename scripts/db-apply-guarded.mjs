@@ -1,0 +1,85 @@
+// Aplica las 8 migraciones aprobadas (0026–0033) UNA POR UNA, con comprobaciones después de cada una y criterios objetivos de parada. Nunca revierte por su cuenta.
+// Uso:  node --env-file=<entorno> scripts/db-apply-guarded.mjs                (SIMULACRO: muestra el plan y no escribe nada)
+//       node --env-file=<entorno> scripts/db-apply-guarded.mjs --execute      (aplica)
+// Opciones: --health-url=https://…  (consulta /api/health tras cada migración) · --max-seconds=20 (si una migración tarda más, se detiene antes de la siguiente)
+// Seguridad:
+//  · Solo aplica las migraciones del manifiesto aprobado (docs/evidencia/migraciones-esperadas.json) y comprueba su huella antes de enviarlas.
+//  · Contra una base que NO sea local ni de desarrollo/pruebas exige además CONFIRM_PRODUCTION_MIGRATION="APLICAR 0026-0033 <7 primeros del commit>" en el entorno.
+//  · Cada migración va en UN lote transaccional con su fila de _app_migrations (todo o nada). Es idempotente: una ya aplicada se salta.
+//  · Después de cada una verifica: tablas previas intactas (filas y definición), tablas nuevas = las del manifiesto y vacías, integridad y claves foráneas, registro.
+//  · Parada (código de salida ≠ 0): error de la migración (la base queda como estaba), cualquier comprobación incumplida, lentitud, o /api/health ≠ ok.
+// No imprime filas ni secretos.
+import { createClient } from "@libsql/client";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fingerprintAll, readSchemaObjects } from "./backup-lib.mjs";
+
+const arg = (k) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3);
+const execute = process.argv.includes("--execute"), healthUrl = arg("health-url"), maxSeconds = Number(arg("max-seconds") || 20);
+const url = process.env.TURSO_DATABASE_URL;
+if (!url) { console.error("TURSO_DATABASE_URL no definida (usa --env-file)."); process.exit(1); }
+const isSafe = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url) || url.startsWith("file:") || /(dev|test|staging)/i.test(url);
+let commit = "desconocido"; try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* sin git: solo se admite en bases de pruebas */ }
+if (execute && !isSafe && (commit === "desconocido" || process.env.CONFIRM_PRODUCTION_MIGRATION !== `APLICAR 0026-0033 ${commit.slice(0, 7)}`)) {
+  console.error(`Base NO de pruebas: para ejecutar hace falta CONFIRM_PRODUCTION_MIGRATION="APLICAR 0026-0033 ${commit.slice(0, 7)}" (autorización expresa del propietario). Abortado.`); process.exit(1);
+}
+const manifest = JSON.parse(readFileSync("docs/evidencia/migraciones-esperadas.json", "utf8")).migraciones;
+const split = (sql) => sql.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s && !/^(--[^\n]*\n?)*$/.test(s));
+const sha = (t) => createHash("sha256").update(t).digest("hex");
+const c = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN, intMode: "bigint" });
+let stopped = null;
+const stop = (code, msg) => { console.log(`\n⛔ PARADA: ${msg}`); stopped = code; };
+console.log(`${execute ? "EJECUCIÓN" : "SIMULACRO (no se escribe nada)"} — commit ${commit.slice(0, 7)} — base ${isSafe ? "de pruebas/local" : "PRODUCCIÓN (confirmada)"}`);
+
+async function snapshot() {
+  const tx = await c.transaction("read");
+  const objs = await readSchemaObjects(tx), fp = await fingerprintAll(tx); delete fp["_app_migrations"];
+  const applied = (await tx.execute("SELECT name FROM _app_migrations ORDER BY name")).rows.map((r) => String(r.name));
+  const integrity = String((await tx.execute("PRAGMA integrity_check")).rows[0][0]), fk = (await tx.execute("PRAGMA foreign_key_check")).rows.length;
+  tx.close();
+  return { objs, fp, applied, tables: Object.keys(fp), integrity, fk };
+}
+const health = async () => { if (!healthUrl) return true; try { const r = await fetch(`${healthUrl.replace(/\/$/, "")}/api/health`, { cache: "no-store" }); return r.status === 200 && (await r.json()).status === "ok"; } catch { return false; } };
+const same = (a, b, only) => (only ?? Object.keys(a.fp)).filter((t) => !b.fp[t] || a.fp[t].rows !== b.fp[t].rows || a.fp[t].sha256 !== b.fp[t].sha256);
+
+let state = await snapshot();
+if (state.integrity !== "ok" || state.fk !== 0) stop(2, `la base ya tiene problemas de integridad antes de empezar (integrity=${state.integrity}, claves foráneas rotas=${state.fk})`);
+if (!stopped && !(await health())) stop(2, "/api/health no está ok antes de empezar");
+for (const m of manifest) {
+  if (stopped) break;
+  const file = `prisma/migrations/${m.name}/migration.sql`, sql = readFileSync(file, "utf8");
+  if (sha(sql) !== m.migrationSha256) { stop(2, `${m.name}: el archivo NO coincide con el manifiesto aprobado`); break; }
+  if (state.applied.includes(m.name)) { console.log(`= ${m.name}: ya aplicada, se salta`); continue; }
+  const missing = m.dependsOn.filter((d) => !state.applied.includes(d));
+  if (missing.length) { stop(2, `${m.name} depende de ${missing.join(", ")}, que no está aplicada`); break; }
+  const st = split(sql);
+  if (!execute) { console.log(`· ${m.name}: se aplicaría (${st.length} sentencias, ${m.tablesCreated.length} tablas nuevas${m.touchesExisting.length ? `, ⚠ toca algo existente: ${m.touchesExisting.join("; ")}` : ""})`); continue; }
+  const t0 = Date.now();
+  try { await c.batch([...st.map((s) => ({ sql: s })), { sql: "INSERT INTO _app_migrations (name, checksum) VALUES (?, ?)", args: [m.name, sha(sql)] }], "write"); }
+  catch (e) {
+    const after = await snapshot().catch(() => null);
+    const intact = after && after.applied.join() === state.applied.join() && !same(state, after).length && after.tables.length === state.tables.length;
+    stop(3, `${m.name} falló al aplicarse (${String(e.message).slice(0, 120)}). Estado de la base: ${intact ? "INTACTO (el lote se revirtió por completo)" : "NO se pudo confirmar que esté intacto: verificar antes de seguir"}`); break;
+  }
+  const secs = (Date.now() - t0) / 1000;
+  const post = await snapshot();
+  const prev = new Set(state.tables), newT = post.tables.filter((t) => !prev.has(t));
+  const changed = same(state, post, state.tables);
+  const redef = state.objs.filter((o) => o.type === "table").filter((o) => post.objs.find((p) => p.type === o.type && p.name === o.name)?.sql !== o.sql).map((o) => o.name).filter((n) => !m.tablesCreated.includes(n));
+  const wantNew = m.tablesCreated.filter((t) => !prev.has(t)), newRows = newT.reduce((s, t) => s + post.fp[t].rows, 0);
+  const problems = [];
+  if (changed.length || redef.length) problems.push(`tablas previas modificadas: ${[...changed, ...redef].join(", ")}`);
+  if (newT.slice().sort().join() !== wantNew.slice().sort().join()) problems.push(`tablas nuevas distintas de las del manifiesto (esperadas ${wantNew.length}, creadas ${newT.length})`);
+  if (newRows) problems.push(`las tablas nuevas deberían estar vacías (${newRows} filas)`);
+  if (post.integrity !== "ok" || post.fk !== 0) problems.push(`integridad: integrity=${post.integrity}, claves foráneas rotas=${post.fk}`);
+  if (!post.applied.includes(m.name)) problems.push("no quedó registrada");
+  console.log(`${problems.length ? "✗" : "✓"} ${m.name}: ${st.length} sentencias en ${secs.toFixed(2)} s · ${newT.length} tablas nuevas vacías · tablas previas intactas · integridad ok`);
+  state = post;
+  if (problems.length) { stop(4, `${m.name}: ${problems.join(" | ")}. NO se revierte automáticamente: decidir con docs/RUNBOOK_APLICACION_PRODUCCION.md`); break; }
+  if (secs > maxSeconds) { stop(5, `${m.name} tardó ${secs.toFixed(1)} s (> ${maxSeconds} s): revisar la latencia antes de continuar`); break; }
+  if (!(await health())) { stop(6, `/api/health dejó de estar ok tras ${m.name}`); break; }
+}
+c.close();
+if (stopped) { console.log("La base conserva lo aplicado hasta la última migración correcta. Para retomar, corrige la causa y vuelve a ejecutar (las ya aplicadas se saltan)."); process.exit(stopped); }
+console.log(execute ? "\n✓ Las migraciones pendientes se aplicaron y verificaron una a una. Ejecuta ahora la verificación posterior (prod-preflight.mjs --phase=post)." : "\nSimulacro terminado: no se escribió nada.");
