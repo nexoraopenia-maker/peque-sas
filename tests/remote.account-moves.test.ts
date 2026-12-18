@@ -138,9 +138,11 @@ run("0028: mover cargos entre cuentas (aplicación, base de pruebas)", () => {
     expect(res.some((r) => r.status === "fulfilled")).toBe(true);
   }, 120000);
 
-  // Solo con la variante endurecida del disparador (tests/hardened-0028-app.test.ts la prepara). A nivel de aplicación no se pueden desactivar las claves foráneas (Prisma no
+  // Solo cuando la base ya tiene la 0034 (se detecta sola; tests/hardened-0028-app.test.ts prepara una base así). A nivel de aplicación no se pueden desactivar las claves foráneas (Prisma no
   // conserva el PRAGMA entre sentencias): el caso «claves foráneas desactivadas» se prueba en SQL crudo en tests/migration-0028-triggers.test.ts (60 pruebas, ambas variantes).
-  (process.env.HARDENED_0028 === "1" ? it : it.skip)("variante endurecida: los flujos siguen funcionando y mover un cargo a una cuenta de OTRO establecimiento o inexistente sigue bloqueado", async () => {
+  it("con la 0034 aplicada: los flujos siguen funcionando y mover un cargo a una cuenta de OTRO establecimiento o inexistente sigue bloqueado (sin la 0034 este caso no aplica)", async () => {
+    const trig = String((await db.$queryRawUnsafe<{ sql: string }[]>(`SELECT sql FROM sqlite_master WHERE name = 'AccountLine_move_logged'`))[0]?.sql ?? "");
+    if (!trig.includes('NOT EXISTS (SELECT 1 FROM "Account" a')) return;                   // base todavía con el disparador de la 0028
     const t = await tab(A, uA, 2, "MV-H1"), tb = await tab(B, uB, 1, "MV-H1B");
     await db.accountMove.create({ data: { tenantId: A, lineId: t.lines[0]!, fromAccountId: t.accountId, toAccountId: tb.accountId, kind: "MERGE", userId: uA } });
     await expect(db.accountLine.updateMany({ where: { id: t.lines[0]!, tenantId: A }, data: { accountId: tb.accountId } })).rejects.toThrow();

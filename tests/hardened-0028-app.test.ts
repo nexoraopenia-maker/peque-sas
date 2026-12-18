@@ -5,12 +5,12 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// La propuesta de endurecimiento del disparador de la 0028 (docs/propuestas/…, NO aplicada) se prueba también a nivel de APLICACIÓN: se construye una base temporal con las
-// 33 migraciones + la propuesta y se ejecuta sobre ella la MISMA suite de movimiento de cargos (dividir, unir, pasar a menor/evento, concurrencia, permisos), más el caso de otro
-// establecimiento con claves foráneas desactivadas. Si la propuesta rompiera algún flujo de la aplicación, falla aquí.
+// La migración 0034 (endurecimiento del disparador de la 0028) se prueba también a nivel de APLICACIÓN: se construye una base temporal con TODAS las migraciones (incluida la 0034) y se
+// ejecuta sobre ella la MISMA suite de movimiento de cargos (dividir, unir, pasar a menor/evento, concurrencia, permisos, aislamiento) más el caso específico de la variante endurecida.
+// Si la 0034 rompiera algún flujo de la aplicación, falla aquí.
 const split = (sql: string) => sql.split(/;\s*\n/).map((x) => x.trim()).filter((x) => x && !/^(--[^\n]*\n?)*$/.test(x));
 
-describe("propuesta de endurecimiento de la 0028 — suite de aplicación sobre una base con la propuesta aplicada", () => {
+describe("migración 0034 (endurecimiento del disparador de la 0028) — suite de aplicación sobre una base con todas las migraciones", () => {
   it("dividir, unir, pasar a la cuenta de un menor, concurrencia y permisos funcionan igual y se bloquea el destino de otro establecimiento sin claves foráneas", async () => {
     const dir = mkdtempSync(join(tmpdir(), "peques-hard-"));
     try {
@@ -18,7 +18,6 @@ describe("propuesta de endurecimiento de la 0028 — suite de aplicación sobre 
       const c = createClient({ url });
       await c.execute("CREATE TABLE _app_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
       for (const m of readdirSync("prisma/migrations", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) await c.batch(split(readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8")).map((s) => ({ sql: s })), "write");
-      await c.batch(split(readFileSync("docs/propuestas/0028_endurecimiento_AccountLine_move_logged.sql", "utf8")).map((s) => ({ sql: s })), "write");
       c.close();
       const env: NodeJS.ProcessEnv = { ...process.env, RUN_REMOTE_TESTS: "1", HARDENED_0028: "1", TURSO_DATABASE_URL: url, AUTH_SECRET: "x".repeat(40), APP_URL: "http://localhost:3100", CRON_SECRET: "c".repeat(32) };
       delete env.TURSO_AUTH_TOKEN;

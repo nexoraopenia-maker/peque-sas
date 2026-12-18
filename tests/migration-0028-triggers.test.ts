@@ -8,8 +8,8 @@ import { join } from "node:path";
 // AUDITORÍA de la migración 0028 sobre lo único que modifica de producción: los disparadores de AccountLine («AccountLine_immutable» reemplazado y «AccountLine_move_logged» nuevo).
 // Se construye la base REAL (migraciones 0001→0028) y se ejecutan en SQL crudo casos positivos y negativos: lo que NO debe poder hacer nadie con acceso directo a la base.
 // La MISMA batería corre sobre dos variantes del disparador:
-//   · «aprobada»  = lo que hay en prisma/migrations/0028 (no se ha modificado);
-//   · «propuesta» = docs/propuestas/0028_endurecimiento_AccountLine_move_logged.sql (NO aplicada; cierra el hueco de la cuenta destino de otro establecimiento sin depender de las claves foráneas).
+//   · «aprobada» = lo que hay en prisma/migrations/0028 (no se ha modificado);
+//   · «0034»     = 0028 + prisma/migrations/0034_account_move_hardening (opción C elegida por el propietario: cierra el hueco de la cuenta destino de otro establecimiento sin depender de las claves foráneas).
 const split = (sql: string) => sql.split(/;\s*\n/).map((x) => x.trim()).filter((x) => x && !/^(--[^\n]*\n?)*$/.test(x));
 const sha = (t: string | Buffer) => createHash("sha256").update(t).digest("hex");
 const PROPOSAL_FILE = "docs/propuestas/0028_endurecimiento_AccountLine_move_logged.sql";
@@ -23,6 +23,8 @@ describe("0028: huellas y diferencias documentadas (docs/evidencia/propuesta-002
   it("la migración 0028 NO se ha modificado y las huellas del disparador (aprobada y propuesta) y del archivo de la propuesta son las documentadas", async () => {
     expect(sha(readFileSync("prisma/migrations/0028_pos_caja/migration.sql"))).toBe(evidence.aprobada.migration0028Sha256);
     expect(sha(proposal)).toBe(evidence.propuesta.archivoSha256);
+    expect(sha(readFileSync("prisma/migrations/0034_account_move_hardening/migration.sql"))).toBe(evidence.migracion0034.migrationSha256);
+    expect(sha(readFileSync("prisma/migrations/0034_account_move_hardening/rollback.sql"))).toBe(evidence.migracion0034.rollbackSha256);
     const dir = mkdtempSync(join(tmpdir(), "peques-0028h-")); const c = createClient({ url: `file:${join(dir, "t.db")}` });
     try {
       await c.execute("CREATE TABLE _app_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -30,6 +32,11 @@ describe("0028: huellas y diferencias documentadas (docs/evidencia/propuesta-002
       const get = async () => String((await c.execute(`SELECT sql FROM sqlite_master WHERE name = 'AccountLine_move_logged'`)).rows[0]!.sql);
       expect(sha(await get())).toBe(evidence.aprobada.triggerSha256);
       await c.batch(split(proposal).map((s) => ({ sql: s })), "write");
+      expect(sha(await get())).toBe(evidence.propuesta.triggerSha256);            // el antecedente (archivo de propuesta) produce el disparador documentado
+      // la MIGRACIÓN 0034 produce exactamente ese mismo disparador y su reversión restaura el de la 0028 byte a byte
+      await c.batch(split(readFileSync("prisma/migrations/0034_account_move_hardening/rollback.sql", "utf8").replace(/DELETE FROM "_app_migrations"[^\n]*/, "")).map((s) => ({ sql: s.replace(/^(--[^\n]*\n)+/gm, "").trim() })).filter((x) => x.sql), "write");
+      expect(sha(await get())).toBe(evidence.aprobada.triggerSha256);
+      await c.batch(split(readFileSync("prisma/migrations/0034_account_move_hardening/migration.sql", "utf8")).map((s) => ({ sql: s })), "write");
       expect(sha(await get())).toBe(evidence.propuesta.triggerSha256);
     } finally { c.close(); rmSync(dir, { recursive: true, force: true }); }
   });
@@ -41,7 +48,7 @@ describe("0028: huellas y diferencias documentadas (docs/evidencia/propuesta-002
   });
 });
 
-for (const variant of ["aprobada", "propuesta"] as const) {
+for (const variant of ["aprobada", "0034"] as const) {
   describe(`0028: disparadores de AccountLine — variante ${variant}`, () => {
     const dir = mkdtempSync(join(tmpdir(), `peques-0028-${variant}-`));
     const raw = createClient({ url: `file:${join(dir, "t.db")}` });
@@ -58,7 +65,7 @@ for (const variant of ["aprobada", "propuesta"] as const) {
     beforeAll(async () => {
       await raw.execute("CREATE TABLE IF NOT EXISTS _app_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
       for (const m of names) await raw.batch(split(readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8")).map((s) => ({ sql: s })), "write");
-      if (variant === "propuesta") await raw.batch(split(proposal).map((s) => ({ sql: s })), "write");
+      if (variant === "0034") await raw.batch(split(readFileSync("prisma/migrations/0034_account_move_hardening/migration.sql", "utf8")).map((s) => ({ sql: s })), "write");
       await fk(true);
       expect(Number((await raw.execute("PRAGMA foreign_keys")).rows[0]![0])).toBe(1);
       await exec(`INSERT INTO "Plan" ("id","name","modules","maxUsers","priceCents","createdAt") VALUES ('p','Plan','[]',5,0,?)`, [now]);
@@ -139,14 +146,14 @@ for (const variant of ["aprobada", "propuesta"] as const) {
       it("destino de OTRO establecimiento con registro previo", async () => {
         await off(async () => {
           const l = await mkLine("A1"); await log(l, "A1", "B1");
-          if (variant === "propuesta") { await blocked(move(l, "B1"), /solo cambia de cuenta/); expect(await where(l)).toBe("A1"); }
+          if (variant === "0034") { await blocked(move(l, "B1"), /solo cambia de cuenta/); expect(await where(l)).toBe("A1"); }
           else { await move(l, "B1"); expect(await where(l)).toBe("B1"); }       // LÍMITE CONOCIDO de la aprobada: hoy solo lo frena la clave foránea (Turso las impone)
         });
       });
       it("destino INEXISTENTE con registro previo", async () => {
         await off(async () => {
           const l = await mkLine("A1"); await log(l, "A1", "fantasma");
-          if (variant === "propuesta") { await blocked(move(l, "fantasma"), /solo cambia de cuenta/); expect(await where(l)).toBe("A1"); }
+          if (variant === "0034") { await blocked(move(l, "fantasma"), /solo cambia de cuenta/); expect(await where(l)).toBe("A1"); }
           else { await move(l, "fantasma"); expect(await where(l)).toBe("fantasma"); }
         });
       });
@@ -154,7 +161,7 @@ for (const variant of ["aprobada", "propuesta"] as const) {
         await off(async () => {
           const l = await mkLine("B1", TA);                                    // cargo del establecimiento A «colgado» de una cuenta de B
           await log(l, "B1", "A2");
-          if (variant === "propuesta") { await blocked(move(l, "A2"), /solo cambia de cuenta/); expect(await where(l)).toBe("B1"); }
+          if (variant === "0034") { await blocked(move(l, "A2"), /solo cambia de cuenta/); expect(await where(l)).toBe("B1"); }
           else { await move(l, "A2"); expect(await where(l)).toBe("A2"); }
         });
       });

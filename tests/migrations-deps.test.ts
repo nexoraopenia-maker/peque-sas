@@ -33,6 +33,7 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
     expect(map["0026_ludoteca_v2"]).toEqual([]);
     expect(map["0033_security"]).toEqual([]);                              // permisos y auditoría no dependen de ninguna fase V2
     expect(map["0032_menu_templates"]).toEqual(["0031_menu_qr"]);          // reconstruye MenuProduct: exige la 0031
+    expect(map["0034_account_move_hardening"]).toEqual(["0028_pos_caja"]);   // endurece el disparador que creó la 0028
     expect(map["0031_menu_qr"]).toEqual(["0028_pos_caja"]);                // opciones de comandas y cuentas: exige el POS
     for (const n of ["0027_catalog_recipes", "0029_memberships", "0030_workshops"]) expect(map[n], n).toEqual([]);   // independientes entre sí
     for (const [name, deps] of Object.entries(map)) for (const d of deps) expect(pending.some((p) => p.name === d), `${name} → ${d}`).toBe(true);
@@ -44,6 +45,10 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
       "0028_pos_caja": [
         "DROP TRIGGER AccountLine_immutable (de AccountLine)",
         "CREATE TRIGGER AccountLine_immutable ON AccountLine",
+        "CREATE TRIGGER AccountLine_move_logged ON AccountLine",
+      ],
+      "0034_account_move_hardening": [
+        "DROP TRIGGER AccountLine_move_logged (de AccountLine)",
         "CREATE TRIGGER AccountLine_move_logged ON AccountLine",
       ],
     });
@@ -61,7 +66,7 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
 
   it("(informe) escribe el análisis si se pide", () => {
     if (process.env.MATRIX_OUT) writeFileSync(process.env.MATRIX_OUT, JSON.stringify(all, null, 2));
-    expect(all.length).toBeGreaterThanOrEqual(33);
+    expect(all.length).toBeGreaterThanOrEqual(34);
   });
 });
 
@@ -70,14 +75,14 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
 const MANIFEST = "docs/evidencia/migraciones-esperadas.json";
 const sha = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const currentManifest = () => ({
-  descripcion: "Migraciones 0026–0033 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
+  descripcion: "Migraciones 0026–0034 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
   migraciones: pending.map((m) => ({ name: m.name, statements: m.statements, tablesCreated: m.tablesLiveAfter, migrationSha256: sha(`prisma/migrations/${m.name}/migration.sql`), rollbackSha256: sha(`prisma/migrations/${m.name}/rollback.sql`), touchesExisting: m.touchesExisting, dependsOn: m.dependsOnMigrations.filter((d) => d > "0025_time_accounts") })),
 });
 describe("manifiesto de las ocho migraciones aprobadas", () => {
   it("coincide EXACTAMENTE con los archivos actuales (nombre, huellas, tablas que crean y lo que tocan)", () => {
     if (process.env.UPDATE_MANIFEST === "1") writeFileSync(MANIFEST, JSON.stringify(currentManifest(), null, 2) + "\n");
     const approved = JSON.parse(readFileSync(MANIFEST, "utf8"));
-    expect(approved.migraciones.map((m: { name: string }) => m.name)).toEqual(["0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security"]);
+    expect(approved.migraciones.map((m: { name: string }) => m.name)).toEqual(["0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security", "0034_account_move_hardening"]);
     expect(currentManifest()).toEqual(approved);
   });
 });

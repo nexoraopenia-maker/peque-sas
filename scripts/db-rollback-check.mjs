@@ -2,7 +2,7 @@
 // el código nuevo ya modificó datos EXISTENTES de forma que el rollback no puede deshacer (cargos movidos de cuenta).
 // Uso:  node --env-file=<entorno> scripts/db-rollback-check.mjs
 // Regla: una reversión de esquema es SEGURA solo si TODAS las tablas que borraría están vacías. Se revierte siempre de la última a la primera; el informe indica hasta dónde se puede
-// retroceder sin perder nada. Código de salida 0 = la reversión completa (0033→0026) sería segura; 1 = habría pérdida de datos. No imprime filas.
+// retroceder sin perder nada. Código de salida 0 = la reversión completa (0034→0026) sería segura; 1 = habría pérdida de datos. No imprime filas.
 import { createClient } from "@libsql/client";
 import { readFileSync } from "node:fs";
 

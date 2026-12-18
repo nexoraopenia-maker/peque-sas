@@ -18,7 +18,7 @@ const isSafe = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)
 if (execute && !isSafe && process.env.CONFIRM_PRODUCTION_ROLLBACK !== `REVERTIR hasta ${to}`) { console.error(`Base NO de pruebas: hace falta CONFIRM_PRODUCTION_ROLLBACK="REVERTIR hasta ${to}" (autorización expresa). Abortado.`); process.exit(1); }
 const manifest = JSON.parse(readFileSync("docs/evidencia/migraciones-esperadas.json", "utf8")).migraciones;
 const idx = manifest.findIndex((m) => m.name === to);
-if (idx < 0) { console.error(`${to} no está entre las migraciones aprobadas (0026–0033).`); process.exit(1); }
+if (idx < 0) { console.error(`${to} no está entre las migraciones aprobadas (0026–0034).`); process.exit(1); }
 const plan = manifest.slice(idx).reverse();
 const rbSplit = (sql) => sql.split(/;\s*\n/).map((x) => x.replace(/^(--[^\n]*\n)+/gm, "").trim()).filter(Boolean);
 const SCHEMA_BEFORE = "9089afaa92816f75749e6e08";                 // huella del esquema de producción (0001–0025)

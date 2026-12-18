@@ -50,7 +50,7 @@ describe("herramientas de la intervención (bases de archivo temporales)", () =>
   it("simulacro: muestra las 8 migraciones y NO escribe nada", async () => {
     const r = run(T, "db-apply-guarded.mjs", [], urlOk);
     expect(r.code).toBe(0);
-    expect((r.out.match(/se aplicaría/g) ?? []).length).toBe(8);
+    expect((r.out.match(/se aplicaría/g) ?? []).length).toBe(9);
     expect(r.out).toContain("toca algo existente: DROP TRIGGER AccountLine_immutable");
     expect(await applied(plain)).toBe(25);
   });
@@ -60,7 +60,7 @@ describe("herramientas de la intervención (bases de archivo temporales)", () =>
     const a = run(T, "db-apply-guarded.mjs", ["--execute"], prod); expect(a.code).toBe(1); expect(a.out).toContain("CONFIRM_PRODUCTION_MIGRATION");
     const b = run(T, "db-rollback-guarded.mjs", ["--to=0026_ludoteca_v2", "--execute"], prod); expect(b.code).toBe(1); expect(b.out).toContain("CONFIRM_PRODUCTION_ROLLBACK");
     // y aunque se ponga la variable, sin git (commit desconocido) la aplicación a producción también se niega
-    const c = run(T, "db-apply-guarded.mjs", ["--execute"], prod, { CONFIRM_PRODUCTION_MIGRATION: "APLICAR 0026-0033 desconoc" }); expect(c.code).toBe(1);
+    const c = run(T, "db-apply-guarded.mjs", ["--execute"], prod, { CONFIRM_PRODUCTION_MIGRATION: "APLICAR 0026-0034 desconoc" }); expect(c.code).toBe(1);
   });
 
   it("archivo alterado respecto del manifiesto aprobado: NO se aplica NINGUNA migración", async () => {
@@ -89,15 +89,15 @@ describe("herramientas de la intervención (bases de archivo temporales)", () =>
   it("aplicación real: las 8 en orden con comprobaciones; idempotente; y la verificación posterior ve el esquema ensayado", async () => {
     const r = run(T, "db-apply-guarded.mjs", ["--execute"], urlOk);
     expect(r.code).toBe(0);
-    expect((r.out.match(/✓ 00\d\d_/g) ?? []).length).toBe(8);
+    expect((r.out.match(/✓ 00\d\d_/g) ?? []).length).toBe(9);
     expect(r.out).toContain("tablas previas intactas");
-    expect(await applied(plain)).toBe(33);
+    expect(await applied(plain)).toBe(34);
     const again = run(T, "db-apply-guarded.mjs", ["--execute"], urlOk); expect(again.code).toBe(0);
-    expect((again.out.match(/ya aplicada/g) ?? []).length).toBe(8);
-    expect(await applied(plain)).toBe(33);
+    expect((again.out.match(/ya aplicada/g) ?? []).length).toBe(9);
+    expect(await applied(plain)).toBe(34);
     // verificación posterior (el control de git puede fallar en este entorno; lo que se comprueba aquí es la base)
     const p = run(REPO, "prod-preflight.mjs", ["--phase=post", "--expect-commit=0000000"], urlOk);
-    expect(p.out).toContain("✓ 33 migraciones registradas");
+    expect(p.out).toContain("✓ 34 migraciones registradas");
     expect(p.out).toContain("✓ huella del esquema = la ensayada");
     expect(p.out).toContain("✓ integrity_check=ok");
     expect(p.code).toBe(1);                                                                        // el commit «0000000» no es el real: el control de código SÍ detiene
@@ -108,7 +108,7 @@ describe("herramientas de la intervención (bases de archivo temporales)", () =>
     const f = join(root, "pre.db"); await baseDb(f);
     const ok = run(REPO, "prod-preflight.mjs", ["--phase=pre", "--expect-commit=0000000"], `file:${f}`);
     expect(ok.out).toContain("✓ 25 migraciones registradas; las 25 de producción coinciden con el checksum del repositorio");
-    expect(ok.out).toContain("✓ ninguna de las 8 migraciones está aplicada todavía");
+    expect(ok.out).toContain("✓ ninguna de las migraciones nuevas está aplicada todavía");
     expect(ok.out).toContain("✓ huella del esquema = la de producción conocida");
     // una base con otra definición o un checksum distinto debe detener
     const c = createClient({ url: `file:${f}` }); await c.execute("UPDATE _app_migrations SET checksum = 'x' WHERE name = '0010_bot_handled'"); await c.execute("CREATE TABLE Intrusa (x)"); c.close();
@@ -130,10 +130,10 @@ describe("herramientas de la intervención (bases de archivo temporales)", () =>
     const bad = run(T, "db-rollback-check.mjs", [], `file:${f}`); expect(bad.code).toBe(1); expect(bad.out).toContain("REVERSIÓN DE ESQUEMA NO SEGURA"); expect(bad.out).toContain("AccountMove tiene 1");
     const g = run(T, "db-rollback-guarded.mjs", ["--to=0026_ludoteca_v2", "--execute"], `file:${f}`);
     expect(g.code).toBe(1); expect(g.out).toContain("NO SEGURO"); expect(g.out).toContain("no se revierte nada");
-    expect(await applied(f)).toBe(33); expect(await count(f, `SELECT COUNT(*) FROM "Workshop"`)).toBe(1);
-    // solo las posteriores vacías (0033, 0032) sí se pueden revertir aunque la 0028/0030 tengan datos
+    expect(await applied(f)).toBe(34); expect(await count(f, `SELECT COUNT(*) FROM "Workshop"`)).toBe(1);
+    // solo las posteriores vacías (0034, 0033, 0032) sí se pueden revertir aunque la 0028/0030 tengan datos
     const part = run(T, "db-rollback-guarded.mjs", ["--to=0032_menu_templates", "--execute"], `file:${f}`);
-    expect(part.code).toBe(0); expect(await applied(f)).toBe(31);
+    expect(part.code).toBe(0); expect(await applied(f)).toBe(31);                                // 34 − (0034, 0033, 0032)
     // la completa sobre la base VACÍA: vuelve exactamente al esquema de producción
     const full = run(T, "db-rollback-guarded.mjs", ["--to=0026_ludoteca_v2", "--execute"], urlOk);
     expect(full.code).toBe(0); expect(full.out).toContain("IDÉNTICO al de producción anterior");

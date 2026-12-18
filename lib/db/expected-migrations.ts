@@ -17,4 +17,5 @@ export const EXPECTED_MIGRATIONS = [
   "0031_menu_qr",
   "0032_menu_templates",
   "0033_security",
+  "0034_account_move_hardening",
 ] as const;

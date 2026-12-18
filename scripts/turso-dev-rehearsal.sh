@@ -68,7 +68,7 @@ if [ -z "$ANON" ]; then
   [ -f "$BK" ] || { echo "✗ No encuentro $BK. Pasa --anon-sql=<volcado anonimizado>."; exit 1; }
   BKPASS="$(security find-generic-password -a "$USER" -s "$KEY" -w)" openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BKPASS -in "$BK" | tar -xf - -C "$TMP"
   cp "$TMP"/20261218T144437Z/backup.db "$TMP/src.db"; echo "TURSO_DATABASE_URL=file:$TMP/src.db" > "$TMP/src.env"
-  env -u TURSO_DATABASE_URL -u TURSO_AUTH_TOKEN node scripts/rehearse-migration.mjs 0033_security "$TMP/ens" "$TMP/src.env" --from=0026_ludoteca_v2 | grep -cE '^✓' | sed 's/^/pasos correctos del ensayo local: /'
+  env -u TURSO_DATABASE_URL -u TURSO_AUTH_TOKEN node scripts/rehearse-migration.mjs 0034_account_move_hardening "$TMP/ens" "$TMP/src.env" --from=0026_ludoteca_v2 | grep -cE '^✓' | sed 's/^/pasos correctos del ensayo local: /'
   rm -rf "$TMP"/20261218T144437Z "$TMP/src.db" "$TMP/src.env"                      # fuera los datos reales en claro
   env -u TURSO_AUTH_TOKEN TURSO_DATABASE_URL="file:$TMP/ens/original.db" node scripts/db-backup.mjs "$TMP/bk" | grep -E "Respaldo escrito" | cut -c1-60
   ANON="$(ls -d "$TMP"/bk/*/ | head -1)backup.sql"

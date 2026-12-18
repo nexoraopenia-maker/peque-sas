@@ -1,5 +1,5 @@
 {
-  "descripcion": "Migraciones 0026–0033 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
+  "descripcion": "Migraciones 0026–0034 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
   "migraciones": [
     {
       "name": "0026_ludoteca_v2",
@@ -141,6 +141,20 @@
       "rollbackSha256": "ee04191ffa05b86b03f7df0b024840cdc03a81b3f98995949173105931713e0b",
       "touchesExisting": [],
       "dependsOn": []
+    },
+    {
+      "name": "0034_account_move_hardening",
+      "statements": 2,
+      "tablesCreated": [],
+      "migrationSha256": "649bbbadb255a7b8164a0ff078a1301f451c8932067d5ac5d841877d42469a47",
+      "rollbackSha256": "2856cdbc943a4f6b0427a52fbf23c525e066a80f5bf84ed49005fbfdc862505f",
+      "touchesExisting": [
+        "DROP TRIGGER AccountLine_move_logged (de AccountLine)",
+        "CREATE TRIGGER AccountLine_move_logged ON AccountLine"
+      ],
+      "dependsOn": [
+        "0028_pos_caja"
+      ]
     }
   ]
 }

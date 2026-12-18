@@ -1,6 +1,6 @@
 // Ensayo de las migraciones sobre un SERVIDOR libSQL NO PRODUCTIVO por el protocolo remoto (el mismo que usa la aplicación con Turso): transacciones,
 // lotes, claves foráneas impuestas, escrituras concurrentes e interrupciones del cliente a mitad de un lote.
-// Uso:  node scripts/rehearse-remote.mjs <URL> [--token-env=VARIABLE] [--out=archivo.json] [--from=0026_ludoteca_v2] [--to=0033_security]
+// Uso:  node scripts/rehearse-remote.mjs <URL> [--token-env=VARIABLE] [--out=archivo.json] [--from=0026_ludoteca_v2] [--to=0034_account_move_hardening]
 //   <URL> debe ser un servidor local (127.0.0.1/localhost) o una base cuyo nombre indique dev/test/staging. PRODUCCIÓN SE RECHAZA.
 //   La base debe estar EXACTAMENTE en el estado de producción (hasta 0025) y con datos anonimizados.
 // Qué hace, por cada migración: fallo inyectado al 75 % (debe revertirse por completo) → aplicación con escrituras concurrentes midiendo bloqueos →
