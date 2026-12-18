@@ -41,3 +41,6 @@ Producción está en las migraciones 0001–0025 (`main` = `586e33d`). Las migra
 
 ## Limitaciones restantes (resumen)
 Renovación automática de membresías y avisos por WhatsApp no implementados · paquetes de talleres por membresía no implementados · mapa de mesas sin arrastrar y soltar · devoluciones solo de dinero · nota de débito, SIRE y firma sin implementar (ver `docs/SUNAT_NOTA_DEBITO_SIRE.md`) · sin modo sin conexión (ver `docs/OFFLINE_PWA_INFORME.md`) · fotos requieren proveedor S3/R2 sin contratar · sin pasarela de pago · «5D» nunca se afirma: solo interactividad visual.
+
+## Actualización 18/12/2026 (tarde): ensayo por migración, matriz e informe final
+Ver `docs/MATRIZ_MIGRACIONES.md` (matriz, dependencias, orden, fallos y recuperación), `docs/ENSAYO_ACUMULADO_FINAL.md`, `docs/RESPALDO_PRODUCCION.md` (respaldo cifrado) y **`docs/INFORME_FINAL_PRE_PRODUCCION.md`** (evidencias, hallazgos, riesgos y procedimiento). Pruebas nuevas: `tests/migrations-deps.test.ts` (7), `tests/migration-0032-rollback.test.ts` (5), `tests/remote.rehearsal-final.test.ts` (6, con `REHEARSAL_DB=1`). Herramientas nuevas: `scripts/db-backup.mjs`, `scripts/db-backup-verify.mjs`, `scripts/rehearse-matrix.mjs`, `scripts/env-compare.mjs`. Producción sin tocar.

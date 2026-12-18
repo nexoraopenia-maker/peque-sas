@@ -18,7 +18,7 @@ import { columnsOf, quoteId, readSchemaObjects, schemaDigest, sqlLiteral, tableH
 const outRoot = process.argv[2];
 const srcUrl = process.env.TURSO_DATABASE_URL;
 if (!srcUrl || !outRoot) { console.error("Uso: node --env-file=<origen> scripts/db-backup.mjs <directorio_destino>"); process.exit(1); }
-if (resolve(outRoot).startsWith(resolve(process.cwd()) + "/") && !process.env.ALLOW_BACKUP_INSIDE_REPO) { console.error("El destino está dentro del repositorio. Elige un directorio fuera (el respaldo contiene datos reales)."); process.exit(1); }
+if (resolve(outRoot).startsWith(resolve(process.cwd()) + "/")) { console.error("El destino está dentro del repositorio. Elige un directorio fuera (el respaldo contiene datos reales)."); process.exit(1); }
 
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
 const dir = join(resolve(outRoot), stamp);

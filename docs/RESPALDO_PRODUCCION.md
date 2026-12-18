@@ -20,7 +20,7 @@ Variables presentes en Production: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AU
 | Dato | Valor |
 |---|---|
 | Fecha y hora (UTC) | 2026-12-18 14:44:37 (lectura de la instantánea en ~21 s) |
-| Ubicación | `/Users/pooljosueinfantasquispe/peque-sas-backups/produccion/20261218T144437Z/` (fuera del repositorio; directorio `0700`, archivos `0600`) |
+| Ubicación | `/Users/pooljosueinfantasquispe/peque-sas-backups/produccion/` (fuera del repositorio; directorio `0700`, archivos `0600`). **Desde la tarde del 18/12 solo existe CIFRADO** (ver §6): `20261218T144437Z.tar.enc` |
 | Método | Una **transacción de lectura única** sobre Turso (instantánea consistente de todas las tablas) → `backup.db` (SQLite con el esquema exacto y todas las filas) y `backup.sql` (volcado de texto reproducible). Herramienta: `scripts/db-backup.mjs` |
 | Contenido | **Completo**: 78 tablas (77 de la aplicación + `_app_migrations`), **342 filas**, 250 objetos de esquema (tablas, índices y disparadores de inmutabilidad), las **25 migraciones** registradas con su checksum. Incluye credenciales cifradas y hashes de contraseña **reales**; por eso no está en el repositorio ni se comparte. |
 | Tamaño | `backup.db` 1 458 176 bytes · `backup.sql` 190 139 bytes · `manifest.json` 11 604 bytes |
@@ -51,3 +51,11 @@ Entorno de restauración eliminado tras la prueba.
 - Es una copia **lógica** (SQL) de la base; no sustituye la recuperación a un punto en el tiempo de Turso.
 - Datos reales sin anonimizar: tratarlo como confidencial (Ley 29733). Permisos `0700/0600`; no hay cifrado adicional del disco más allá del sistema del equipo.
 - El valor de `TURSO_DATABASE_URL` de Vercel no se pudo leer; se infiere por comportamiento (ver 1).
+
+## 6. Cifrado y custodia (18/12/2026, a petición del propietario)
+- **Cifrado:** `20261218T144437Z.tar.enc` (1 679 392 bytes) = `tar` del respaldo + **AES-256-CBC**, PBKDF2 con 600 000 iteraciones y sal aleatoria (`openssl enc`). SHA-256 del archivo cifrado en `20261218T144437Z.tar.enc.sha256` (verificado). El contenido lleva su propio manifiesto y huellas por tabla, que detectan cualquier corrupción tras descifrar (CBC no autentica por sí solo).
+- **Clave:** 33 bytes aleatorios, guardada **solo en el Llavero de macOS** (elemento `peque-sas-backup-produccion-20261218T144437Z`, cuenta = usuario del equipo). No está en ningún archivo, no se imprimió y no está junto al respaldo.
+- **Comprobado antes de borrar nada:** recuperar la clave del llavero y compararla; descifrar y extraer; el contenido descifrado es **byte a byte idéntico** al original (`cmp`); `db-backup-verify.mjs` sobre lo descifrado: **respaldo verificado** (huellas, integridad, restauración aislada y `db-migrate` 25/25).
+- **Copias en claro eliminadas:** el directorio original, el descifrado temporal y la copia de trabajo con datos reales. Quedan solo metadatos no sensibles en `20261218T144437Z.referencia/` (manifiesto, verificación, huellas e instrucciones `LEEME.txt`).
+- **Cómo descifrar:** instrucciones en `LEEME.txt` (comando con `security find-generic-password … -w`).
+- **Riesgo a cubrir por el propietario:** si el llavero se pierde, el respaldo es irrecuperable. Guarda la clave también en tu gestor de contraseñas y una copia del `.tar.enc` fuera de este equipo (nunca en el repositorio). Los datos del respaldo son reales (incluidos menores): trátalo según la Ley 29733.

@@ -19,11 +19,11 @@ const key = () => `ens28-${Math.random().toString(36).slice(2)}`;
 const cash = { first: "EFECTIVO" as const, firstAmountCents: null };
 
 run("Ensayo 0028 sobre la copia anonimizada de producción", () => {
-  it("la base es la copia, sin migraciones pendientes, y los 107 modelos (95 + 12 nuevos) se consultan sin error", async () => {
+  it("la base es la copia, sin migraciones pendientes, y los 107 modelos (95 + 12 nuevos, más los de migraciones posteriores) se consultan sin error", async () => {
     expect(process.env.TURSO_DATABASE_URL).toMatch(/^file:/);
     expect(await schemaStatus()).toMatchObject({ ok: true, pending: [] });
     const names = Object.keys(Prisma.ModelName);
-    expect(names.length).toBe(107);
+    expect(names.length).toBeGreaterThanOrEqual(107);   // 95 + 12 de la 0028 (+ los de migraciones posteriores, que se ensayan en su propio archivo)
     for (const m of names) await expect((db as unknown as Record<string, { count: () => Promise<number> }>)[lower(m)]!.count(), m).resolves.toBeTypeOf("number");
   });
 

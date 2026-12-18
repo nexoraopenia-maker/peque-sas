@@ -1,0 +1,1396 @@
+[
+  {
+    "name": "0001_init",
+    "number": 1,
+    "checksum": "dfc45636ca9c1d184cfbb4c34d88b5b7ffec5c7aadfb30577399771ab223e7c6",
+    "statements": 22,
+    "hasRollback": false,
+    "tablesCreated": [
+      "Plan",
+      "Tenant",
+      "User",
+      "Guardian",
+      "Child",
+      "ChildGuardian",
+      "AuditLog",
+      "Product",
+      "StockMovement"
+    ],
+    "indexesCreated": [
+      "Plan_name_key",
+      "User_email_key",
+      "User_tenantId_idx",
+      "Guardian_tenantId_idx",
+      "Guardian_tenantId_id_key",
+      "Child_tenantId_idx",
+      "Child_tenantId_id_key",
+      "ChildGuardian_tenantId_idx",
+      "AuditLog_tenantId_createdAt_idx",
+      "Product_tenantId_idx",
+      "Product_tenantId_id_key",
+      "Product_tenantId_sku_key",
+      "StockMovement_tenantId_productId_createdAt_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Plan": "0001_init",
+      "Tenant": "0001_init",
+      "Child": "0001_init",
+      "Guardian": "0001_init",
+      "User": "0001_init",
+      "Product": "0001_init"
+    },
+    "dependsOnMigrations": [],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Plan",
+      "Tenant",
+      "User",
+      "Guardian",
+      "Child",
+      "ChildGuardian",
+      "AuditLog",
+      "Product",
+      "StockMovement"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0002_playground",
+    "number": 2,
+    "checksum": "7b2d9152006bfd01e7c5d5648aae24166aefa91d253db87e324837118707d5eb",
+    "statements": 9,
+    "hasRollback": false,
+    "tablesCreated": [
+      "PlaygroundRate",
+      "PlaygroundSession"
+    ],
+    "indexesCreated": [
+      "PlaygroundRate_tenantId_idx",
+      "PlaygroundRate_tenantId_id_key",
+      "PlaygroundSession_tenantId_status_idx",
+      "PlaygroundSession_tenantId_checkInAt_idx",
+      "PlaygroundSession_open_child_key",
+      "PlaygroundSession_open_bracelet_key"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Child": "0001_init",
+      "User": "0001_init",
+      "PlaygroundRate": "0002_playground"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "PlaygroundRate",
+      "PlaygroundSession"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0003_playground_safety",
+    "number": 3,
+    "checksum": "d8bcd4075546cfaee55f22b5a8db250b8cd7175125c7dd1c414f32d6b24ba093",
+    "statements": 8,
+    "hasRollback": false,
+    "tablesCreated": [
+      "AuthorizedPickup",
+      "PlaygroundIncident"
+    ],
+    "indexesCreated": [
+      "AuthorizedPickup_tenantId_childId_idx",
+      "AuthorizedPickup_tenantId_id_key",
+      "PlaygroundIncident_tenantId_childId_createdAt_idx",
+      "PlaygroundIncident_tenantId_sessionId_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "PlaygroundSession": "0002_playground",
+      "Tenant": "0001_init",
+      "Child": "0001_init",
+      "User": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0002_playground"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "AuthorizedPickup",
+      "PlaygroundIncident"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0004_daycare",
+    "number": 4,
+    "checksum": "43637c01c7883273e8d48e565bf2c2614759f43b3f9ad7aefe304fc80a139cf8",
+    "statements": 17,
+    "hasRollback": false,
+    "tablesCreated": [
+      "Enrollment",
+      "DaycareAttendance",
+      "DaycareLog",
+      "DaycareIncident",
+      "DaycareNotification",
+      "DaycareProfile"
+    ],
+    "indexesCreated": [
+      "Enrollment_tenantId_status_idx",
+      "Enrollment_tenantId_id_key",
+      "DaycareAttendance_tenantId_date_idx",
+      "DaycareAttendance_tenantId_childId_date_key",
+      "DaycareLog_tenantId_childId_date_idx",
+      "DaycareLog_tenantId_date_idx",
+      "DaycareIncident_tenantId_childId_date_idx",
+      "DaycareNotification_tenantId_childId_createdAt_idx",
+      "DaycareProfile_tenantId_childId_key",
+      "Enrollment_active_child_key",
+      "DaycareLog_open_nap_key"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Child": "0001_init",
+      "Enrollment": "0004_daycare"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Enrollment",
+      "DaycareAttendance",
+      "DaycareLog",
+      "DaycareIncident",
+      "DaycareNotification",
+      "DaycareProfile"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0005_billing",
+    "number": 5,
+    "checksum": "9fe19b507d7d31065ab161bcdaffb496562ee6f0937f776e179d3a00528c7f45",
+    "statements": 28,
+    "hasRollback": false,
+    "tablesCreated": [
+      "CashRegisterSession",
+      "Sale",
+      "SaleItem",
+      "PrepaidPackage",
+      "PrepaidLedger",
+      "DaycareInvoice",
+      "PlaygroundConsumption"
+    ],
+    "indexesCreated": [
+      "CashRegisterSession_tenantId_status_idx",
+      "CashRegisterSession_tenantId_id_key",
+      "Sale_tenantId_cashRegisterSessionId_idx",
+      "Sale_tenantId_createdAt_idx",
+      "Sale_tenantId_id_key",
+      "Sale_tenantId_playgroundSessionId_key",
+      "Sale_tenantId_idempotencyKey_key",
+      "SaleItem_tenantId_saleId_idx",
+      "PrepaidPackage_tenantId_idx",
+      "PrepaidPackage_tenantId_id_key",
+      "PrepaidLedger_tenantId_childId_createdAt_idx",
+      "PrepaidLedger_tenantId_playgroundSessionId_type_key",
+      "DaycareInvoice_tenantId_period_status_idx",
+      "DaycareInvoice_tenantId_enrollmentId_period_key",
+      "PlaygroundConsumption_tenantId_sessionId_idx",
+      "PlaygroundSession_tenantId_id_key",
+      "CashRegisterSession_open_key"
+    ],
+    "triggersCreated": [
+      "PlaygroundConsumption_qty_check",
+      "PrepaidLedger_no_update",
+      "PrepaidLedger_balance_check"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "CashRegisterSession": "0005_billing",
+      "Sale": "0005_billing",
+      "Child": "0001_init",
+      "Enrollment": "0004_daycare",
+      "PlaygroundSession": "0002_playground",
+      "Product": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0002_playground",
+      "0004_daycare"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "CashRegisterSession",
+      "Sale",
+      "SaleItem",
+      "PrepaidPackage",
+      "PrepaidLedger",
+      "DaycareInvoice",
+      "PlaygroundConsumption"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0006_reservations",
+    "number": 6,
+    "checksum": "806cd073aeff77b6e0cd47dc6d627090a494d6fd6e9baabfa6f81ce7298a401d",
+    "statements": 15,
+    "hasRollback": false,
+    "tablesCreated": [
+      "ReservationSpace",
+      "Reservation",
+      "ScheduleBlock",
+      "ReservationChecklistItem"
+    ],
+    "indexesCreated": [
+      "ReservationSpace_tenantId_idx",
+      "ReservationSpace_tenantId_id_key",
+      "Reservation_tenantId_date_idx",
+      "Reservation_tenantId_status_idx",
+      "Reservation_tenantId_id_key",
+      "ScheduleBlock_tenantId_date_idx",
+      "ReservationChecklistItem_tenantId_reservationId_idx",
+      "Reservation_overlap_idx",
+      "Reservation_space_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Sale": "0005_billing",
+      "Tenant": "0001_init",
+      "Reservation": "0006_reservations"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0005_billing"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "ReservationSpace",
+      "Reservation",
+      "ScheduleBlock",
+      "ReservationChecklistItem"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0007_parent_portal",
+    "number": 7,
+    "checksum": "23353a71adf556569fae2e66c357d1a489bbc5725f4dcf301137424e98741204",
+    "statements": 14,
+    "hasRollback": false,
+    "tablesCreated": [
+      "ParentAccessCode",
+      "ParentAuthEvent"
+    ],
+    "indexesCreated": [
+      "Tenant_portalCode_key",
+      "Guardian_tenantId_phoneDigits_idx",
+      "Guardian_tenantId_dni_idx",
+      "ParentAccessCode_tenantId_guardianId_createdAt_idx",
+      "ParentAuthEvent_key_createdAt_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Guardian": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "ParentAccessCode",
+      "ParentAuthEvent"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0008_whatsapp",
+    "number": 8,
+    "checksum": "ce656a2421cb97b86d6b3504a190c2c96e66e9b9200e0fdca5a38921f6bd11a1",
+    "statements": 14,
+    "hasRollback": false,
+    "tablesCreated": [
+      "WhatsAppConfig",
+      "WhatsAppConversation",
+      "WhatsAppMessage",
+      "WhatsAppOrphanStatus"
+    ],
+    "indexesCreated": [
+      "WhatsAppConfig_tenantId_key",
+      "WhatsAppConfig_phoneNumberId_key",
+      "WhatsAppConfig_verifyTokenHash_key",
+      "WhatsAppConversation_tenantId_id_key",
+      "WhatsAppConversation_tenantId_waId_key",
+      "WhatsAppMessage_tenantId_conversationId_createdAt_idx",
+      "WhatsAppMessage_tenantId_purpose_relatedType_relatedId_idx",
+      "WhatsAppMessage_tenantId_waMessageId_key",
+      "WhatsAppOrphanStatus_tenantId_waMessageId_idx",
+      "WhatsAppMessage_notice_once_key"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "WhatsAppConversation": "0008_whatsapp"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "WhatsAppConfig",
+      "WhatsAppConversation",
+      "WhatsAppMessage",
+      "WhatsAppOrphanStatus"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0009_chatbot_inbox",
+    "number": 9,
+    "checksum": "75ec90ecfd22b248477e1e7c85c780cc2b04ec1cfd9031f08f66af6e16c1bfd4",
+    "statements": 26,
+    "hasRollback": false,
+    "tablesCreated": [
+      "BotConfig",
+      "BotFaq",
+      "BotService",
+      "BotUsage",
+      "ConversationNote"
+    ],
+    "indexesCreated": [
+      "WhatsAppConversation_inbox_idx",
+      "BotConfig_tenantId_key",
+      "BotFaq_tenantId_isActive_idx",
+      "BotService_tenantId_isActive_idx",
+      "BotUsage_tenantId_month_idx",
+      "ConversationNote_tenantId_conversationId_createdAt_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "WhatsAppMessage": "0008_whatsapp",
+      "Tenant": "0001_init",
+      "WhatsAppConversation": "0008_whatsapp",
+      "Plan": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0008_whatsapp"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "BotConfig",
+      "BotFaq",
+      "BotService",
+      "BotUsage",
+      "ConversationNote"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0010_bot_handled",
+    "number": 10,
+    "checksum": "69c771a38bc43053e4828f555ffa7732d7199688d8c30e72fc614e137a0d4647",
+    "statements": 3,
+    "hasRollback": false,
+    "tablesCreated": [],
+    "indexesCreated": [
+      "WhatsAppMessage_unhandled_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "WhatsAppMessage": "0008_whatsapp",
+      "WhatsAppConversation": "0008_whatsapp"
+    },
+    "dependsOnMigrations": [
+      "0008_whatsapp"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [],
+    "problems": []
+  },
+  {
+    "name": "0011_marketing_loyalty",
+    "number": 11,
+    "checksum": "0eb27e713bd0d60130993eaea8a02b1e24093fbffbbd3e76861ad0fe5ddb1afc",
+    "statements": 34,
+    "hasRollback": false,
+    "tablesCreated": [
+      "LoyaltyConfig",
+      "LoyaltyLedger",
+      "Coupon",
+      "CouponRedemption",
+      "ConsentEvent",
+      "Campaign",
+      "CampaignRecipient"
+    ],
+    "indexesCreated": [
+      "LoyaltyConfig_tenantId_key",
+      "LoyaltyLedger_tenantId_guardianId_createdAt_idx",
+      "LoyaltyLedger_tenantId_saleId_type_key",
+      "LoyaltyLedger_tenantId_lotId_type_key",
+      "Coupon_tenantId_code_key",
+      "Coupon_tenantId_id_key",
+      "CouponRedemption_tenantId_couponId_guardianId_idx",
+      "CouponRedemption_tenantId_saleId_key",
+      "ConsentEvent_tenantId_guardianId_createdAt_idx",
+      "Campaign_tenantId_status_idx",
+      "Campaign_tenantId_id_key",
+      "CampaignRecipient_tenantId_guardianId_createdAt_idx",
+      "CampaignRecipient_tenantId_campaignId_guardianId_key"
+    ],
+    "triggersCreated": [
+      "LoyaltyLedger_no_update",
+      "LoyaltyLedger_balance_check",
+      "ConsentEvent_no_update"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Guardian": "0001_init",
+      "Coupon": "0011_marketing_loyalty",
+      "Campaign": "0011_marketing_loyalty",
+      "Sale": "0005_billing"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0005_billing"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "LoyaltyConfig",
+      "LoyaltyLedger",
+      "Coupon",
+      "CouponRedemption",
+      "ConsentEvent",
+      "Campaign",
+      "CampaignRecipient"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0012_expenses",
+    "number": 12,
+    "checksum": "aedcda8c6cb09f7aefc531359593adcab626baf0bfbfd4fc91a40e9645d3d1d3",
+    "statements": 6,
+    "hasRollback": false,
+    "tablesCreated": [
+      "Expense"
+    ],
+    "indexesCreated": [
+      "Expense_tenantId_id_key",
+      "Expense_tenantId_idempotencyKey_key",
+      "Expense_tenantId_expenseDate_idx",
+      "Expense_tenantId_cashRegisterSessionId_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "CashRegisterSession": "0005_billing"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0005_billing"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Expense"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0013_sunat",
+    "number": 13,
+    "checksum": "5363e9054d380d1140ab49492c68fab6e3fbb16dca194ed22ae091505be76e14",
+    "statements": 12,
+    "hasRollback": false,
+    "tablesCreated": [
+      "SunatConfig",
+      "SunatSeries",
+      "SunatDocument"
+    ],
+    "indexesCreated": [
+      "SunatConfig_tenantId_key",
+      "SunatSeries_tenantId_serie_key",
+      "SunatDocument_tenantId_id_key",
+      "SunatDocument_tenantId_serie_number_key",
+      "SunatDocument_tenantId_saleId_key",
+      "SunatDocument_tenantId_creditedDocumentId_key",
+      "SunatDocument_tenantId_status_nextAttemptAt_idx",
+      "SunatDocument_tenantId_issueDate_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "SunatConfig",
+      "SunatSeries",
+      "SunatDocument"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0014_superadmin",
+    "number": 14,
+    "checksum": "6abe82cd17e72f1081b91b31edcb039c17266afde572e8fab4c95ea017350463",
+    "statements": 9,
+    "hasRollback": false,
+    "tablesCreated": [],
+    "indexesCreated": [
+      "AuditLog_action_createdAt_idx"
+    ],
+    "triggersCreated": [
+      "User_superadmin_scope_insert",
+      "User_superadmin_scope_update",
+      "User_superadmin_role_immutable",
+      "Tenant_suspension_insert",
+      "Tenant_suspension_update"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "User": "0001_init",
+      "AuditLog": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [],
+    "problems": []
+  },
+  {
+    "name": "0015_billing",
+    "number": 15,
+    "checksum": "7cd7164da2ecf340dfb95dfab3756821e9e47b0f2f0d1acde769b7a92b48b68c",
+    "statements": 11,
+    "hasRollback": false,
+    "tablesCreated": [
+      "Subscription",
+      "SaasInvoice",
+      "PaymentEvent"
+    ],
+    "indexesCreated": [
+      "Subscription_tenantId_key",
+      "SaasInvoice_tenantId_id_key",
+      "SaasInvoice_tenantId_periodStart_key",
+      "SaasInvoice_tenantId_status_idx",
+      "PaymentEvent_provider_eventId_key"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Plan": "0001_init",
+      "Tenant": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Subscription",
+      "SaasInvoice",
+      "PaymentEvent"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0016_login_throttle",
+    "number": 16,
+    "checksum": "eebd14ab1218643a5dd445fcc3ccc1cf543eb2ac9e03c70f9881ba95db18f4f5",
+    "statements": 3,
+    "hasRollback": false,
+    "tablesCreated": [
+      "LoginAttempt"
+    ],
+    "indexesCreated": [
+      "LoginAttempt_key_createdAt_idx",
+      "LoginAttempt_createdAt_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {},
+    "dependsOnMigrations": [],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "LoginAttempt"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0017_onboarding",
+    "number": 17,
+    "checksum": "bd2bb7a65060297eb95ac7a13a581d19addff13be38da2c77c3779b723999e66",
+    "statements": 9,
+    "hasRollback": false,
+    "tablesCreated": [
+      "UserInvite"
+    ],
+    "indexesCreated": [
+      "Tenant_ruc_key",
+      "UserInvite_tokenHash_key",
+      "UserInvite_userId_idx",
+      "UserInvite_tenantId_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "User": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "UserInvite"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0018_playground_extension",
+    "number": 18,
+    "checksum": "147984d9a717946e5b7d75ab269e4807b77d1a9510b6b259a24b5791d21ce21e",
+    "statements": 3,
+    "hasRollback": false,
+    "tablesCreated": [
+      "PlaygroundExtension"
+    ],
+    "indexesCreated": [
+      "PlaygroundExtension_tenantId_idempotencyKey_key",
+      "PlaygroundExtension_tenantId_sessionId_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "PlaygroundSession": "0002_playground",
+      "User": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0002_playground"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "PlaygroundExtension"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0019_modules",
+    "number": 19,
+    "checksum": "d8657b69cec08c7f332b21f2351f7b09a69484dbadffc7444993aed6e7ade525",
+    "statements": 20,
+    "hasRollback": false,
+    "tablesCreated": [],
+    "indexesCreated": [],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Plan": "0001_init",
+      "Tenant": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [],
+    "problems": []
+  },
+  {
+    "name": "0020_impersonation",
+    "number": 20,
+    "checksum": "df0fcb5d4ebbde46e02db5cb92502f387cc5accef46376663ff8fe6a60056749",
+    "statements": 5,
+    "hasRollback": false,
+    "tablesCreated": [
+      "Impersonation",
+      "ImpersonationEvent"
+    ],
+    "indexesCreated": [
+      "Impersonation_tenantId_startedAt_idx",
+      "Impersonation_superAdminId_endedAt_idx",
+      "ImpersonationEvent_impersonationId_at_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "User": "0001_init",
+      "Impersonation": "0020_impersonation"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Impersonation",
+      "ImpersonationEvent"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0021_automations",
+    "number": 21,
+    "checksum": "2d3546e7763946be8e65257d559b9092e24f7dfdcde754d4aa33bcb45c4f3f04",
+    "statements": 5,
+    "hasRollback": false,
+    "tablesCreated": [
+      "AutomationRule",
+      "AutomationRun"
+    ],
+    "indexesCreated": [
+      "AutomationRule_tenantId_ruleKey_key",
+      "AutomationRun_tenantId_ruleKey_targetKey_key",
+      "AutomationRun_createdAt_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "AutomationRule",
+      "AutomationRun"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0022_pickup_incidents",
+    "number": 22,
+    "checksum": "61379b2d06bfbd7ae08caf9548eede0950caf178d9c297755284bf607a2fa104",
+    "statements": 17,
+    "hasRollback": false,
+    "tablesCreated": [
+      "PickupEvent",
+      "AuthorizedPickupValidity",
+      "IncidentDetail",
+      "IncidentRevision",
+      "AutomationRule"
+    ],
+    "indexesCreated": [
+      "PickupEvent_tenantId_childId_createdAt_idx",
+      "PickupEvent_tenantId_createdAt_idx",
+      "AuthorizedPickupValidity_tenantId_authorizedPickupId_key",
+      "IncidentDetail_tenantId_kind_incidentId_key",
+      "IncidentDetail_tenantId_severity_idx",
+      "IncidentRevision_tenantId_kind_incidentId_idx",
+      "AutomationRule_tenantId_ruleKey_key"
+    ],
+    "triggersCreated": [
+      "PickupEvent_no_update",
+      "IncidentRevision_no_update"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "AutomationRule": "0021_automations"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0021_automations"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "PickupEvent",
+      "AuthorizedPickupValidity",
+      "IncidentDetail",
+      "IncidentRevision",
+      "AutomationRule"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0023_events",
+    "number": 23,
+    "checksum": "c2996829c17fd03bd29ac6ef467d1c19d35bde84913b94219f473ef5a38fab01",
+    "statements": 18,
+    "hasRollback": false,
+    "tablesCreated": [
+      "EventPackage",
+      "EventExtra",
+      "ReservationLine",
+      "ReservationStaff",
+      "ReservationKitUse",
+      "Refund"
+    ],
+    "indexesCreated": [
+      "EventPackage_tenantId_name_key",
+      "EventPackage_tenantId_isActive_idx",
+      "EventExtra_tenantId_name_key",
+      "EventExtra_tenantId_isActive_idx",
+      "ReservationLine_tenantId_reservationId_idx",
+      "ReservationStaff_tenantId_reservationId_userId_key",
+      "ReservationKitUse_tenantId_lineId_productId_key",
+      "ReservationKitUse_tenantId_reservationId_idx",
+      "Refund_tenantId_idempotencyKey_key",
+      "Refund_tenantId_reservationId_idx",
+      "Refund_tenantId_createdAt_idx"
+    ],
+    "triggersCreated": [
+      "Refund_no_update"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Reservation": "0006_reservations"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0006_reservations"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "EventPackage",
+      "EventExtra",
+      "ReservationLine",
+      "ReservationStaff",
+      "ReservationKitUse",
+      "Refund"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0024_import_batches",
+    "number": 24,
+    "checksum": "675d238a69acb68cb490cc990e0fa6d6fdc29a4fb88b464a39c0b93c36d1e2b0",
+    "statements": 4,
+    "hasRollback": false,
+    "tablesCreated": [
+      "ImportBatch",
+      "ImportBatchItem"
+    ],
+    "indexesCreated": [
+      "ImportBatch_tenantId_createdAt_idx",
+      "ImportBatchItem_tenantId_batchId_idx"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "ImportBatch": "0024_import_batches"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "ImportBatch",
+      "ImportBatchItem"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0025_time_accounts",
+    "number": 25,
+    "checksum": "46d0aa4ab255d83bc6697ab6c33abac758e2f80200dc2cda740ffc54fdb307f8",
+    "statements": 15,
+    "hasRollback": false,
+    "tablesCreated": [
+      "PlaygroundSettings",
+      "Account",
+      "AccountLine"
+    ],
+    "indexesCreated": [
+      "PlaygroundSettings_tenantId_key",
+      "Account_tenantId_id_key",
+      "Account_tenantId_status_idx",
+      "Account_session_unique",
+      "Account_reservation_unique",
+      "AccountLine_tenantId_idempotencyKey_key",
+      "AccountLine_tenantId_accountId_idx"
+    ],
+    "triggersCreated": [
+      "AccountLine_immutable",
+      "AccountLine_void_once",
+      "AccountLine_open_insert",
+      "AccountLine_open_void",
+      "Account_closed_final"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Account": "0025_time_accounts"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "PlaygroundSettings",
+      "Account",
+      "AccountLine"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0026_ludoteca_v2",
+    "number": 26,
+    "checksum": "d9648799b53509136d754880efc685064ea92d6687b97453ef1cb1e815c0370b",
+    "statements": 21,
+    "hasRollback": true,
+    "tablesCreated": [
+      "PlaygroundOverageRule",
+      "PlaygroundTicketSettings",
+      "PlaygroundTicket",
+      "PlayZone",
+      "PlaySessionZone",
+      "PlayCapacitySettings",
+      "PlayCapacityRule",
+      "PlayCapacityException"
+    ],
+    "indexesCreated": [
+      "PlaygroundOverageRule_tenantId_key",
+      "PlaygroundTicketSettings_tenantId_key",
+      "PlaygroundTicket_tenantId_sessionId_key",
+      "PlaygroundTicket_tenantId_number_key",
+      "PlayZone_tenantId_id_key",
+      "PlayZone_tenantId_name_key",
+      "PlaySessionZone_tenantId_sessionId_key",
+      "PlaySessionZone_tenantId_zoneId_idx",
+      "PlayCapacitySettings_tenantId_key",
+      "PlayCapacityRule_tenantId_idx",
+      "PlayCapacityException_tenantId_createdAt_idx"
+    ],
+    "triggersCreated": [
+      "PlaygroundTicket_immutable",
+      "PlayCapacityException_immutable"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "PlaygroundSession": "0002_playground",
+      "PlayZone": "0026_ludoteca_v2"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0002_playground"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "PlaygroundOverageRule",
+      "PlaygroundTicketSettings",
+      "PlaygroundTicket",
+      "PlayZone",
+      "PlaySessionZone",
+      "PlayCapacitySettings",
+      "PlayCapacityRule",
+      "PlayCapacityException"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0027_catalog_recipes",
+    "number": 27,
+    "checksum": "486aeb91224fb04b6b9d05ce662c45183945b41a66d2fdec5017c393fb07b2fb",
+    "statements": 37,
+    "hasRollback": true,
+    "tablesCreated": [
+      "ProductCategory",
+      "ProductDetail",
+      "ProductPriceChange",
+      "Recipe",
+      "RecipeItem",
+      "StockMovementDetail",
+      "StockConsumption",
+      "Supplier",
+      "Purchase",
+      "PurchaseItem"
+    ],
+    "indexesCreated": [
+      "ProductCategory_tenantId_id_key",
+      "ProductCategory_tenantId_name_key",
+      "ProductDetail_tenantId_productId_key",
+      "ProductDetail_tenantId_categoryId_idx",
+      "ProductPriceChange_tenantId_productId_createdAt_idx",
+      "Recipe_tenantId_id_key",
+      "Recipe_tenantId_productId_key",
+      "RecipeItem_recipeId_ingredientId_key",
+      "RecipeItem_tenantId_ingredientId_idx",
+      "StockMovementDetail_movementId_key",
+      "StockMovementDetail_tenantId_kind_idx",
+      "StockConsumption_source_key",
+      "StockConsumption_tenantId_ingredientId_idx",
+      "Supplier_tenantId_id_key",
+      "Supplier_tenantId_name_key",
+      "Purchase_tenantId_id_key",
+      "Purchase_tenantId_idempotencyKey_key",
+      "Purchase_tenantId_purchasedAt_idx",
+      "PurchaseItem_tenantId_purchaseId_idx",
+      "PurchaseItem_tenantId_productId_idx"
+    ],
+    "triggersCreated": [
+      "ProductPriceChange_immutable",
+      "RecipeItem_not_self",
+      "StockMovementDetail_immutable",
+      "StockConsumption_immutable",
+      "StockConsumption_reverse_once",
+      "Purchase_immutable",
+      "PurchaseItem_immutable"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Product": "0001_init",
+      "ProductCategory": "0027_catalog_recipes",
+      "Recipe": "0027_catalog_recipes",
+      "StockMovement": "0001_init",
+      "Supplier": "0027_catalog_recipes",
+      "Purchase": "0027_catalog_recipes"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "ProductCategory",
+      "ProductDetail",
+      "ProductPriceChange",
+      "Recipe",
+      "RecipeItem",
+      "StockMovementDetail",
+      "StockConsumption",
+      "Supplier",
+      "Purchase",
+      "PurchaseItem"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0028_pos_caja",
+    "number": 28,
+    "checksum": "74b5892b0736afcc259f26e44f0d8b547ca7cd79f9501f1bbeade2f173d3d054",
+    "statements": 48,
+    "hasRollback": true,
+    "tablesCreated": [
+      "PaymentMethodConfig",
+      "SalePayment",
+      "SaleArea",
+      "ProductArea",
+      "CashMovement",
+      "SaleRefund",
+      "DiningTable",
+      "TabInfo",
+      "PosOrder",
+      "PosOrderItem",
+      "PosOrderEvent",
+      "AccountMove"
+    ],
+    "indexesCreated": [
+      "PaymentMethodConfig_tenantId_code_key",
+      "SalePayment_tenantId_saleId_idx",
+      "SaleArea_tenantId_saleId_areaKey_key",
+      "SaleArea_tenantId_areaKey_idx",
+      "ProductArea_tenantId_productId_key",
+      "CashMovement_tenantId_idempotencyKey_key",
+      "CashMovement_tenantId_cashRegisterSessionId_idx",
+      "SaleRefund_tenantId_idempotencyKey_key",
+      "SaleRefund_tenantId_saleId_idx",
+      "SaleRefund_tenantId_createdAt_idx",
+      "DiningTable_tenantId_id_key",
+      "DiningTable_tenantId_name_key",
+      "TabInfo_tenantId_accountId_key",
+      "TabInfo_tenantId_tableId_idx",
+      "PosOrder_tenantId_id_key",
+      "PosOrder_tenantId_number_key",
+      "PosOrder_tenantId_idempotencyKey_key",
+      "PosOrder_tenantId_status_idx",
+      "PosOrder_tenantId_accountId_idx",
+      "PosOrderItem_tenantId_accountLineId_key",
+      "PosOrderItem_tenantId_orderId_idx",
+      "PosOrderEvent_tenantId_orderId_idx",
+      "AccountMove_tenantId_lineId_idx"
+    ],
+    "triggersCreated": [
+      "SalePayment_immutable",
+      "SaleArea_immutable",
+      "CashMovement_immutable",
+      "SaleRefund_immutable",
+      "PosOrderEvent_immutable",
+      "AccountMove_immutable",
+      "PosOrderItem_immutable",
+      "CashMovement_open_insert",
+      "SaleRefund_open_insert",
+      "SaleRefund_limit",
+      "AccountLine_immutable",
+      "AccountLine_move_logged"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Sale": "0005_billing",
+      "Product": "0001_init",
+      "CashRegisterSession": "0005_billing",
+      "User": "0001_init",
+      "Account": "0025_time_accounts",
+      "DiningTable": "0028_pos_caja",
+      "PosOrder": "0028_pos_caja",
+      "AccountLine": "0025_time_accounts"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0005_billing",
+      "0025_time_accounts"
+    ],
+    "touchesExisting": [
+      "DROP TRIGGER AccountLine_immutable (de AccountLine)",
+      "CREATE TRIGGER AccountLine_immutable ON AccountLine",
+      "CREATE TRIGGER AccountLine_move_logged ON AccountLine"
+    ],
+    "tablesLiveAfter": [
+      "PaymentMethodConfig",
+      "SalePayment",
+      "SaleArea",
+      "ProductArea",
+      "CashMovement",
+      "SaleRefund",
+      "DiningTable",
+      "TabInfo",
+      "PosOrder",
+      "PosOrderItem",
+      "PosOrderEvent",
+      "AccountMove"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0029_memberships",
+    "number": 29,
+    "checksum": "efb510daf6bb08364c35d58c30947daae0ddeae7ea4076409a181bc8e3d98e3f",
+    "statements": 26,
+    "hasRollback": true,
+    "tablesCreated": [
+      "MembershipPlan",
+      "Membership",
+      "MembershipChild",
+      "MembershipLedger",
+      "LoyaltyReward",
+      "LoyaltyRewardRedemption",
+      "FrequencyRule"
+    ],
+    "indexesCreated": [
+      "MembershipPlan_tenantId_id_key",
+      "MembershipPlan_tenantId_name_key",
+      "Membership_tenantId_id_key",
+      "Membership_tenantId_status_endsOn_idx",
+      "Membership_tenantId_guardianId_idx",
+      "MembershipChild_tenantId_membershipId_childId_key",
+      "MembershipChild_tenantId_childId_idx",
+      "MembershipLedger_session_once_key",
+      "MembershipLedger_tenantId_membershipId_createdAt_idx",
+      "LoyaltyReward_tenantId_id_key",
+      "LoyaltyReward_tenantId_name_key",
+      "LoyaltyRewardRedemption_tenantId_idempotencyKey_key",
+      "LoyaltyRewardRedemption_tenantId_guardianId_idx",
+      "FrequencyRule_tenantId_name_key"
+    ],
+    "triggersCreated": [
+      "MembershipLedger_immutable",
+      "LoyaltyRewardRedemption_immutable",
+      "Membership_identity_immutable",
+      "Membership_cancel_final",
+      "MembershipChild_max_children"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Guardian": "0001_init",
+      "User": "0001_init",
+      "MembershipPlan": "0029_memberships",
+      "Child": "0001_init",
+      "Membership": "0029_memberships",
+      "LoyaltyReward": "0029_memberships"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "MembershipPlan",
+      "Membership",
+      "MembershipChild",
+      "MembershipLedger",
+      "LoyaltyReward",
+      "LoyaltyRewardRedemption",
+      "FrequencyRule"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0030_workshops",
+    "number": 30,
+    "checksum": "c1eca4e63ebbc5c29478d5c30b53b05757fdc56e573f93e99d5387119f752a27",
+    "statements": 24,
+    "hasRollback": true,
+    "tablesCreated": [
+      "Workshop",
+      "WorkshopSlot",
+      "WorkshopSession",
+      "WorkshopEnrollment",
+      "WorkshopAttendance",
+      "WorkshopProgress"
+    ],
+    "indexesCreated": [
+      "Workshop_tenantId_id_key",
+      "Workshop_tenantId_name_key",
+      "WorkshopSlot_tenantId_workshopId_weekday_startTime_key",
+      "WorkshopSession_tenantId_id_key",
+      "WorkshopSession_tenantId_workshopId_date_startTime_key",
+      "WorkshopSession_tenantId_date_idx",
+      "WorkshopEnrollment_tenantId_id_key",
+      "WorkshopEnrollment_one_open_key",
+      "WorkshopEnrollment_tenantId_childId_idx",
+      "WorkshopEnrollment_tenantId_workshopId_status_idx",
+      "WorkshopAttendance_tenantId_sessionId_childId_key",
+      "WorkshopAttendance_tenantId_childId_idx",
+      "WorkshopProgress_tenantId_childId_createdAt_idx"
+    ],
+    "triggersCreated": [
+      "WorkshopProgress_immutable",
+      "WorkshopEnrollment_identity_immutable",
+      "WorkshopEnrollment_cancel_final",
+      "WorkshopSession_closed_final",
+      "WorkshopAttendance_session_open"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "User": "0001_init",
+      "Workshop": "0030_workshops",
+      "Child": "0001_init",
+      "WorkshopSession": "0030_workshops",
+      "WorkshopEnrollment": "0030_workshops"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "Workshop",
+      "WorkshopSlot",
+      "WorkshopSession",
+      "WorkshopEnrollment",
+      "WorkshopAttendance",
+      "WorkshopProgress"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0031_menu_qr",
+    "number": 31,
+    "checksum": "d0e443c2026eef025598983fda4e8943660272f89bd1b6aa840ad268cfa9fe1b",
+    "statements": 19,
+    "hasRollback": true,
+    "tablesCreated": [
+      "MenuSettings",
+      "MenuProduct",
+      "MenuGroup",
+      "MenuOption",
+      "MenuConflict",
+      "PosOrderItemOption",
+      "AccountLineOption"
+    ],
+    "indexesCreated": [
+      "MenuSettings_tenantId_key",
+      "MenuSettings_slug_key",
+      "MenuProduct_tenantId_productId_key",
+      "MenuGroup_tenantId_id_key",
+      "MenuGroup_tenantId_productId_name_key",
+      "MenuOption_tenantId_id_key",
+      "MenuOption_tenantId_groupId_name_key",
+      "MenuConflict_tenantId_optionAId_optionBId_key",
+      "PosOrderItemOption_tenantId_itemId_idx",
+      "AccountLineOption_tenantId_lineId_productId_key"
+    ],
+    "triggersCreated": [
+      "PosOrderItemOption_immutable",
+      "AccountLineOption_immutable"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Product": "0001_init",
+      "MenuGroup": "0031_menu_qr",
+      "MenuOption": "0031_menu_qr",
+      "PosOrderItem": "0028_pos_caja",
+      "AccountLine": "0025_time_accounts"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0025_time_accounts",
+      "0028_pos_caja"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "MenuSettings",
+      "MenuProduct",
+      "MenuGroup",
+      "MenuOption",
+      "MenuConflict",
+      "PosOrderItemOption",
+      "AccountLineOption"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0032_menu_templates",
+    "number": 32,
+    "checksum": "ae9e9838028afe6557c73076b7003300ce8f30a4ba596db0851eabe17c039800",
+    "statements": 5,
+    "hasRollback": true,
+    "tablesCreated": [
+      "MenuProduct"
+    ],
+    "indexesCreated": [
+      "MenuProduct_tenantId_productId_key"
+    ],
+    "triggersCreated": [],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "Product": "0001_init",
+      "MenuProduct": "0031_menu_qr"
+    },
+    "dependsOnMigrations": [
+      "0001_init",
+      "0031_menu_qr"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "MenuProduct"
+    ],
+    "problems": []
+  },
+  {
+    "name": "0033_security",
+    "number": 33,
+    "checksum": "2665af3ca10f51797c24507d8f1e6ee8d7963d06fe15a8546113dce5885b4857",
+    "statements": 9,
+    "hasRollback": true,
+    "tablesCreated": [
+      "UserPermission",
+      "AuditDiff"
+    ],
+    "indexesCreated": [
+      "UserPermission_tenantId_userId_permission_key",
+      "UserPermission_tenantId_userId_idx",
+      "AuditDiff_tenantId_createdAt_idx",
+      "AuditDiff_tenantId_entity_entityId_idx",
+      "AuditDiff_auditLogId_idx"
+    ],
+    "triggersCreated": [
+      "AuditDiff_immutable",
+      "UserPermission_same_tenant"
+    ],
+    "dependsOn": {
+      "Tenant": "0001_init",
+      "User": "0001_init",
+      "AuditLog": "0001_init"
+    },
+    "dependsOnMigrations": [
+      "0001_init"
+    ],
+    "touchesExisting": [],
+    "tablesLiveAfter": [
+      "UserPermission",
+      "AuditDiff"
+    ],
+    "problems": []
+  }
+]

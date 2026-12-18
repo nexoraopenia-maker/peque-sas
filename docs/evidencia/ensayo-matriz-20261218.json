@@ -1,0 +1,632 @@
+{
+  "startedAt": "2026-12-18T14:59:09.020Z",
+  "from": "0026_ludoteca_v2",
+  "to": "0033_security",
+  "pending": [
+    "0026_ludoteca_v2",
+    "0027_catalog_recipes",
+    "0028_pos_caja",
+    "0029_memberships",
+    "0030_workshops",
+    "0031_menu_qr",
+    "0032_menu_templates",
+    "0033_security"
+  ],
+  "modes": {
+    "FK_OFF": {
+      "mode": "FK_OFF",
+      "perMigration": [
+        {
+          "migration": "0026_ludoteca_v2",
+          "statements": 21,
+          "ms": 4,
+          "newTables": 8,
+          "newTableNames": [
+            "PlayCapacityException",
+            "PlayCapacityRule",
+            "PlayCapacitySettings",
+            "PlaySessionZone",
+            "PlayZone",
+            "PlaygroundOverageRule",
+            "PlaygroundTicket",
+            "PlaygroundTicketSettings"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 21,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0027_catalog_recipes",
+          "statements": 37,
+          "ms": 4,
+          "newTables": 10,
+          "newTableNames": [
+            "ProductCategory",
+            "ProductDetail",
+            "ProductPriceChange",
+            "Purchase",
+            "PurchaseItem",
+            "Recipe",
+            "RecipeItem",
+            "StockConsumption",
+            "StockMovementDetail",
+            "Supplier"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 37,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0028_pos_caja",
+          "statements": 48,
+          "ms": 5,
+          "newTables": 12,
+          "newTableNames": [
+            "AccountMove",
+            "CashMovement",
+            "DiningTable",
+            "PaymentMethodConfig",
+            "PosOrder",
+            "PosOrderEvent",
+            "PosOrderItem",
+            "ProductArea",
+            "SaleArea",
+            "SalePayment",
+            "SaleRefund",
+            "TabInfo"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 46,
+          "objectsRemoved": [],
+          "objectsReplaced": [
+            "trigger:AccountLine_immutable"
+          ],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0029_memberships",
+          "statements": 26,
+          "ms": 5,
+          "newTables": 7,
+          "newTableNames": [
+            "FrequencyRule",
+            "LoyaltyReward",
+            "LoyaltyRewardRedemption",
+            "Membership",
+            "MembershipChild",
+            "MembershipLedger",
+            "MembershipPlan"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 26,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0030_workshops",
+          "statements": 24,
+          "ms": 6,
+          "newTables": 6,
+          "newTableNames": [
+            "Workshop",
+            "WorkshopAttendance",
+            "WorkshopEnrollment",
+            "WorkshopProgress",
+            "WorkshopSession",
+            "WorkshopSlot"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 24,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0031_menu_qr",
+          "statements": 19,
+          "ms": 5,
+          "newTables": 7,
+          "newTableNames": [
+            "AccountLineOption",
+            "MenuConflict",
+            "MenuGroup",
+            "MenuOption",
+            "MenuProduct",
+            "MenuSettings",
+            "PosOrderItemOption"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 19,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0032_menu_templates",
+          "statements": 5,
+          "ms": 11,
+          "newTables": 0,
+          "newTableNames": [],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [
+            "MenuProduct"
+          ],
+          "objectsAdded": 0,
+          "objectsRemoved": [],
+          "objectsReplaced": [
+            "table:MenuProduct"
+          ],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0033_security",
+          "statements": 9,
+          "ms": 4,
+          "newTables": 2,
+          "newTableNames": [
+            "AuditDiff",
+            "UserPermission"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 9,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        }
+      ],
+      "rollbackSteps": [
+        {
+          "migration": "0033_security",
+          "restoredPreviousState": true,
+          "tablesLeft": 127
+        },
+        {
+          "migration": "0032_menu_templates",
+          "restoredPreviousState": true,
+          "tablesLeft": 127
+        },
+        {
+          "migration": "0031_menu_qr",
+          "restoredPreviousState": true,
+          "tablesLeft": 120
+        },
+        {
+          "migration": "0030_workshops",
+          "restoredPreviousState": true,
+          "tablesLeft": 114
+        },
+        {
+          "migration": "0029_memberships",
+          "restoredPreviousState": true,
+          "tablesLeft": 107
+        },
+        {
+          "migration": "0028_pos_caja",
+          "restoredPreviousState": true,
+          "tablesLeft": 95
+        },
+        {
+          "migration": "0027_catalog_recipes",
+          "restoredPreviousState": true,
+          "tablesLeft": 85
+        },
+        {
+          "migration": "0026_ludoteca_v2",
+          "restoredPreviousState": true,
+          "tablesLeft": 77
+        }
+      ],
+      "reapply": {
+        "sameSchemaAsFirstApplication": true,
+        "sameData": true,
+        "integrity": "ok",
+        "fk": 0
+      },
+      "base": {
+        "tables": 77,
+        "rows": 311,
+        "integrity": "ok",
+        "fk": 0,
+        "applied": 25,
+        "objects": 250
+      },
+      "final": {
+        "tables": 129,
+        "objects": 432,
+        "applied": 33,
+        "digest": "d2b46d71be4fb0b8"
+      }
+    },
+    "FK_ON": {
+      "mode": "FK_ON",
+      "perMigration": [
+        {
+          "migration": "0026_ludoteca_v2",
+          "statements": 21,
+          "ms": 4,
+          "newTables": 8,
+          "newTableNames": [
+            "PlayCapacityException",
+            "PlayCapacityRule",
+            "PlayCapacitySettings",
+            "PlaySessionZone",
+            "PlayZone",
+            "PlaygroundOverageRule",
+            "PlaygroundTicket",
+            "PlaygroundTicketSettings"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 21,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0027_catalog_recipes",
+          "statements": 37,
+          "ms": 5,
+          "newTables": 10,
+          "newTableNames": [
+            "ProductCategory",
+            "ProductDetail",
+            "ProductPriceChange",
+            "Purchase",
+            "PurchaseItem",
+            "Recipe",
+            "RecipeItem",
+            "StockConsumption",
+            "StockMovementDetail",
+            "Supplier"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 37,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0028_pos_caja",
+          "statements": 48,
+          "ms": 7,
+          "newTables": 12,
+          "newTableNames": [
+            "AccountMove",
+            "CashMovement",
+            "DiningTable",
+            "PaymentMethodConfig",
+            "PosOrder",
+            "PosOrderEvent",
+            "PosOrderItem",
+            "ProductArea",
+            "SaleArea",
+            "SalePayment",
+            "SaleRefund",
+            "TabInfo"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 46,
+          "objectsRemoved": [],
+          "objectsReplaced": [
+            "trigger:AccountLine_immutable"
+          ],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0029_memberships",
+          "statements": 26,
+          "ms": 7,
+          "newTables": 7,
+          "newTableNames": [
+            "FrequencyRule",
+            "LoyaltyReward",
+            "LoyaltyRewardRedemption",
+            "Membership",
+            "MembershipChild",
+            "MembershipLedger",
+            "MembershipPlan"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 26,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0030_workshops",
+          "statements": 24,
+          "ms": 6,
+          "newTables": 6,
+          "newTableNames": [
+            "Workshop",
+            "WorkshopAttendance",
+            "WorkshopEnrollment",
+            "WorkshopProgress",
+            "WorkshopSession",
+            "WorkshopSlot"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 24,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0031_menu_qr",
+          "statements": 19,
+          "ms": 5,
+          "newTables": 7,
+          "newTableNames": [
+            "AccountLineOption",
+            "MenuConflict",
+            "MenuGroup",
+            "MenuOption",
+            "MenuProduct",
+            "MenuSettings",
+            "PosOrderItemOption"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 19,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0032_menu_templates",
+          "statements": 5,
+          "ms": 11,
+          "newTables": 0,
+          "newTableNames": [],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [
+            "MenuProduct"
+          ],
+          "objectsAdded": 0,
+          "objectsRemoved": [],
+          "objectsReplaced": [
+            "table:MenuProduct"
+          ],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        },
+        {
+          "migration": "0033_security",
+          "statements": 9,
+          "ms": 4,
+          "newTables": 2,
+          "newTableNames": [
+            "AuditDiff",
+            "UserPermission"
+          ],
+          "newRows": 0,
+          "existingTablesWithDataChanges": [],
+          "existingTableDefinitionsChanged": [],
+          "chainTablesRedefined": [],
+          "objectsAdded": 9,
+          "objectsRemoved": [],
+          "objectsReplaced": [],
+          "integrity": "ok",
+          "fk": 0,
+          "failureInjection": {
+            "error": true,
+            "stateRestored": true
+          }
+        }
+      ],
+      "rollbackSteps": [
+        {
+          "migration": "0033_security",
+          "restoredPreviousState": true,
+          "tablesLeft": 127
+        },
+        {
+          "migration": "0032_menu_templates",
+          "restoredPreviousState": true,
+          "tablesLeft": 127
+        },
+        {
+          "migration": "0031_menu_qr",
+          "restoredPreviousState": true,
+          "tablesLeft": 120
+        },
+        {
+          "migration": "0030_workshops",
+          "restoredPreviousState": true,
+          "tablesLeft": 114
+        },
+        {
+          "migration": "0029_memberships",
+          "restoredPreviousState": true,
+          "tablesLeft": 107
+        },
+        {
+          "migration": "0028_pos_caja",
+          "restoredPreviousState": true,
+          "tablesLeft": 95
+        },
+        {
+          "migration": "0027_catalog_recipes",
+          "restoredPreviousState": true,
+          "tablesLeft": 85
+        },
+        {
+          "migration": "0026_ludoteca_v2",
+          "restoredPreviousState": true,
+          "tablesLeft": 77
+        }
+      ],
+      "reapply": {
+        "sameSchemaAsFirstApplication": true,
+        "sameData": true,
+        "integrity": "ok",
+        "fk": 0
+      },
+      "base": {
+        "tables": 77,
+        "rows": 311,
+        "integrity": "ok",
+        "fk": 0,
+        "applied": 25,
+        "objects": 250
+      },
+      "final": {
+        "tables": 129,
+        "objects": 432,
+        "applied": 33,
+        "digest": "d2b46d71be4fb0b8"
+      }
+    }
+  },
+  "chainFailure": {
+    "failedAt": "0030_workshops",
+    "exitCode": 1,
+    "appliedBeforeFailure": [
+      "0026_ludoteca_v2",
+      "0027_catalog_recipes",
+      "0028_pos_caja",
+      "0029_memberships"
+    ],
+    "notApplied": [
+      "0030_workshops",
+      "0031_menu_qr",
+      "0032_menu_templates",
+      "0033_security"
+    ],
+    "consistent": true,
+    "resumedOk": true
+  },
+  "seeded": [
+    "WhatsAppConfig",
+    "ParentAccessCode",
+    "ParentAuthEvent",
+    "LoginAttempt"
+  ],
+  "unseeded": [
+    "SunatConfig",
+    "PaymentEvent",
+    "UserInvite"
+  ],
+  "finishedAt": "2026-12-18T14:59:11.639Z",
+  "failures": 0
+}
