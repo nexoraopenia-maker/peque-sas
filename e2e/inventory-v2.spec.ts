@@ -110,6 +110,7 @@ test("receta: costo y margen calculados, y al vender se descuentan los ingredien
   await pos.getByLabel("Producto", { exact: true }).selectOption({ label: options.find((o) => o.includes("Waffle E2E"))! });
   await pos.getByLabel("Cantidad").fill("2");
   await pos.getByRole("button", { name: "Cobrar" }).click();
+  await page.waitForURL(/\/cash-register\/sales\//);                                       // la venta ya se guardó (la acción redirige a su ficha) ANTES de cambiar de página
   await page.goto("/products");
   await expect(row(page, "Masa E2E")).toContainText("2880 g");
   await expect(row(page, "Topping E2E")).toContainText("460 g");
