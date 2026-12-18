@@ -20,7 +20,7 @@ describe("propuesta de endurecimiento de la 0028 — suite de aplicación sobre 
       for (const m of readdirSync("prisma/migrations", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) await c.batch(split(readFileSync(`prisma/migrations/${m}/migration.sql`, "utf8")).map((s) => ({ sql: s })), "write");
       await c.batch(split(readFileSync("docs/propuestas/0028_endurecimiento_AccountLine_move_logged.sql", "utf8")).map((s) => ({ sql: s })), "write");
       c.close();
-      const env = { ...process.env, RUN_REMOTE_TESTS: "1", HARDENED_0028: "1", TURSO_DATABASE_URL: url, AUTH_SECRET: "x".repeat(40), APP_URL: "http://localhost:3100", CRON_SECRET: "c".repeat(32) };
+      const env: NodeJS.ProcessEnv = { ...process.env, RUN_REMOTE_TESTS: "1", HARDENED_0028: "1", TURSO_DATABASE_URL: url, AUTH_SECRET: "x".repeat(40), APP_URL: "http://localhost:3100", CRON_SECRET: "c".repeat(32) };
       delete env.TURSO_AUTH_TOKEN;
       const r = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "tests/remote.account-moves.test.ts", "--no-file-parallelism"], { env, encoding: "utf8", timeout: 220_000 });
       const out = `${r.stdout}\n${r.stderr}`.replace(/\x1b\[[0-9;]*m/g, "");

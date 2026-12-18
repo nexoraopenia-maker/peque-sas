@@ -34,7 +34,7 @@ function tree(name: string, edit?: (dir: string) => void) {
   edit?.(dir); return dir;
 }
 function run(cwd: string, script: string, args: string[], url: string, extra: Record<string, string> = {}) {
-  const env = { ...process.env, TURSO_DATABASE_URL: url, ...extra }; delete env.TURSO_AUTH_TOKEN; delete env.CONFIRM_PRODUCTION_MIGRATION; delete env.CONFIRM_PRODUCTION_ROLLBACK;
+  const env: NodeJS.ProcessEnv = { ...process.env, TURSO_DATABASE_URL: url, ...extra }; delete env.TURSO_AUTH_TOKEN; delete env.CONFIRM_PRODUCTION_MIGRATION; delete env.CONFIRM_PRODUCTION_ROLLBACK;
   Object.assign(env, extra);
   const r = spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd, env, encoding: "utf8", timeout: 120_000 });
   return { code: r.status, out: `${r.stdout}\n${r.stderr}` };

@@ -51,7 +51,7 @@ Las pruebas de concurrencia corren sobre SQLite local y sobre el servidor libSQL
 | `prisma/migrations/0028_pos_caja/migration.sql` (**sin cambios**, también en el manifiesto aprobado) | `74b5892b0736afcc259f26e44f0d8b547ca7cd79f9501f1bbeade2f173d3d054` |
 | Disparador `AccountLine_move_logged` **aprobado** (texto en `sqlite_master` tras aplicar la 0028) | `4409a1605991d6cd7932af3772e5f6490aaaff6c5890f80f4acabe8894b7ca94` |
 | Disparador `AccountLine_move_logged` **propuesto** (tras aplicar la propuesta) | `b49fe73d90ed1b0c51224f8aa26396c909e9f7212e5cb82b5b11333b34519945` |
-| Archivo de la propuesta | `e782a89ec92525f771a99b15d85239ede5b42a1392fb2eecb6bc8a84dee3ff8f` |
+| Archivo de la propuesta | `e5124eb0033cc2233cb4a3bd1b8eac0b1fac5e148338dcbd9eba5028111ad67f` |
 **Diferencias (exactamente dos, repetidas en origen y destino; todo lo demás es idéntico, comprobado por prueba):**
 | Comprobación | Aprobada | Propuesta |
 |---|---|---|
