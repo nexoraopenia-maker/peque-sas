@@ -7,10 +7,10 @@ import { CORE_PERMISSIONS, PERMISSION_MODULE, ROLE_PERMISSIONS, hasPermission, t
 import { featureEnabled } from "@/lib/plans/pure";
 
 describe("registro de módulos", () => {
-  it("hay 16 módulos, claves únicas y todos los que pidió el producto", () => {
-    expect(MODULES).toHaveLength(16);
-    expect(new Set(MODULE_KEYS).size).toBe(16);
-    for (const k of ["PLAYGROUND", "DAYCARE", "SUBSCRIPTIONS", "RESERVATIONS", "INVENTORY", "EXPENSES", "SUNAT", "MARKETING", "WHATSAPP", "PARENT_PORTAL", "TEACHER_BOARD", "STAFF", "REPORTS", "AUTOMATIONS", "POS", "MEMBERSHIPS"]) expect(isModuleKey(k)).toBe(true);
+  it("hay 17 módulos, claves únicas y todos los que pidió el producto", () => {
+    expect(MODULES).toHaveLength(17);
+    expect(new Set(MODULE_KEYS).size).toBe(17);
+    for (const k of ["PLAYGROUND", "DAYCARE", "SUBSCRIPTIONS", "RESERVATIONS", "INVENTORY", "EXPENSES", "SUNAT", "MARKETING", "WHATSAPP", "PARENT_PORTAL", "TEACHER_BOARD", "STAFF", "REPORTS", "AUTOMATIONS", "POS", "MEMBERSHIPS", "WORKSHOPS"]) expect(isModuleKey(k)).toBe(true);
   });
   it("las dependencias apuntan a módulos que existen y no forman ciclos", () => {
     for (const m of MODULES) for (const r of m.requires) { expect(isModuleKey(r)).toBe(true); expect(requiresOf(r)).not.toContain(m.key); }

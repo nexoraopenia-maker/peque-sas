@@ -13,4 +13,5 @@ export const EXPECTED_MIGRATIONS = [
   "0027_catalog_recipes",
   "0028_pos_caja",
   "0029_memberships",
+  "0030_workshops",
 ] as const;

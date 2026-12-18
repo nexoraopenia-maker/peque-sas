@@ -23,7 +23,7 @@ import { VoucherFields } from "@/components/dashboard/voucher-fields";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
-const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta de productos", RESERVATION_PAYMENT: "Pago de reserva" } as const;
+const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta de productos", RESERVATION_PAYMENT: "Pago de reserva", WORKSHOP: "Inscripción a taller" } as const;
 
 // Comprobante interno (no es un comprobante electrónico SUNAT). El comprobante electrónico, si existe, se muestra debajo.
 export default async function SalePage({ params, searchParams }: { params: Promise<{ saleId: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {

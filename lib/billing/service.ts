@@ -123,10 +123,10 @@ export async function closeCashSession(tenantId: string, userId: string, declare
 }
 
 // ---------- Venta (núcleo) ----------
-export type ItemInput = { kind: "COUPON_DISCOUNT" | "POINTS_DISCOUNT" | "RESERVATION_PAYMENT" | "BASE_RATE" | "EXTRA_MINUTES" | "PREPAID_CREDIT" | "PRODUCT" | "PREPAID_PACKAGE" | "MONTHLY_FEE"; description: string; quantity: number; unitPriceCents: number; totalCents: number; productId?: string };
+export type ItemInput = { kind: "COUPON_DISCOUNT" | "POINTS_DISCOUNT" | "RESERVATION_PAYMENT" | "BASE_RATE" | "EXTRA_MINUTES" | "PREPAID_CREDIT" | "PRODUCT" | "PREPAID_PACKAGE" | "MONTHLY_FEE" | "WORKSHOP_ENROLLMENT"; description: string; quantity: number; unitPriceCents: number; totalCents: number; productId?: string };
 
 async function insertSale(tx: Tx, p: {
-  tenantId: string; userId: string; kind: "PLAYGROUND" | "PREPAID_PACKAGE" | "DAYCARE_FEE" | "POS" | "RESERVATION_PAYMENT"; split: Split; items: ItemInput[];
+  tenantId: string; userId: string; kind: "PLAYGROUND" | "PREPAID_PACKAGE" | "DAYCARE_FEE" | "POS" | "RESERVATION_PAYMENT" | "WORKSHOP"; split: Split; items: ItemInput[];
   childId?: string; reservationId?: string; playgroundSessionId?: string; idempotencyKey?: string; notes?: string;
   promo?: { discountCents: number; couponId: string | null; pointsRedeemed: number; pointsEarned: number; loyaltyGuardianId: string | null };
 }): Promise<string> {
@@ -157,7 +157,7 @@ async function insertSale(tx: Tx, p: {
  * transacción del llamador: si algo falla, se revierte la venta completa.
  */
 async function createSaleWithPromos(tx: Tx, p: {
-  tenantId: string; userId: string; kind: "PLAYGROUND" | "PREPAID_PACKAGE" | "DAYCARE_FEE" | "POS" | "RESERVATION_PAYMENT"; items: ItemInput[]; pay: Payment;
+  tenantId: string; userId: string; kind: "PLAYGROUND" | "PREPAID_PACKAGE" | "DAYCARE_FEE" | "POS" | "RESERVATION_PAYMENT" | "WORKSHOP"; items: ItemInput[]; pay: Payment;
   childId?: string; reservationId?: string; playgroundSessionId?: string; idempotencyKey?: string; promo?: PromoInput; preferredGuardianId?: string | null; now?: Date;
 }): Promise<{ saleId: string; totalCents: number }> {
   const now = p.now ?? new Date();

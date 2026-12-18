@@ -5,7 +5,7 @@ import { formatMargin, GRANULARITY_LABEL } from "./pure";
 import type { Report } from "./service";
 import { CATEGORY_LABEL, SOURCE_LABEL, type ExpenseCategory, type ExpenseSource } from "@/lib/expenses/pure";
 
-const KIND_LABEL: Record<string, string> = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta de productos", RESERVATION_PAYMENT: "Reservas" };
+const KIND_LABEL: Record<string, string> = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta de productos", RESERVATION_PAYMENT: "Reservas", WORKSHOP: "Talleres" };
 const M = centsToDecimal;
 
 export type ExpenseRow = { expenseDate: string; category: ExpenseCategory; source: ExpenseSource; description: string; supplier: string | null; reference: string | null; amountCents: number; voidedAt: Date | null };

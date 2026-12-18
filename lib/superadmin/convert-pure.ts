@@ -15,7 +15,7 @@ export const isDemoStaff = (u: { email: string; role: string }) => u.role !== "O
  * y no está aquí, la prueba falla (así no se rompe la conversión sin darse cuenta).
  */
 export const PURGE_COVERAGE: Record<string, string[]> = {
-  Child: ["MembershipChild", "ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
+  Child: ["WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress", "MembershipChild", "ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
   Guardian: ["Membership", "LoyaltyRewardRedemption", "ChildGuardian", "ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"],
   Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem", "ProductArea", "PosOrderItem"],
   StockMovement: ["StockMovementDetail"],
@@ -25,10 +25,13 @@ export const PURGE_COVERAGE: Record<string, string[]> = {
   Enrollment: ["DaycareAttendance", "DaycareInvoice"],
   Reservation: ["ReservationChecklistItem", "ReservationLine", "ReservationStaff", "ReservationKitUse"],
   Membership: ["MembershipChild", "MembershipLedger"],
+  Workshop: ["WorkshopSlot", "WorkshopSession", "WorkshopEnrollment", "WorkshopProgress"],
+  WorkshopSession: ["WorkshopAttendance"],
+  WorkshopEnrollment: ["WorkshopAttendance"],
   Sale: ["SaleItem", "SalePayment", "SaleArea", "SaleRefund"],
 };
 export type PurgeCounts = { families: number; children: number; products: number; staff: number; activity: number };
 
 /** Tablas con clave foránea hacia User que `convertDemoToReal` revisa antes de borrar un usuario de ejemplo (una prueba la compara con el esquema). AuditLog se anula sola (SET NULL). */
-export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation", "CashMovement", "SaleRefund", "Membership", "MembershipLedger", "LoyaltyRewardRedemption"];
+export const USER_REF_TABLES = ["StockMovement", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "PlaygroundExtension", "UserInvite", "Impersonation", "CashMovement", "SaleRefund", "Membership", "MembershipLedger", "LoyaltyRewardRedemption", "Workshop", "WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress"];
 export const USER_REF_IGNORED = ["AuditLog"];

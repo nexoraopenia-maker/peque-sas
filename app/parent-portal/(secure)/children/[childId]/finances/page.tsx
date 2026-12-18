@@ -7,7 +7,7 @@ import { limaDate } from "@/lib/utils/date";
 export const dynamic = "force-dynamic";
 const dt = (d: Date) => d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" });
 const LEDGER = { PURCHASE: "Compra", CONSUME: "Consumo", ADJUST: "Ajuste" } as const;
-const SALE = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Compra", RESERVATION_PAYMENT: "Reserva" } as const;
+const SALE = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Compra", RESERVATION_PAYMENT: "Reserva", WORKSHOP: "Taller" } as const;
 const INV = { PENDING: "Pendiente", PAID: "Pagada", VOID: "Anulada" } as const;
 
 export default async function FinancesPage({ params }: { params: Promise<{ childId: string }> }) {

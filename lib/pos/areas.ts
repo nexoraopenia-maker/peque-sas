@@ -20,6 +20,7 @@ export function areaOfItem(item: AreaItem, saleKind: string, productArea: Readon
     case "PREPAID_PACKAGE": return "MEMBRESIAS";
     case "RESERVATION_PAYMENT": return "CUMPLEANOS";
     case "MONTHLY_FEE": return "GUARDERIA";
+    case "WORKSHOP_ENROLLMENT": return "TALLERES";
     case "COUPON_DISCOUNT": case "POINTS_DISCOUNT": return null;
     default:
       if (item.productId) return productArea.get(item.productId) ?? posArea;

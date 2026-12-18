@@ -135,3 +135,7 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - **V2-4 (rama `v2-4-membresias`, migración 0029):** planes configurables, venta con medios de pago configurables (o pago pendiente), saldos de visitas/horas/crédito aplicados en el cobro de ludoteca sin descontar dos veces, renovación, cancelación y ajustes con historial inmutable, niños compartidos, recompensas canjeables con puntos, beneficios por frecuencia y clientes frecuentes. Detalle y límites en `docs/MEMBRESIAS_FIDELIZACION.md`.
 - **Pruebas:** 635 unitarias, 340 de integración y 109 de navegador.
 - **Pendiente:** autorización expresa para aplicar 0026–0029 en producción (con respaldo verificado) y publicar.
+
+## V2-5: talleres educativos (implementada y probada; migración 0030 NO aplicada en producción)
+- **V2-5 (rama `v2-5-talleres`, migración 0030):** talleres con edad, cupos, horarios y precio; sesiones del calendario (generación sin duplicar); inscripciones con cobro por medios configurables (área Talleres), lista de espera y promoción; asistencia, actividades, observaciones y seguimiento del progreso; historial por niño; docente con alcance propio. Detalle y límites en `docs/TALLERES.md`.
+- **Pendiente:** autorización expresa para aplicar 0026–0030 en producción (con respaldo verificado y ensayo de las 0029–0030) y publicar.

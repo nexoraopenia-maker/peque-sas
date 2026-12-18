@@ -25,7 +25,7 @@ import { Field } from "@/components/ui/field";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
-const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta", RESERVATION_PAYMENT: "Reserva" } as const;
+const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta", RESERVATION_PAYMENT: "Reserva", WORKSHOP: "Taller" } as const;
 
 export default async function CashRegisterPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
   const { user, tenantId } = await requirePermission("cash:use");

@@ -60,6 +60,7 @@ enum SaleKind {
   PREPAID_PACKAGE
   DAYCARE_FEE
   POS
+  WORKSHOP
 }
 
 enum SaleItemKind {
@@ -72,6 +73,7 @@ enum SaleItemKind {
   PRODUCT
   PREPAID_PACKAGE
   MONTHLY_FEE
+  WORKSHOP_ENROLLMENT
 }
 
 enum PrepaidLedgerType {
@@ -331,6 +333,12 @@ model Tenant {
   loyaltyRewards         LoyaltyReward[]
   loyaltyRewardRedemptions LoyaltyRewardRedemption[]
   frequencyRules         FrequencyRule[]
+  workshops              Workshop[]
+  workshopSlots          WorkshopSlot[]
+  workshopSessions       WorkshopSession[]
+  workshopEnrollments    WorkshopEnrollment[]
+  workshopAttendance     WorkshopAttendance[]
+  workshopProgress       WorkshopProgress[]
 }
 
 model User {
@@ -2635,4 +2643,122 @@ model FrequencyRule {
   updatedAt       DateTime @updatedAt
 
   @@unique([tenantId, name])
+}
+
+// ===== V2-5 (migración 0030): talleres educativos y didácticos =====
+model Workshop {
+  id                String   @id @default(cuid())
+  tenantId          String
+  tenant            Tenant   @relation(fields: [tenantId], references: [id])
+  name              String
+  description       String?
+  category          String   @default("OTRO")
+  minAgeMonths      Int?
+  maxAgeMonths      Int?
+  objectives        String?
+  responsibleName   String?
+  responsibleUserId String?
+  capacity          Int      @default(10)
+  durationMinutes   Int      @default(60)
+  priceCents        Int      @default(0)
+  dropInPriceCents  Int?
+  materials         String?
+  status            String   @default("ACTIVE")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model WorkshopSlot {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  workshopId String
+  weekday    Int
+  startTime  String
+  createdAt  DateTime @default(now())
+
+  @@unique([tenantId, workshopId, weekday, startTime])
+}
+
+model WorkshopSession {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  workshopId      String
+  date            String
+  startTime       String
+  endTime         String
+  capacity        Int
+  status          String    @default("SCHEDULED")
+  responsibleName String?
+  activities      String?
+  notes           String?
+  cancelReason    String?
+  completedAt     DateTime?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, workshopId, date, startTime])
+  @@index([tenantId, date])
+}
+
+model WorkshopEnrollment {
+  id           String    @id @default(cuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+  workshopId   String
+  childId      String
+  guardianId   String?
+  status       String    @default("ACTIVE")
+  priceCents   Int       @default(0)
+  saleId       String?
+  payStatus    String    @default("PENDING")
+  enrolledAt   DateTime  @default(now())
+  cancelledAt  DateTime?
+  cancelReason String?
+  createdById  String
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([tenantId, id])
+  @@index([tenantId, childId])
+  @@index([tenantId, workshopId, status])
+}
+
+model WorkshopAttendance {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  sessionId    String
+  childId      String
+  enrollmentId String?
+  status       String   @default("PRESENT")
+  saleId       String?
+  note         String?
+  recordedById String
+  recordedAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, sessionId, childId])
+  @@index([tenantId, childId])
+}
+
+model WorkshopProgress {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  workshopId       String
+  childId          String
+  sessionId        String?
+  rating           Int?
+  note             String
+  visibleToParents Boolean  @default(false)
+  createdById      String
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId, childId, createdAt])
 }

@@ -61,6 +61,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
     ["PickupEvent", `"recordedById" = ?`], ["ReservationStaff", `"userId" = ?`], ["Refund", `"createdById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
     ["CashMovement", `"createdById" = ? OR "authorizedById" = ?`], ["SaleRefund", `"createdById" = ? OR "authorizedById" = ?`],
     ["Membership", `"createdById" = ?`], ["MembershipLedger", `"createdById" = ?`], ["LoyaltyRewardRedemption", `"createdById" = ?`],
+    ["Workshop", `"responsibleUserId" = ?`], ["WorkshopEnrollment", `"createdById" = ?`], ["WorkshopAttendance", `"recordedById" = ?`], ["WorkshopProgress", `"createdById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;
@@ -145,6 +146,10 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
       await tx.membershipChild.deleteMany({ where: { tenantId: tid, OR: [{ membershipId: { in: memberships } }, { childId: kids }] } });
       await tx.membership.deleteMany({ where: { tenantId: tid, id: { in: memberships } } });
       await tx.loyaltyRewardRedemption.deleteMany({ where: { tenantId: tid, guardianId: gs } });
+    }
+    // V2-5 (migración 0030, puede no estar aplicada): inscripciones, asistencia y progreso de los menores de ejemplo
+    if (await tableExists("Workshop", tx as never)) {
+      for (const m of ["workshopProgress", "workshopAttendance", "workshopEnrollment"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, childId: kids } });
     }
     for (const m of ["daycareLog", "daycareIncident", "daycareNotification", "daycareProfile", "playgroundIncident", "authorizedPickup", "prepaidLedger"] as const) n(await (tx[m] as unknown as { deleteMany: (a: object) => Promise<{ count: number }> }).deleteMany({ where: { tenantId: tid, childId: kids } }));
     // 2) apoderados: lo que cuelga de ellos

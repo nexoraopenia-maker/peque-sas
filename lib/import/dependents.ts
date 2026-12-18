@@ -20,10 +20,13 @@ export const CHILD_DEPENDENTS: Dependent[] = [
   { delegate: "sale", label: "ventas", column: "childId" },
   { delegate: "reservation", label: "reservas", column: "childId" },
   { delegate: "daycareInvoice", label: "mensualidades", column: "childId" },
-  { delegate: "membershipChild", label: "membresías", column: "childId" },                // tabla de la migración 0029 (ver LATE_TABLES)
+  { delegate: "membershipChild", label: "membresías", column: "childId" },
+  { delegate: "workshopEnrollment", label: "inscripciones a talleres", column: "childId" },     // tablas de la migración 0030 (ver LATE_TABLES)
+  { delegate: "workshopAttendance", label: "asistencias a talleres", column: "childId" },
+  { delegate: "workshopProgress", label: "notas de progreso de talleres", column: "childId" },                // tabla de la migración 0029 (ver LATE_TABLES)
 ];
 export const CHILD_OPTIONAL_DEPENDENTS: Dependent[] = [{ delegate: "pickupEvent", label: "retiros registrados", column: "childId" }];   // tabla de la migración 0022
-export const CHILD_FK_TABLES = ["PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger", "MembershipChild"];
+export const CHILD_FK_TABLES = ["PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger", "MembershipChild", "WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress"];
 
 export const GUARDIAN_DEPENDENTS: Dependent[] = [
   { delegate: "parentAccessCode", label: "códigos de acceso al portal", column: "guardianId" },
@@ -35,5 +38,5 @@ export const GUARDIAN_DEPENDENTS: Dependent[] = [
 ];
 export const GUARDIAN_FK_TABLES = ["ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient", "Membership", "LoyaltyRewardRedemption"];
 /** Delegados de tablas de migraciones posteriores: se consultan solo si la tabla existe (antes de migrar no hay nada que revisar). */
-export const LATE_TABLES: Record<string, string> = { membershipChild: "MembershipChild", membership: "Membership", loyaltyRewardRedemption: "LoyaltyRewardRedemption" };
+export const LATE_TABLES: Record<string, string> = { workshopEnrollment: "WorkshopEnrollment", workshopAttendance: "WorkshopAttendance", workshopProgress: "WorkshopProgress", membershipChild: "MembershipChild", membership: "Membership", loyaltyRewardRedemption: "LoyaltyRewardRedemption" };
 // ChildGuardian apunta a ambos y se trata aparte (los vínculos del propio lote se borran con él; uno añadido después bloquea)

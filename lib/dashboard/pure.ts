@@ -3,7 +3,7 @@ import { hasPermission, type Permission, type Role } from "@/lib/rbac/permission
 
 // Lógica pura del dashboard (sin BD): qué ve cada rol, límites de día en hora de Lima y cumpleaños próximos.
 
-export type WidgetKey = "playgroundPresent" | "playgroundEnding" | "occupancy" | "daycarePresent" | "revenue" | "cash" | "reservations" | "events" | "birthdays" | "overdue" | "stock" | "memberships";
+export type WidgetKey = "playgroundPresent" | "playgroundEnding" | "occupancy" | "daycarePresent" | "revenue" | "cash" | "reservations" | "events" | "birthdays" | "overdue" | "stock" | "memberships" | "workshops";
 export type QuickAction = { href: string; label: string; hint: string; accent: "playground" | "daycare" | "reservations" | "cash" | "clients" };
 
 const WIDGETS: { key: WidgetKey; perm: Permission; module?: ModuleKey }[] = [
@@ -19,6 +19,7 @@ const WIDGETS: { key: WidgetKey; perm: Permission; module?: ModuleKey }[] = [
   { key: "overdue", perm: "cash:use", module: "SUBSCRIPTIONS" },
   { key: "stock", perm: "inventory:manage", module: "INVENTORY" },
   { key: "memberships", perm: "memberships:sell", module: "MEMBERSHIPS" },
+  { key: "workshops", perm: "workshops:run", module: "WORKSHOPS" },
 ];
 const ACTIONS: (QuickAction & { perm: Permission; module?: ModuleKey })[] = [
   { href: "/playground", label: "Registrar ingreso", hint: "Entrada a ludoteca", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },

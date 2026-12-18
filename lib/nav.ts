@@ -7,7 +7,7 @@ import type { Feature } from "@/lib/plans/pure";
  * al navegador solo llegan los enlaces permitidos. Ocultar un enlace NO es la protección: cada ruta y acción sigue autorizando en servidor.
  */
 export type NavGroupKey = "operacion" | "finanzas" | "clientes" | "configuracion";
-export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables" | "membership";
+export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables" | "membership" | "workshop";
 export type NavAccent = "playground" | "daycare" | "reservations" | "cash" | "clients" | "settings";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; /** basta con UNO de estos módulos (p. ej. Incidencias: ludoteca o guardería) */ anyModule?: ModuleKey[]; feature?: Feature };
@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/playground/accounts", label: "Cuentas", icon: "receipts", group: "operacion", accent: "playground", perm: "cash:use", module: "PLAYGROUND" },
   { href: "/pos", label: "Cafetería y mesas", icon: "pos", group: "operacion", accent: "cash", perm: "pos:use", module: "POS" },
   { href: "/kitchen", label: "Cocina", icon: "kitchen", group: "operacion", accent: "cash", perm: "kitchen:use", module: "POS" },
+  { href: "/workshops", label: "Talleres", icon: "workshop", group: "operacion", accent: "daycare", perm: "workshops:run", module: "WORKSHOPS" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
   { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "TEACHER_BOARD" },
   { href: "/incidents", label: "Incidencias y retiros", icon: "incidents", group: "operacion", accent: "daycare", perm: "incidents:view", anyModule: ["PLAYGROUND", "DAYCARE"] },
