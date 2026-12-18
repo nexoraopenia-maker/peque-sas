@@ -40,12 +40,11 @@ dev)
   NAME="peques-dev-compat-$STAMP"
   say "Base de DESARROLLO nueva: $NAME"
   run "$T" db create "$NAME" --wait
+  [ "$DRY" = 0 ] && trap 'echo "== Destruir la base de desarrollo $NAME (también si algo falló) =="; "$T" db destroy "$NAME" --yes >/dev/null 2>&1 && echo "✓ destruida"; rm -rf "${TMP:?}"' EXIT
   if [ "$DRY" = 0 ]; then
     { echo "TURSO_DATABASE_URL=$("$T" db show "$NAME" --url)"; echo "TURSO_AUTH_TOKEN=$("$T" db tokens create "$NAME" -e 1d)"; } > "$TMP/dev.env"; chmod 600 "$TMP/dev.env"
   fi
   run scripts/turso-dev-rehearsal.sh "$TMP/dev.env" --with-suites
-  say "Destruir la base de desarrollo"
-  run "$T" db destroy "$NAME" --yes
   ;;
 pitr)
   NAME="peques-pitr-$STAMP"
@@ -71,12 +70,11 @@ respaldo)
     BKPASS="$(security find-generic-password -a "$USER" -s "$KEY" -w)" openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BKPASS -in "$BK" | tar -xf - -C "$TMP"
   else printf '   [simulacro] descifrar %s con la clave del Llavero en un directorio temporal privado\n' "$BK"; fi
   run "$T" db create "$NAME" --from-dump "$TMP/20261218T144437Z/backup.sql" --wait
+  [ "$DRY" = 0 ] && trap 'echo "== Destruir la base restaurada $NAME (contiene datos reales) =="; "$T" db destroy "$NAME" --yes >/dev/null 2>&1 && echo "✓ destruida"; rm -rf "${TMP:?}"' EXIT
   if [ "$DRY" = 0 ]; then
     export TOK_BK="$("$T" db tokens create "$NAME" -r -e 1d)"
     node scripts/db-compare.mjs --a="file:$TMP/20261218T144437Z/backup.db" --b="$("$T" db show "$NAME" --url)" --b-token-env=TOK_BK
   fi
-  say "Destruir la base restaurada (contiene datos reales) y borrar el texto en claro"
-  run "$T" db destroy "$NAME" --yes
   ;;
 *) echo "Paso desconocido: $STEP"; exit 1;;
 esac

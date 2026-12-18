@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { fingerprintAll, readSchemaObjects, schemaDigest } from "./backup-lib.mjs";
+import { schemaDigest, snapshotAll } from "./backup-lib.mjs";
 
 const [url, ...rest] = process.argv.slice(2);
 const opt = (k) => (rest.find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3);
@@ -44,12 +44,9 @@ async function applyMig(cl, name, { inject = false } = {}) {
   return st.length;
 }
 async function state(cl) {
-  const tx = await cl.transaction("read");
-  const objs = await readSchemaObjects(tx); const fp = await fingerprintAll(tx); delete fp["_app_migrations"];
-  const applied = (await tx.execute("SELECT name FROM _app_migrations ORDER BY name")).rows.map((r) => String(r.name));
-  const integrity = String((await tx.execute("PRAGMA integrity_check")).rows[0][0]); const fk = (await tx.execute("PRAGMA foreign_key_check")).rows.length;
-  tx.close();
-  return { objs, digest: schemaDigest(objs), fp, applied, tables: Object.keys(fp).sort(), integrity, fk };
+  // UN solo lote de lectura (2 peticiones): Turso caduca los flujos HTTP de transacciones largas (≈250 lecturas seguidas con latencia real → HTTP 404)
+  const x = await snapshotAll(cl); delete x.fp["_app_migrations"];
+  return { objs: x.objs, digest: x.digest, fp: x.fp, applied: x.applied, tables: Object.keys(x.fp).sort(), integrity: x.integrity, fk: x.fk };
 }
 const dataDiff = (a, b, only) => (only ?? Object.keys(a.fp)).filter((t) => !b.fp[t] || a.fp[t].rows !== b.fp[t].rows || a.fp[t].sha256 !== b.fp[t].sha256);
 const equal = (a, b) => a.digest === b.digest && a.applied.join() === b.applied.join() && a.tables.join() === b.tables.join() && !dataDiff(a, b).length && !dataDiff(b, a).length;
