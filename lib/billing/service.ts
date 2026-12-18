@@ -20,6 +20,9 @@ import { legacyLines, resolvePayment, type PayLine, type PayLineInput } from "@/
 import { recordSaleDetail } from "@/lib/pos/sale-extras";
 import { movementsNet } from "@/lib/pos/drawer";
 import type { AreaKey } from "@/lib/pos/areas";
+import { applicableMembership, consumeMembershipTx, frequencyBenefit, membershipsReady } from "@/lib/memberships/service";
+import { planCoverage, planDiscount } from "@/lib/memberships/pure";
+import { limaDate } from "@/lib/utils/date";
 
 
 /**
@@ -194,9 +197,9 @@ async function resolvePay(tx: Tx, tenantId: string, total: number, pay: Payment)
   return { split, lines: legacyLines(split) };
 }
 
-async function creditPrepaid(tx: Tx, p: { tenantId: string; userId: string; childId: string; minutes: number; type: "PURCHASE" | "CONSUME"; packageId?: string; saleId?: string; playgroundSessionId?: string }) {
+async function creditPrepaid(tx: Tx, p: { tenantId: string; userId: string; childId: string; minutes: number; type: "PURCHASE" | "CONSUME" | "ADJUST"; packageId?: string; saleId?: string; playgroundSessionId?: string }) {
   if (!Number.isSafeInteger(p.minutes) || p.minutes <= 0) throw new BillingError("Minutos inválidos");
-  const delta = p.type === "PURCHASE" ? p.minutes : -p.minutes;
+  const delta = p.type === "CONSUME" ? -p.minutes : p.minutes;
   // Actualización condicional: nunca deja saldo negativo ni siquiera con operaciones simultáneas (además hay CHECK en BD)
   const n = await tx.$executeRaw`UPDATE "Child" SET "prepaidMinutes" = "prepaidMinutes" + ${delta}
     WHERE "id" = ${p.childId} AND "tenantId" = ${p.tenantId} AND "prepaidMinutes" + ${delta} >= 0`;
@@ -212,6 +215,11 @@ async function creditPrepaid(tx: Tx, p: { tenantId: string; userId: string; chil
   }
   return child.prepaidMinutes;
 }
+
+/** Crea una venta con cupones, puntos, reparto por áreas y pagos dentro de la transacción del llamador (membresías, canjes y demás cobros nuevos). */
+export const createSaleInTx = (tx: Tx, p: Parameters<typeof createSaleWithPromos>[1]) => createSaleWithPromos(tx, p);
+/** Suma minutos prepago a un menor (recompensas y ajustes), con su registro en el libro de la cuponera. */
+export const grantPrepaidMinutes = (tx: Tx, p: { tenantId: string; userId: string; childId: string; minutes: number }) => creditPrepaid(tx, { ...p, type: "ADJUST" });
 
 // ---------- Cuponeras ----------
 export async function sellPrepaidPackage(i: { tenantId: string; userId: string; childId: string; packageId: string; pay: Payment; idempotencyKey: string }) {
@@ -311,6 +319,9 @@ export type PlaygroundQuote = {
   items: ItemInput[]; totalCents: number; prepaidMinutesUsed: number; prepaidBalance: number; extraMinutes: number;
   /** cuenta de consumo de la sesión (migración 0025) y lo que aporta al total; null si aún no tiene cargos */
   accountId?: string | null; accountCents?: number; graceMinutes?: number;
+  /** V2-4: membresía aplicada a este cobro (qué se descuenta de ella al cobrar) y beneficio por frecuencia; null si no hay */
+  membership?: { id: string; name: string; coveredMinutes: number; visitsUsed: number; minutesUsed: number; creditUsedCents: number; discountPercent: number } | null;
+  frequencyRule?: string | null;
 };
 
 async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
@@ -327,19 +338,36 @@ async function quote(tx: Tx, tenantId: string, sessionId: string, now: Date) {
   const perBlock = rule.mode === "PER_BLOCK";
   const extra = over.minutes;
   // Por minuto, la cuponera cubre también los minutos excedidos (como siempre). Por bloque, el excedente se cobra aparte: la cuponera cubre solo el tiempo contratado.
-  const t = settleTime({ contractedMinutes: session.contractedMinutes, extraMinutes: perBlock ? 0 : extra, basePriceCents: session.basePriceCents, extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
+  // V2-4: la membresía vigente del niño cubre primero parte o todo el bloque contratado (el saldo prepago cubre después lo que reste)
+  const memOn = await membershipsReady(tx as never);
+  const mem = memOn ? await applicableMembership(tx, tenantId, session.childId, limaDate(now)) : null;
+  const cov = mem ? planCoverage({ contractedMinutes: session.contractedMinutes, basePriceCents: session.basePriceCents, visitsLeft: mem.visitsLeft, minutesLeft: mem.minutesLeft, minutesPerVisit: mem.minutesPerVisit }) : null;
+  const t = settleTime({ contractedMinutes: session.contractedMinutes - (cov?.coveredMinutes ?? 0), extraMinutes: perBlock ? 0 : extra, basePriceCents: session.basePriceCents - (cov?.baseCoveredCents ?? 0), extraMinuteCents: session.extraMinuteCents, prepaidBalance: child.prepaidMinutes });
   const extended = await extendedMinutesFor(tenantId, sessionId, tx as never);   // tolera que la migración 0018 aún no esté aplicada
-  const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: t.baseCents, totalCents: t.baseCents }];
+  const items: ItemInput[] = [{ kind: "BASE_RATE", description: baseRateDescription(session.contractedMinutes, extended), quantity: 1, unitPriceCents: cov ? session.basePriceCents : t.baseCents, totalCents: cov ? session.basePriceCents : t.baseCents }];
   if (over.units > 0) items.push(perBlock
     ? { kind: "EXTRA_MINUTES", description: over.description, quantity: over.units, unitPriceCents: over.unitCents, totalCents: over.totalCents }
     : { kind: "EXTRA_MINUTES", description: over.description, quantity: over.units, unitPriceCents: session.extraMinuteCents, totalCents: t.extraCents });
+  if (mem && cov && cov.coveredMinutes > 0) items.push({ kind: "PREPAID_CREDIT", description: `Membresía «${mem.planName}»: ${cov.coveredMinutes} min cubiertos`, quantity: cov.coveredMinutes, unitPriceCents: 0, totalCents: -cov.baseCoveredCents });
   if (t.prepaidCreditCents > 0) items.push({ kind: "PREPAID_CREDIT", description: `Cuponera: ${t.prepaidMinutesUsed} min`, quantity: t.prepaidMinutesUsed, unitPriceCents: 0, totalCents: -t.prepaidCreditCents });
   for (const c of consumptions) items.push({ kind: "PRODUCT", description: name.get(c.productId) ?? "Producto", quantity: c.quantity, unitPriceCents: c.unitPriceCents, totalCents: c.quantity * c.unitPriceCents, productId: c.productId });
   // Cuenta de consumo de la sesión (0025): sus cargos vigentes y cobrables se suman al detalle
   const acct = (await tableExists("Account", tx as never)) ? await sessionChargeItems(tx, tenantId, sessionId) : null;
   if (acct) items.push(...acct.items);
+  // V2-4: descuento de la membresía o por frecuencia (el mayor, sin sumarse) sobre lo que aún se debe de tiempo y productos, y crédito de la membresía para productos
+  const freq = memOn ? await frequencyBenefit(tx, tenantId, session.childId, now) : null;
+  const pct = Math.max(mem?.discountPercent ?? 0, freq?.discountPercent ?? 0);
+  let credit = 0;
+  if (memOn && (pct > 0 || (mem?.creditLeftCents ?? 0) > 0)) {
+    const productsCents = items.filter((x) => x.kind === "PRODUCT").reduce((n, x) => n + x.totalCents, 0);
+    const d = planDiscount({ discountPercent: pct, creditLeftCents: mem?.creditLeftCents ?? null, timeDueCents: t.timeDueCents, productsCents });
+    const label = (mem?.discountPercent ?? 0) >= (freq?.discountPercent ?? 0) && mem ? `Membresía «${mem.planName}»` : `Beneficio por frecuencia «${freq?.name}»`;
+    if (d.discountCents > 0) items.push({ kind: "COUPON_DISCOUNT", description: `${label}: ${pct} % de descuento`, quantity: 1, unitPriceCents: 0, totalCents: -d.discountCents });
+    if (d.creditUsedCents > 0 && mem) { credit = d.creditUsedCents; items.push({ kind: "COUPON_DISCOUNT", description: `Membresía «${mem.planName}»: crédito para productos`, quantity: 1, unitPriceCents: 0, totalCents: -credit }); }
+  }
   const totalCents = items.reduce((n, x) => n + x.totalCents, 0);
-  return { session, child, quote: { items, totalCents, prepaidMinutesUsed: t.prepaidMinutesUsed, prepaidBalance: child.prepaidMinutes, extraMinutes: extra, accountId: acct?.accountId ?? null, accountCents: acct?.totalCents ?? 0, graceMinutes: settings.graceMinutes } satisfies PlaygroundQuote };
+  const membership = mem && ((cov?.coveredMinutes ?? 0) > 0 || pct > 0 || credit > 0) ? { id: mem.id, name: mem.planName, coveredMinutes: cov?.coveredMinutes ?? 0, visitsUsed: cov?.visitsUsed ?? 0, minutesUsed: cov?.minutesUsed ?? 0, creditUsedCents: credit, discountPercent: pct } : null;
+  return { session, child, quote: { items, totalCents, prepaidMinutesUsed: t.prepaidMinutesUsed, prepaidBalance: child.prepaidMinutes, extraMinutes: extra, accountId: acct?.accountId ?? null, accountCents: acct?.totalCents ?? 0, graceMinutes: settings.graceMinutes, membership, frequencyRule: pct > 0 && !(mem && mem.discountPercent >= (freq?.discountPercent ?? 0)) ? freq?.name ?? null : null } satisfies PlaygroundQuote };
 }
 
 /** Cotización de solo lectura (para mostrar el desglose antes de cobrar). */
@@ -363,6 +391,9 @@ export async function checkoutPlayground(i: {
     if (q.prepaidMinutesUsed > 0) {
       await creditPrepaid(tx, { tenantId: i.tenantId, userId: i.userId, childId: session.childId, minutes: q.prepaidMinutesUsed, type: "CONSUME", saleId, playgroundSessionId: session.id });
     }
+    // V2-4: lo que usó esta visita sale de la membresía (una sola vez por sesión, sin saldos negativos), en la misma transacción del cobro
+    if (q.membership) await consumeMembershipTx(tx, { tenantId: i.tenantId, userId: i.userId, membershipId: q.membership.id, childId: session.childId, sessionId: session.id, saleId, visits: q.membership.visitsUsed, minutes: q.membership.minutesUsed, creditCents: q.membership.creditUsedCents,
+      note: `Visita: ${q.membership.coveredMinutes} min cubiertos${q.membership.discountPercent ? `, ${q.membership.discountPercent} % de descuento` : ""}${q.membership.creditUsedCents ? `, crédito S/ ${(q.membership.creditUsedCents / 100).toFixed(2)}` : ""}` });
     const r = await tx.playgroundSession.updateMany({
       where: { id: session.id, tenantId: i.tenantId, status: "OPEN" },
       data: { status: "CLOSED", checkOutAt: now, amountCents: totalCents, pickedUpBy: i.pickup.name, pickupKind: i.pickup.kind, pickupRefId: i.pickup.refId, checkedOutById: i.userId },

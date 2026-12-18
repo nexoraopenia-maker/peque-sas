@@ -7,7 +7,7 @@ import type { Feature } from "@/lib/plans/pure";
  * al navegador solo llegan los enlaces permitidos. Ocultar un enlace NO es la protección: cada ruta y acción sigue autorizando en servidor.
  */
 export type NavGroupKey = "operacion" | "finanzas" | "clientes" | "configuracion";
-export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables";
+export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables" | "membership";
 export type NavAccent = "playground" | "daycare" | "reservations" | "cash" | "clients" | "settings";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; /** basta con UNO de estos módulos (p. ej. Incidencias: ludoteca o guardería) */ anyModule?: ModuleKey[]; feature?: Feature };
@@ -35,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/reports", label: "Reportes", icon: "reports", group: "finanzas", accent: "cash", perm: "reports:view", feature: "REPORTS" },
   { href: "/reports/invoices", label: "Comprobantes", icon: "receipts", group: "finanzas", accent: "cash", perm: "sunat:manage" },
   { href: "/families", label: "Familias", icon: "families", group: "clientes", accent: "clients", perm: "families:read" },
+  { href: "/memberships", label: "Membresías", icon: "membership", group: "clientes", accent: "clients", perm: "memberships:sell", module: "MEMBERSHIPS" },
   { href: "/marketing", label: "Marketing", icon: "marketing", group: "clientes", accent: "clients", perm: "coupons:view" },
   { href: "/whatsapp/inbox", label: "Bandeja WhatsApp", icon: "inbox", group: "clientes", accent: "clients", perm: "whatsapp:use", feature: "WHATSAPP" },
   { href: "/settings/whatsapp", label: "WhatsApp", icon: "whatsapp", group: "configuracion", accent: "settings", perm: "whatsapp:configure", feature: "WHATSAPP" },

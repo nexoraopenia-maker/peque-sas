@@ -324,6 +324,13 @@ model Tenant {
   posOrderItems          PosOrderItem[]
   posOrderEvents         PosOrderEvent[]
   accountMoves           AccountMove[]
+  membershipPlans        MembershipPlan[]
+  memberships            Membership[]
+  membershipChildren     MembershipChild[]
+  membershipLedger       MembershipLedger[]
+  loyaltyRewards         LoyaltyReward[]
+  loyaltyRewardRedemptions LoyaltyRewardRedemption[]
+  frequencyRules         FrequencyRule[]
 }
 
 model User {
@@ -2476,4 +2483,156 @@ model AccountMove {
   createdAt     DateTime @default(now())
 
   @@index([tenantId, lineId])
+}
+
+// ===== V2-4 (migración 0029): membresías, paquetes y fidelización =====
+model MembershipPlan {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  tenant             Tenant   @relation(fields: [tenantId], references: [id])
+  name               String
+  kind               String   @default("CUSTOM")
+  priceCents         Int
+  durationDays       Int?
+  visitsIncluded     Int?
+  minutesIncluded    Int?
+  minutesPerVisit    Int?
+  productCreditCents Int?
+  discountPercent    Int      @default(0)
+  maxChildren        Int      @default(1)
+  shareable          Boolean  @default(false)
+  weekdays           String?
+  benefits           String?
+  restrictions       String?
+  renewable          Boolean  @default(true)
+  isActive           Boolean  @default(true)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+/// Membresía vendida: copia de las condiciones del plan + saldos (NULL = sin límite en ese concepto).
+model Membership {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  planId          String
+  planName        String
+  planKind        String
+  guardianId      String?
+  status          String    @default("ACTIVE")
+  startsOn        String
+  endsOn          String?
+  visitsLeft      Int?
+  minutesLeft     Int?
+  creditLeftCents Int?
+  minutesPerVisit Int?
+  discountPercent Int       @default(0)
+  weekdays        String?
+  shareable       Boolean   @default(false)
+  maxChildren     Int       @default(1)
+  priceCents      Int
+  saleId          String?
+  renewedFromId   String?
+  autoRenew       Boolean   @default(false)
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, endsOn])
+  @@index([tenantId, guardianId])
+}
+
+model MembershipChild {
+  id           String   @id @default(cuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  membershipId String
+  childId      String
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, membershipId, childId])
+  @@index([tenantId, childId])
+}
+
+/// Libro INMUTABLE de la membresía. Una sesión descuenta una sola vez (único tenant+membresía+sesión+tipo).
+model MembershipLedger {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  tenant              Tenant   @relation(fields: [tenantId], references: [id])
+  membershipId        String
+  type                String
+  visitsDelta         Int      @default(0)
+  minutesDelta        Int      @default(0)
+  creditDelta         Int      @default(0)
+  visitsAfter         Int?
+  minutesAfter        Int?
+  creditAfter         Int?
+  childId             String?
+  playgroundSessionId String?
+  saleId              String?
+  note                String?
+  createdById         String
+  createdAt           DateTime @default(now())
+
+  @@unique([tenantId, membershipId, playgroundSessionId, type], map: "MembershipLedger_session_once_key")
+  @@index([tenantId, membershipId, createdAt])
+}
+
+model LoyaltyReward {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  name        String
+  description String?
+  pointsCost  Int
+  kind        String
+  value       Int
+  validDays   Int      @default(30)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model LoyaltyRewardRedemption {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  rewardId       String
+  rewardName     String
+  guardianId     String
+  childId        String?
+  pointsSpent    Int
+  resultKind     String
+  resultRef      String
+  idempotencyKey String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, guardianId])
+}
+
+model FrequencyRule {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  name            String
+  visitsRequired  Int
+  windowDays      Int
+  discountPercent Int
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, name])
 }

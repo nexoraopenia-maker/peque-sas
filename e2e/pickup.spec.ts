@@ -86,7 +86,7 @@ test("ludoteca: con los últimos dígitos correctos se entrega, se cobra y la bi
   const row = page.getByTestId("pickup-log").getByRole("row").filter({ hasText: "Luis Retiro" }).filter({ hasText: "Entregado" });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Tía Rosa (persona autorizada)"); await expect(row).toContainText("DNI verificado");
-  await expect(page.content()).resolves.not.toContain("8901");
+  await expect(page.locator("body")).not.toContainText("8901");                   // el texto visible (el HTML incluye nombres de archivos de desarrollo con letras y números al azar)
 });
 
 test("«Retiro no autorizado»: el personal registra el intento y el menor sigue en el centro", async ({ page }) => {

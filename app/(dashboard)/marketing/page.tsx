@@ -9,6 +9,7 @@ export default async function MarketingPage() {
   const cards = [
     { href: "/marketing/coupons", title: "Cupones", text: "Descuentos por porcentaje o monto fijo con vigencia y límites.", show: true },
     { href: "/marketing/loyalty", title: "Puntos de fidelización", text: "Configuración del programa, saldos y movimientos por apoderado.", show: true },
+    { href: "/marketing/rewards", title: "Recompensas y frecuencia", text: "Canje de puntos por minutos o cupones, beneficios por frecuencia y clientes frecuentes.", show: true },
     { href: "/marketing/campaigns", title: "Campañas por WhatsApp", text: "Segmentos con plantillas oficiales de Meta, solo a quienes dieron su consentimiento.", show: hasPermission(user.role, "marketing:manage") },
   ];
   return (

@@ -29,6 +29,7 @@ import { PaymentFields } from "@/components/dashboard/payment-fields";
 import { DenyPickupForm, PickupVerifyFields } from "@/components/dashboard/pickup-fields";
 import { expiredIds } from "@/lib/safety/validity";
 import { limaDate } from "@/lib/utils/date";
+import { activeMembershipsFor } from "@/lib/memberships/service";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
@@ -78,6 +79,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   const nq = norm(q);
   const sessions = nq ? ordered.filter((x) => [x.braceletCode, tickets.has(x.id) ? ticketCode(tickets.get(x.id)!) : "", zoneNames.get(x.id) ?? "", x.child.fullName, ...x.child.guardians.map((g) => g.guardian.fullName), ...x.child.authorizedPickups.map((a) => a.fullName)].some((t) => norm(t).includes(nq))) : ordered;
   const accounts = await sessionAccounts(tenantId, sessions.map((x) => x.id));
+  const memberships = tenantHasModule(mu.tenant?.modules, "MEMBERSHIPS") ? await activeMembershipsFor(tenantId, sessions.map((x) => x.childId)) : new Map();
   // personas autorizadas con la vigencia vencida no se ofrecen (el servidor también las rechaza)
   const expired = await expiredIds(tenantId, sessions.flatMap((x) => x.child.authorizedPickups.map((a) => a.id)), limaDate());
   const quotes = new Map<string, PlaygroundQuote>(
@@ -117,7 +119,8 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{s.child.fullName} <span className="text-xs text-muted-foreground">#{s.braceletCode}</span>
                   {tickets.has(s.id) && <> <Link href={`/playground/tickets/${s.id}`} className="text-xs underline" data-testid="ticket-code">{ticketCode(tickets.get(s.id)!)}</Link></>}
-                  {zoneNames.get(s.id) && <> <Badge tone="info">{zoneNames.get(s.id)}</Badge></>}</p>
+                  {zoneNames.get(s.id) && <> <Badge tone="info">{zoneNames.get(s.id)}</Badge></>}
+                  {memberships.get(s.childId) && <> <Link href={`/memberships/${memberships.get(s.childId)!.id}`} data-testid="membership-chip"><Badge tone="success">Membresía: {memberships.get(s.childId)!.name}</Badge></Link></>}</p>
                 <SessionClock item={stateTimeline(s, timeSettings)} checkInAt={s.checkInAt.getTime()} serverNow={now.getTime()} />
               </div>
               <p className="text-sm text-muted-foreground">

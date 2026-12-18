@@ -60,6 +60,7 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
     ["PlaygroundIncident", `"reportedById" = ?`], ["PlaygroundExtension", `"createdById" = ?`], ["UserInvite", `"userId" = ?`], ["Impersonation", `"targetUserId" = ?`],
     ["PickupEvent", `"recordedById" = ?`], ["ReservationStaff", `"userId" = ?`], ["Refund", `"createdById" = ?`], ["IncidentRevision", `"editedById" = ?`], ["IncidentDetail", `"parentNotifiedById" = ? OR "updatedById" = ?`],
     ["CashMovement", `"createdById" = ? OR "authorizedById" = ?`], ["SaleRefund", `"createdById" = ? OR "authorizedById" = ?`],
+    ["Membership", `"createdById" = ?`], ["MembershipLedger", `"createdById" = ?`], ["LoyaltyRewardRedemption", `"createdById" = ?`],
   ];
   for (const [table, cond] of checks) {
     if (!(await tableExists(table, tx as never))) continue;
@@ -135,6 +136,15 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
         await tx.incidentRevision.deleteMany({ where: { tenantId: tid, kind, incidentId: { in: incidents[kind] } } });
         await tx.incidentDetail.deleteMany({ where: { tenantId: tid, kind, incidentId: { in: incidents[kind] } } });
       }
+    }
+    // V2-4 (migración 0029, puede no estar aplicada): membresías de los menores o apoderados de ejemplo, su historial y los canjes de recompensas
+    if (await tableExists("Membership", tx as never)) {
+      const links = await tx.membershipChild.findMany({ where: { tenantId: tid, childId: kids }, select: { membershipId: true } });
+      const memberships = [...new Set([...links.map((l) => l.membershipId), ...(await tx.membership.findMany({ where: { tenantId: tid, guardianId: gs }, select: { id: true } })).map((x) => x.id)])];
+      await tx.membershipLedger.deleteMany({ where: { tenantId: tid, OR: [{ membershipId: { in: memberships } }, { childId: kids }] } });
+      await tx.membershipChild.deleteMany({ where: { tenantId: tid, OR: [{ membershipId: { in: memberships } }, { childId: kids }] } });
+      await tx.membership.deleteMany({ where: { tenantId: tid, id: { in: memberships } } });
+      await tx.loyaltyRewardRedemption.deleteMany({ where: { tenantId: tid, guardianId: gs } });
     }
     for (const m of ["daycareLog", "daycareIncident", "daycareNotification", "daycareProfile", "playgroundIncident", "authorizedPickup", "prepaidLedger"] as const) n(await (tx[m] as unknown as { deleteMany: (a: object) => Promise<{ count: number }> }).deleteMany({ where: { tenantId: tid, childId: kids } }));
     // 2) apoderados: lo que cuelga de ellos

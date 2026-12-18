@@ -73,6 +73,7 @@ export default async function DashboardPage() {
         )}
         {d.reservations && <StatCard label="Reservas de hoy" accent="reservations" icon={<CalendarDays />} href="/reservations" value={d.reservations.total} hint={d.reservations.total === 0 ? "Sin reservas hoy" : "Pendientes y confirmadas"} />}
         {d.overdue && <StatCard label="Mensualidades vencidas" accent="daycare" icon={<CalendarClock />} href="/subscriptions" value={d.overdue.count} hint={d.overdue.count > 0 ? `${formatSoles(d.overdue.totalCents)} por cobrar` : "Todo al día"} tone={d.overdue.count > 0 ? "danger" : undefined} />}
+        {d.memberships && <StatCard label="Membresías por vencer" accent="clients" icon={<Package />} href="/memberships?f=EXPIRING" value={d.memberships.expiring} hint={`${d.memberships.active} activas · ${d.memberships.pending} con pago pendiente`} tone={d.memberships.expiring > 0 ? "warning" : undefined} />}
         {d.stock && <StatCard label="Stock bajo" accent="clients" icon={<Package />} href="/products" value={d.stock.low} hint={d.stock.low > 0 ? "Productos por reponer" : "Inventario en orden"} tone={d.stock.low > 0 ? "warning" : undefined} />}
       </section>
 

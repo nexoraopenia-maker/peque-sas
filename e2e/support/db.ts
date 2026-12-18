@@ -301,3 +301,26 @@ export async function resetLudotecaV2(tag: string) {
   for (const st of stmts) await c.execute(st);
   c.close();
 }
+
+/**
+ * V2-4: una familia en «Eventos» (apoderada con DNI 40999111 y dos hijos vinculados que pueden recoger) para vender membresías, y una sesión abierta del hijo mayor
+ * (50 min dentro de una hora contratada) para ver el cobro con la membresía aplicada.
+ */
+export async function seedMembershipScenario(tag: string) {
+  const c = client(), at = now();
+  const one = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; return r ? String(r.id) : null; };
+  const tenantId = (await one(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Eventos`]))!, owner = (await one(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-ev@example.test`]))!;
+  if (await one(`SELECT "id" FROM "Guardian" WHERE "tenantId" = ? AND "dni" = ?`, [tenantId, "40999111"])) { c.close(); return; }
+  const rate = (await one(`SELECT "id" FROM "PlaygroundRate" WHERE "tenantId" = ? LIMIT 1`, [tenantId]))!;
+  const g = randomUUID(), k1 = randomUUID(), k2 = randomUUID();
+  await c.batch([
+    { sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","dni","phone","phoneDigits","loyaltyPoints","updatedAt") VALUES (?,?,?,?,?,?,?,?)`, args: [g, tenantId, "Familia Membresía E2E", "40999111", "987654321", "987654321", 300, at] },
+    { sql: `INSERT INTO "LoyaltyLedger" ("id","tenantId","guardianId","type","points","balanceAfter","note","createdAt") VALUES (?,?,?,'EARN',300,300,'Puntos de la siembra E2E',?)`, args: [randomUUID(), tenantId, g, at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [k1, tenantId, "Hijo Mem E2E", at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [k2, tenantId, "Hija Mem E2E", at] },
+    { sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,1)`, args: [tenantId, k1, g, "Madre"] },
+    { sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,1)`, args: [tenantId, k2, g, "Madre"] },
+    { sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,'M1','OPEN',?,60,2000,50,?)`, args: [randomUUID(), tenantId, k1, rate, new Date(Date.now() - 50 * 60_000).toISOString(), owner] },
+  ], "write");
+  c.close();
+}

@@ -28,6 +28,7 @@ export type Permission =
   | "reports:view"
   | "sunat:issue" | "sunat:manage"
   | "pos:use" | "pos:manage" | "pos:authorize" | "kitchen:use"
+  | "memberships:sell" | "memberships:manage"
   | "cash:authorize";
 
 const R = (...p: Permission[]) => new Set<Permission>(p);
@@ -37,12 +38,12 @@ export const ROLE_PERMISSIONS: Record<Role, Set<Permission>> = {
   SUPERADMIN: R(),
   OWNER: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
     "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "whatsapp:configure", "automations:manage", "settings:manage", "settings:limited", "users:manage", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage",
-    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize"),
+    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize", "memberships:sell", "memberships:manage"),
   ADMIN: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write", "refunds:manage",
     "playground:use", "playground:extend", "capacity:override", "teacherboard:use", "whatsapp:use", "settings:limited", "inventory:manage", "daycare:manage", "daycare:attendance", "coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure", "expenses:record", "expenses:manage", "reports:view", "sunat:issue", "sunat:manage",
-    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize"),
+    "pos:use", "pos:manage", "pos:authorize", "kitchen:use", "cash:authorize", "memberships:sell", "memberships:manage"),
   RECEPTION: R("dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "reservations:read", "reservations:write",
-    "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue", "pos:use", "kitchen:use"),
+    "playground:use", "playground:extend", "whatsapp:use", "daycare:manage", "daycare:attendance", "coupons:view", "expenses:record", "sunat:issue", "pos:use", "kitchen:use", "memberships:sell"),
   TEACHER: R("dashboard:view", "incidents:view", "families:read", "reservations:read", "teacherboard:use", "playground:use", "daycare:attendance"),
 };
 
@@ -67,6 +68,7 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "reports:view": "REPORTS",
   "sunat:issue": "SUNAT", "sunat:manage": "SUNAT",
   "pos:use": "POS", "pos:manage": "POS", "pos:authorize": "POS", "kitchen:use": "POS",
+  "memberships:sell": "MEMBERSHIPS", "memberships:manage": "MEMBERSHIPS",
 };
 /** Permisos del núcleo: no dependen de ningún módulo (lista explícita para que una prueba detecte permisos nuevos sin clasificar). */
 export const CORE_PERMISSIONS: Permission[] = ["dashboard:view", "incidents:view", "families:read", "families:write", "cash:use", "cash:authorize", "settings:manage", "settings:limited"];

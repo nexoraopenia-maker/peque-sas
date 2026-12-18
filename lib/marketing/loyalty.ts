@@ -70,6 +70,13 @@ export async function redeemPoints(tx: Tx, p: { tenantId: string; guardianId: st
   if (!(await move(tx, { tenantId: p.tenantId, guardianId: p.guardianId, type: "REDEEM", delta: -p.points, saleId: p.saleId, note: "Canje en caja", userId: p.userId, now: p.now }))) throw new BillingError("Puntos insuficientes (el saldo cambió)");
 }
 
+/** Gasta puntos en una recompensa (fuera de una venta): vence primero lo vencido y exige saldo suficiente. */
+export async function spendPoints(tx: Tx, p: { tenantId: string; guardianId: string; points: number; note: string; userId: string; now: Date }) {
+  if (!Number.isSafeInteger(p.points) || p.points <= 0) throw new BillingError("Puntos inválidos");
+  await expireDue(tx, p.tenantId, p.guardianId, p.now);
+  if (!(await move(tx, { tenantId: p.tenantId, guardianId: p.guardianId, type: "REDEEM", delta: -p.points, note: p.note.slice(0, 200), userId: p.userId, now: p.now }))) throw new BillingError("Puntos insuficientes para esta recompensa");
+}
+
 /** Saldo para la interfaz: disponible (sin vencidos), por vencer en 30 días y movimientos recientes. */
 export async function loyaltyBalance(tenantId: string, guardianId: string, now = new Date()) {
   const [g, entries] = await Promise.all([

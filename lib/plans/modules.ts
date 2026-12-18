@@ -5,7 +5,7 @@
 
 export type ModuleKey =
   | "PLAYGROUND" | "DAYCARE" | "TEACHER_BOARD" | "SUBSCRIPTIONS" | "RESERVATIONS" | "INVENTORY" | "EXPENSES" | "REPORTS"
-  | "SUNAT" | "MARKETING" | "WHATSAPP" | "AUTOMATIONS" | "PARENT_PORTAL" | "STAFF" | "POS";
+  | "SUNAT" | "MARKETING" | "WHATSAPP" | "AUTOMATIONS" | "PARENT_PORTAL" | "STAFF" | "POS" | "MEMBERSHIPS";
 
 export type ModuleDef = { key: ModuleKey; label: string; description: string; requires: ModuleKey[] };
 
@@ -17,6 +17,7 @@ export const MODULES: ModuleDef[] = [
   { key: "RESERVATIONS", label: "Reservas y eventos", description: "Calendario, cumpleaños, eventos, adelantos y recordatorios.", requires: [] },
   { key: "INVENTORY", label: "Inventario y ventas", description: "Productos, stock y venta de productos en caja.", requires: [] },
   { key: "POS", label: "Cafetería y comandas", description: "Mapa de mesas, comandas con flujo de estados, pantalla de cocina, para llevar y mostrador, y cobro por cuenta.", requires: ["INVENTORY"] },
+  { key: "MEMBERSHIPS", label: "Membresías y paquetes", description: "Planes semanales, mensuales, familiares y de horas o visitas; saldos, vencimientos, renovaciones y descuentos en el cobro de ludoteca.", requires: ["PLAYGROUND"] },
   { key: "EXPENSES", label: "Gastos", description: "Registro de gastos y egresos, con o sin dinero del cajón.", requires: [] },
   { key: "REPORTS", label: "Reportes", description: "Ingresos, egresos, utilidad y exportación.", requires: [] },
   { key: "SUNAT", label: "Comprobantes electrónicos (SUNAT)", description: "Boletas y facturas electrónicas, notas de crédito y reintentos.", requires: [] },

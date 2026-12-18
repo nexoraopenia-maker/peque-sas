@@ -20,15 +20,20 @@ export const CHILD_DEPENDENTS: Dependent[] = [
   { delegate: "sale", label: "ventas", column: "childId" },
   { delegate: "reservation", label: "reservas", column: "childId" },
   { delegate: "daycareInvoice", label: "mensualidades", column: "childId" },
+  { delegate: "membershipChild", label: "membresías", column: "childId" },                // tabla de la migración 0029 (ver LATE_TABLES)
 ];
 export const CHILD_OPTIONAL_DEPENDENTS: Dependent[] = [{ delegate: "pickupEvent", label: "retiros registrados", column: "childId" }];   // tabla de la migración 0022
-export const CHILD_FK_TABLES = ["PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"];
+export const CHILD_FK_TABLES = ["PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger", "MembershipChild"];
 
 export const GUARDIAN_DEPENDENTS: Dependent[] = [
   { delegate: "parentAccessCode", label: "códigos de acceso al portal", column: "guardianId" },
   { delegate: "loyaltyLedger", label: "movimientos de puntos", column: "guardianId" },
   { delegate: "consentEvent", label: "consentimientos registrados", column: "guardianId" },
   { delegate: "campaignRecipient", label: "campañas", column: "guardianId" },
+  { delegate: "membership", label: "membresías", column: "guardianId" },
+  { delegate: "loyaltyRewardRedemption", label: "canjes de recompensas", column: "guardianId" },
 ];
-export const GUARDIAN_FK_TABLES = ["ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"];
+export const GUARDIAN_FK_TABLES = ["ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient", "Membership", "LoyaltyRewardRedemption"];
+/** Delegados de tablas de migraciones posteriores: se consultan solo si la tabla existe (antes de migrar no hay nada que revisar). */
+export const LATE_TABLES: Record<string, string> = { membershipChild: "MembershipChild", membership: "Membership", loyaltyRewardRedemption: "LoyaltyRewardRedemption" };
 // ChildGuardian apunta a ambos y se trata aparte (los vínculos del propio lote se borran con él; uno añadido después bloquea)

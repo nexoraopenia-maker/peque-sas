@@ -8,7 +8,7 @@ import { guardianIdentity } from "@/lib/portal/identity";
 import { fold } from "@/lib/search/pure";
 import { MAX_IMPORT_BYTES, parseCsv } from "./csv";
 import { mapHeaders, planImport, validateRow, phoneKey, type Existing, type ImportRow, type Plan } from "./families";
-import { CHILD_DEPENDENTS, CHILD_OPTIONAL_DEPENDENTS, GUARDIAN_DEPENDENTS } from "./dependents";
+import { CHILD_DEPENDENTS, CHILD_OPTIONAL_DEPENDENTS, GUARDIAN_DEPENDENTS, LATE_TABLES } from "./dependents";
 
 /**
  * Importación de familias desde CSV con VISTA PREVIA y DESHACER por lote. Todo es por establecimiento (tenantId de la sesión) y todo o nada:
@@ -138,11 +138,14 @@ export async function undoFamilies(tenantId: string, userId: string, id: string)
     const guardianIds = items.filter((i) => i.entity === "GUARDIAN").map((i) => i.entityId), childIds = items.filter((i) => i.entity === "CHILD").map((i) => i.entityId);
     const blockers: string[] = [];
     const hasPickupTable = await tableExists("PickupEvent", tx as never);
+    const present = new Set<string>();
+    for (const [delegate, table] of Object.entries(LATE_TABLES)) if (await tableExists(table, tx as never)) present.add(delegate);
+    const live = (d: { delegate: string }) => !(d.delegate in LATE_TABLES) || present.has(d.delegate);
     for (const part of chunk(childIds, 400)) {
-      for (const d of [...CHILD_DEPENDENTS, ...(hasPickupTable ? CHILD_OPTIONAL_DEPENDENTS : [])]) { const n = await countWhere(tx, d.delegate, { tenantId, [d.column]: { in: part } }); if (n > 0) blockers.push(`${d.label} (${n})`); }
+      for (const d of [...CHILD_DEPENDENTS, ...(hasPickupTable ? CHILD_OPTIONAL_DEPENDENTS : [])].filter(live)) { const n = await countWhere(tx, d.delegate, { tenantId, [d.column]: { in: part } }); if (n > 0) blockers.push(`${d.label} (${n})`); }
     }
     for (const part of chunk(guardianIds, 400)) {
-      for (const d of GUARDIAN_DEPENDENTS) { const n = await countWhere(tx, d.delegate, { tenantId, [d.column]: { in: part } }); if (n > 0) blockers.push(`${d.label} (${n})`); }
+      for (const d of GUARDIAN_DEPENDENTS.filter(live)) { const n = await countWhere(tx, d.delegate, { tenantId, [d.column]: { in: part } }); if (n > 0) blockers.push(`${d.label} (${n})`); }
       // apoderados creados que ahora también cuidan a menores que NO son de este lote
       const other = await tx.childGuardian.count({ where: { tenantId, guardianId: { in: part }, childId: { notIn: childIds } } });
       if (other > 0) blockers.push(`apoderados vinculados a otros menores (${other})`);

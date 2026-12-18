@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  Baby, Blocks, Bot, CalendarCheck2, CalendarDays, ChefHat, ChevronsLeft, ChevronsRight, ClipboardList, CreditCard, DoorOpen, FileCheck, FileText, LayoutDashboard, LayoutGrid, Coffee,
+  Baby, Blocks, Bot, CalendarCheck2, CalendarDays, ChefHat, ChevronsLeft, ChevronsRight, ClipboardList, CreditCard, DoorOpen, FileCheck, FileText, LayoutDashboard, LayoutGrid, Coffee, Ticket,
   LogOut, Megaphone, ShieldAlert, Menu, MessageCircle, MessageSquare, Package, ChartColumn, TrendingDown, UserCog, Users, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
@@ -20,7 +20,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, playground: Blocks, daycare: Baby, board: ClipboardList, reservations: CalendarDays, cash: Wallet, invoices: CalendarCheck2,
   expenses: TrendingDown, inventory: Package, reports: ChartColumn, receipts: FileText, families: Users, marketing: Megaphone, inbox: MessageSquare,
   whatsapp: MessageCircle, bot: Bot, automations: Zap, incidents: ShieldAlert, sunat: FileCheck, portal: DoorOpen, users: UserCog, billing: CreditCard,
-  pos: Coffee, kitchen: ChefHat, tables: LayoutGrid,
+  pos: Coffee, kitchen: ChefHat, tables: LayoutGrid, membership: Ticket,
 };
 // Clases completas y literales para que Tailwind las detecte
 const ACCENT: Record<NavAccent, string> = { playground: "text-mod-playground", daycare: "text-mod-daycare", reservations: "text-mod-reservations", cash: "text-mod-cash", clients: "text-mod-clients", settings: "text-mod-settings" };

@@ -131,7 +131,7 @@ const failed = await fingerprint(dbPath("failed.db"));
 const leaked = Object.keys(failed.tables).filter((t) => !(t in expected.tables));
 step("Un fallo a mitad de la última migración se revierte por completo", r.status !== 0 && leaked.length === 0 && same(expected, failed).length === 0 && failed.applied.length === expected.applied.length && failed.objects === expected.objects, { note: `la migración falló (código ${r.status}); tablas de más: ${leaked.length}; tablas cambiadas respecto del estado previo a la última: ${same(expected, failed).length}; disparadores e índices idénticos: ${failed.objects === expected.objects}` });
 r = run("node", [join(repo, "scripts/db-migrate.mjs")], { cwd: uptoDir, env: cleanEnv({ TURSO_DATABASE_URL: url("failed.db") }) });
-step("Tras el fallo, las migraciones correctas se aplican sin problemas (reintento)", r.status === 0 && pendingNames.every((m) => true) && (await fingerprint(dbPath("failed.db"))).applied.includes(name));
+step("Tras el fallo, las migraciones correctas se aplican sin problemas (reintento)", r.status === 0 && (await fingerprint(dbPath("failed.db"))).applied.includes(name));
 
 // 6) reversión con rollback.sql (de la última a la primera pendiente) y reaplicación
 const missing = pendingNames.filter((m) => !existsSync(join(repo, "prisma/migrations", m, "rollback.sql")));
