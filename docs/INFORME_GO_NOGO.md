@@ -1,7 +1,7 @@
 # Informe final — resultados, riesgos y recomendación GO / NO-GO (18/12/2026)
 
 **Producción no se ha tocado:** sin migraciones, sin escrituras, sin push ni publicación de ramas, sin despliegue, sin variables de Vercel modificadas, sin recursos creados en Turso. Solo lecturas autorizadas (respaldo y consultas de salud/Vercel) y, en esta máquina, copias anonimizadas y servidores libSQL locales efímeros (ya destruidos).
-**Rama y commit:** `v2-10-integracion` · último commit en el momento de este informe: `d334dad` (el commit **aprobado** para la intervención será el que tú confirmes; el procedimiento lo exige con `--expect-commit`). Código actual de producción: `586e33d`.
+**Rama y commit:** `v2-10-integracion` · **código verificado: `c039b56`** (los commits posteriores solo contienen documentación; `git diff c039b56..HEAD --stat` lo demuestra). El commit **aprobado** (el que se pasa como `--expect-commit`) será el último de la rama en el momento de tu autorización: (el commit **aprobado** para la intervención será el que tú confirmes; el procedimiento lo exige con `--expect-commit`). Código actual de producción: `586e33d`.
 
 ## 1. Recomendación
 > ### **NO-GO para aplicar hoy en producción. GO CONDICIONADO** a cerrar 2 verificaciones que **solo tú puedes habilitar** y 3 decisiones tuyas.
