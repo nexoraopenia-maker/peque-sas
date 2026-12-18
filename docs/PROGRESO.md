@@ -139,3 +139,8 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 ## V2-5: talleres educativos (implementada y probada; migración 0030 NO aplicada en producción)
 - **V2-5 (rama `v2-5-talleres`, migración 0030):** talleres con edad, cupos, horarios y precio; sesiones del calendario (generación sin duplicar); inscripciones con cobro por medios configurables (área Talleres), lista de espera y promoción; asistencia, actividades, observaciones y seguimiento del progreso; historial por niño; docente con alcance propio. Detalle y límites en `docs/TALLERES.md`.
 - **Pendiente:** autorización expresa para aplicar 0026–0030 en producción (con respaldo verificado y ensayo de las 0029–0030) y publicar.
+
+## V2-7: portal de padres con membresías, talleres, pagos pendientes y avisos (implementada y probada; sin migración nueva)
+- **V2-7 (rama `v2-7-portal`, basada en `v2-5-talleres`):** por menor, pestañas de Membresías (estado, saldos, vigencia, movimientos) y Talleres (inscripciones, próximas sesiones, asistencia y solo el progreso marcado como visible), sección «Pendiente de pago» en Finanzas y avisos calculados (vencimientos, saldos bajos, talleres de hoy o mañana, pagos pendientes). Cada módulo se exige en el servidor. Detalle y límites en `docs/PORTAL_V2.md`.
+- **Pruebas:** 650 unitarias, 352 de integración y 119 de navegador; tsc, ESLint (0 advertencias), `prisma validate` y build correctos.
+- **Pendiente:** integrar con V2-6 al preparar el despliegue; los avisos no se envían por WhatsApp (solo se muestran en el portal).

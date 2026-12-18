@@ -324,3 +324,61 @@ export async function seedMembershipScenario(tag: string) {
   ], "write");
   c.close();
 }
+
+/**
+ * V2-7: portal de padres con membresías y talleres. En «Eventos»: portal habilitado, una apoderada (DNI 40777111) con un hijo, una membresía
+ * por vencer con una sola visita, un taller con inscripción sin pagar, una sesión mañana y dos observaciones (una visible y otra reservada).
+ * Devuelve un código de acceso de un solo uso válido (se guarda su HMAC, igual que en producción).
+ */
+export async function seedPortalV2Scenario(tag: string) {
+  const { hashAccessCode } = await import("../../lib/portal/identity.ts");
+  const c = client(), at = now();
+  const lima = (plus: number) => new Date(Date.now() + plus * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  const one = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; return r ? String(r.id) : null; };
+  const tenantId = (await one(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Eventos`]))!, owner = (await one(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-ev@example.test`]))!;
+  const portalCode = `PV${String(Date.now()).slice(-6)}`;
+  const [g, kid, plan, mem, ws, sess, enr, codeId] = Array.from({ length: 8 }, () => randomUUID());
+  const code = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+  await c.batch([
+    { sql: `UPDATE "Tenant" SET "portalEnabled" = 1, "portalCode" = ? WHERE "id" = ?`, args: [portalCode, tenantId] },
+    { sql: `INSERT INTO "Guardian" ("id","tenantId","fullName","dni","phone","phoneDigits","updatedAt") VALUES (?,?,?,?,?,?,?)`, args: [g!, tenantId, "Madre Portal E2E", "40777111", "955000111", "955000111", at] },
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [kid!, tenantId, "Hijo Portal E2E", at] },
+    { sql: `INSERT INTO "ChildGuardian" ("tenantId","childId","guardianId","relationship","canPickup") VALUES (?,?,?,?,1)`, args: [tenantId, kid!, g!, "Madre"] },
+    { sql: `INSERT INTO "MembershipPlan" ("id","tenantId","name","priceCents","updatedAt") VALUES (?,?,?,?,?)`, args: [plan!, tenantId, "Plan Portal E2E", 12000, at] },
+    { sql: `INSERT INTO "Membership" ("id","tenantId","planId","planName","planKind","status","startsOn","endsOn","visitsLeft","priceCents","createdById","updatedAt") VALUES (?,?,?,?,'VISITS','ACTIVE',?,?,1,12000,?,?)`, args: [mem!, tenantId, plan!, "Pase de visitas Portal E2E", lima(-20), lima(3), owner, at] },
+    { sql: `INSERT INTO "MembershipChild" ("id","tenantId","membershipId","childId") VALUES (?,?,?,?)`, args: [randomUUID(), tenantId, mem!, kid!] },
+    { sql: `INSERT INTO "Workshop" ("id","tenantId","name","category","responsibleName","updatedAt") VALUES (?,?,?,'ARTE','Profe Reservada E2E',?)`, args: [ws!, tenantId, "Pintura Portal E2E", at] },
+    { sql: `INSERT INTO "WorkshopEnrollment" ("id","tenantId","workshopId","childId","status","priceCents","payStatus","createdById","updatedAt") VALUES (?,?,?,?,'ACTIVE',4000,'PENDING',?,?)`, args: [enr!, tenantId, ws!, kid!, owner, at] },
+    { sql: `INSERT INTO "WorkshopSession" ("id","tenantId","workshopId","date","startTime","endTime","capacity","updatedAt") VALUES (?,?,?,?,'16:00','17:00',5,?)`, args: [sess!, tenantId, ws!, lima(1), at] },
+    { sql: `INSERT INTO "WorkshopProgress" ("id","tenantId","workshopId","childId","rating","note","visibleToParents","createdById") VALUES (?,?,?,?,4,'Mezcló colores con mucha creatividad',1,?)`, args: [randomUUID(), tenantId, ws!, kid!, owner] },
+    { sql: `INSERT INTO "WorkshopProgress" ("id","tenantId","workshopId","childId","rating","note","visibleToParents","createdById") VALUES (?,?,?,?,2,'NOTA-RESERVADA-DOCENTE',0,?)`, args: [randomUUID(), tenantId, ws!, kid!, owner] },
+    { sql: `INSERT INTO "ParentAccessCode" ("id","tenantId","guardianId","codeHash","expiresAt","createdById") VALUES (?,?,?,?,?,?)`, args: [codeId!, tenantId, g!, hashAccessCode(codeId!, code), new Date(Date.now() + 15 * 60_000).toISOString(), owner] },
+  ], "write");
+  c.close();
+  return { portalCode, dni: "40777111", code, tenantId };
+}
+
+/** Cambia los módulos de un establecimiento de la siembra (para probar lo que pasa cuando un módulo no está contratado). */
+export async function setTenantModules(tenantId: string, modules: string[]) {
+  const c = client();
+  await c.execute({ sql: `UPDATE "Tenant" SET "modules" = ? WHERE "id" = ?`, args: [JSON.stringify(modules), tenantId] });
+  c.close();
+}
+export async function getTenantModules(tenantId: string): Promise<string[]> {
+  const c = client();
+  const r = await c.execute({ sql: `SELECT "modules" FROM "Tenant" WHERE "id" = ?`, args: [tenantId] });
+  c.close();
+  return JSON.parse(String(r.rows[0]!.modules)) as string[];
+}
+
+/** Genera otro código de acceso de un solo uso para la apoderada con ese DNI (como lo haría el personal). */
+export async function issueCode(tenantId: string, dni: string) {
+  const { hashAccessCode } = await import("../../lib/portal/identity.ts");
+  const c = client();
+  const g = (await c.execute({ sql: `SELECT "id" FROM "Guardian" WHERE "tenantId" = ? AND "dni" = ?`, args: [tenantId, dni] })).rows[0]!;
+  const u = (await c.execute({ sql: `SELECT "id" FROM "User" WHERE "tenantId" = ? LIMIT 1`, args: [tenantId] })).rows[0]!;
+  const id = randomUUID(), code = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+  await c.execute({ sql: `INSERT INTO "ParentAccessCode" ("id","tenantId","guardianId","codeHash","expiresAt","createdById") VALUES (?,?,?,?,?,?)`, args: [id, tenantId, String(g.id), hashAccessCode(id, code), new Date(Date.now() + 15 * 60_000).toISOString(), String(u.id)] });
+  c.close();
+  return code;
+}

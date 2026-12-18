@@ -1,5 +1,5 @@
 import { requireGuardian } from "@/lib/portal/auth";
-import { finances, requireMyChild } from "@/lib/portal/data";
+import { finances, pendingPayments, requireMyChild } from "@/lib/portal/data";
 import { ChildNav } from "@/components/portal/child-nav";
 import { formatSoles } from "@/lib/billing/money";
 import { limaDate } from "@/lib/utils/date";
@@ -14,7 +14,8 @@ export default async function FinancesPage({ params }: { params: Promise<{ child
   const g = await requireGuardian();
   const { childId } = await params;
   const mine = await requireMyChild({ id: g.id, tenantId: g.tenantId }, childId);
-  const f = await finances(mine);
+  const [f, pend] = await Promise.all([finances(mine), pendingPayments(mine)]);
+  const pendingTotal = pend.invoices.reduce((n, i) => n + i.amountCents, 0) + pend.workshops.reduce((n, w) => n + w.priceCents, 0) + pend.memberships.reduce((n, m) => n + m.priceCents, 0);
   const today = limaDate();
   return (
     <div className="space-y-5">
@@ -25,6 +26,16 @@ export default async function FinancesPage({ params }: { params: Promise<{ child
         <div className={`rounded-lg border p-3 ${f.overdueCents > 0 ? "border-danger/50" : "border-border"}`}><p className="text-xs text-muted-foreground">Deuda vencida</p><p className={`text-xl font-bold ${f.overdueCents > 0 ? "text-danger-fg" : ""}`}>{formatSoles(f.overdueCents)}</p></div>
       </section>
       <p className="text-xs text-muted-foreground">Los pagos se realizan en el establecimiento. Esta vista es solo informativa.</p>
+      <section className="space-y-2 rounded-lg border border-border p-4 text-sm" data-testid="pending-payments">
+        <h2 className="font-semibold">Pendiente de pago</h2>
+        <ul className="space-y-0.5">
+          {pend.invoices.map((i) => <li key={i.id}>Mensualidad {i.period} · vence {i.dueDate} · {formatSoles(i.amountCents)}{i.overdue ? " · " : ""}{i.overdue && <b className="text-danger-fg">Vencida</b>}</li>)}
+          {pend.workshops.map((w) => <li key={w.id}>Taller «{w.workshopName}» · {formatSoles(w.priceCents)}</li>)}
+          {pend.memberships.map((m) => <li key={m.id}>Membresía «{m.planName}» · {formatSoles(m.priceCents)}</li>)}
+          {pendingTotal === 0 && <li className="text-muted-foreground">No tienes pagos pendientes.</li>}
+        </ul>
+        {pendingTotal > 0 && <p className="font-medium">Total pendiente: {formatSoles(pendingTotal)}</p>}
+      </section>
       <section className="space-y-2 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Mensualidades</h2>
         <ul className="space-y-0.5">

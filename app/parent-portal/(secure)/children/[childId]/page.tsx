@@ -1,5 +1,7 @@
 import { requireGuardian } from "@/lib/portal/auth";
-import { childOverview, dayLog, recentNews, requireMyChild } from "@/lib/portal/data";
+import { childNotices, childOverview, dayLog, recentNews, requireMyChild } from "@/lib/portal/data";
+import { tenantHasModule } from "@/lib/plans/modules";
+import { NoticeList } from "@/components/portal/notice-list";
 import { ChildNav } from "@/components/portal/child-nav";
 import { limaDate } from "@/lib/utils/date";
 import { elapsedMs, formatDuration, light, remainingMs } from "@/lib/playground/time";
@@ -12,12 +14,13 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
   const g = await requireGuardian();
   const { childId } = await params;
   const mine = await requireMyChild({ id: g.id, tenantId: g.tenantId }, childId); // 404 si no es tu hijo
-  const [o, log, news] = await Promise.all([childOverview(mine), dayLog(mine, limaDate()), recentNews(mine)]);
+  const [o, log, news, notices] = await Promise.all([childOverview(mine), dayLog(mine, limaDate()), recentNews(mine), childNotices(mine, { memberships: tenantHasModule(g.tenant.modules, "MEMBERSHIPS"), workshops: tenantHasModule(g.tenant.modules, "WORKSHOPS") })]);
   const now = new Date();
   const p = o.profile;
   return (
     <div className="space-y-5">
       <ChildNav childId={childId} name={mine.fullName} active="" />
+      <NoticeList notices={notices} />
 
       <section className="space-y-1 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Estado actual</h2>

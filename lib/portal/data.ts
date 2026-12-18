@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { limaDate } from "@/lib/utils/date";
 import { describeLog, type LogKind } from "@/lib/daycare/log";
+import { membershipState, STATE_LABEL, weekdaysLabel } from "@/lib/memberships/pure";
+import { membershipsReady } from "@/lib/memberships/service";
+import { workshopsReady } from "@/lib/workshops/service";
+import { buildNotices, type Notice } from "./notices-pure";
 
 /**
  * Datos del portal de padres. REGLA DE SEGURIDAD: toda función que lee datos de un menor recibe un `MyChild`, y la ÚNICA
@@ -99,4 +103,95 @@ export async function reservations(c: MyChild) {
     select: { id: true, serviceType: true, date: true, startTime: true, endTime: true, status: true, attendees: true, packageName: true, totalAmountCents: true, advancePaidCents: true },
   });
   return { upcoming: rows.filter((r) => r.date >= today && (r.status === "PENDING" || r.status === "CONFIRMED")).sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)), past: rows.filter((r) => !(r.date >= today && (r.status === "PENDING" || r.status === "CONFIRMED"))) };
+}
+
+// ---------- V2-7: membresías, talleres, pagos pendientes y avisos ----------
+// Todo recibe un `MyChild` (verificado en ChildGuardian). Se devuelve solo lo que el apoderado debe ver: nada de nombres de trabajadores,
+// notas internas, motivos de anulación ni de otros menores. Sin las migraciones 0029/0030 las funciones devuelven vacío.
+
+export type MyMembership = Awaited<ReturnType<typeof childMemberships>>[number];
+export async function childMemberships(c: MyChild) {
+  if (!(await membershipsReady())) return [];
+  const today = limaDate();
+  const links = await db.membershipChild.findMany({ where: W(c), select: { membershipId: true } });
+  if (links.length === 0) return [];
+  const ids = links.map((l) => l.membershipId);
+  const [rows, ledger] = await Promise.all([
+    db.membership.findMany({
+      where: { tenantId: c.tenantId, id: { in: ids } }, orderBy: { createdAt: "desc" },
+      select: { id: true, planName: true, planKind: true, status: true, startsOn: true, endsOn: true, visitsLeft: true, minutesLeft: true, creditLeftCents: true, discountPercent: true, weekdays: true, shareable: true, maxChildren: true, priceCents: true },
+    }),
+    db.membershipLedger.findMany({
+      where: { tenantId: c.tenantId, membershipId: { in: ids }, OR: [{ childId: c.childId }, { childId: null }] }, orderBy: { createdAt: "desc" }, take: 60,
+      select: { id: true, membershipId: true, type: true, visitsDelta: true, minutesDelta: true, creditDelta: true, visitsAfter: true, minutesAfter: true, creditAfter: true, createdAt: true },
+    }),
+  ]);
+  return rows.map((m) => {
+    const state = membershipState(m, today);
+    return { ...m, state, stateLabel: STATE_LABEL[state], weekdaysLabel: weekdaysLabel(m.weekdays), movements: ledger.filter((l) => l.membershipId === m.id).slice(0, 10) };
+  });
+}
+
+export async function childWorkshops(c: MyChild) {
+  const empty = { enrollments: [], upcoming: [], attendance: [], progress: [] };
+  if (!(await workshopsReady())) return empty;
+  const today = limaDate();
+  const enrollments = await db.workshopEnrollment.findMany({
+    where: { ...W(c), status: { in: ["ACTIVE", "WAITLIST", "COMPLETED"] } }, orderBy: { enrolledAt: "desc" },
+    select: { id: true, workshopId: true, status: true, payStatus: true, priceCents: true, enrolledAt: true },
+  });
+  if (enrollments.length === 0) return empty;
+  const workshopIds = [...new Set(enrollments.map((e) => e.workshopId))];
+  const activeIds = [...new Set(enrollments.filter((e) => e.status === "ACTIVE").map((e) => e.workshopId))];
+  const [workshops, sessions, attendance, progress] = await Promise.all([
+    db.workshop.findMany({ where: { tenantId: c.tenantId, id: { in: workshopIds } }, select: { id: true, name: true, category: true, description: true, durationMinutes: true } }),
+    activeIds.length ? db.workshopSession.findMany({ where: { tenantId: c.tenantId, workshopId: { in: activeIds }, status: "SCHEDULED", date: { gte: today } }, orderBy: [{ date: "asc" }, { startTime: "asc" }], take: 10, select: { id: true, workshopId: true, date: true, startTime: true, endTime: true } }) : Promise.resolve([]),
+    db.workshopAttendance.findMany({ where: W(c), orderBy: { recordedAt: "desc" }, take: 15, select: { id: true, sessionId: true, status: true, recordedAt: true } }),
+    // SOLO las observaciones que el docente marcó como visibles para los padres
+    db.workshopProgress.findMany({ where: { ...W(c), visibleToParents: true }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, workshopId: true, rating: true, note: true, createdAt: true } }),
+  ]);
+  const name = new Map(workshops.map((w) => [w.id, w.name]));
+  const attSessions = attendance.length ? await db.workshopSession.findMany({ where: { tenantId: c.tenantId, id: { in: attendance.map((a) => a.sessionId) } }, select: { id: true, workshopId: true, date: true, startTime: true } }) : [];
+  const sessById = new Map(attSessions.map((x) => [x.id, x]));
+  return {
+    enrollments: enrollments.map((e) => ({ ...e, workshop: workshops.find((w) => w.id === e.workshopId) ?? null })),
+    upcoming: sessions.map((x) => ({ ...x, workshopName: name.get(x.workshopId) ?? "Taller" })),
+    attendance: attendance.map((a) => { const x = sessById.get(a.sessionId); return { id: a.id, status: a.status, date: x?.date ?? limaDate(a.recordedAt), startTime: x?.startTime ?? "", workshopName: x ? (name.get(x.workshopId) ?? "Taller") : "Taller" }; }),
+    progress: progress.map((p) => ({ id: p.id, rating: p.rating, note: p.note, createdAt: p.createdAt, workshopName: name.get(p.workshopId) ?? "Taller" })),
+  };
+}
+
+/** Pagos pendientes del menor: mensualidades, talleres sin pagar y membresías con pago pendiente. */
+export async function pendingPayments(c: MyChild) {
+  const [invoices, workshopsPending, memberships] = await Promise.all([
+    db.daycareInvoice.findMany({ where: { ...W(c), status: "PENDING" }, orderBy: { dueDate: "asc" }, select: { id: true, period: true, amountCents: true, dueDate: true } }),
+    workshopsReady().then((ok) => ok ? db.workshopEnrollment.findMany({ where: { ...W(c), status: { in: ["ACTIVE", "WAITLIST"] }, payStatus: "PENDING", priceCents: { gt: 0 } }, select: { id: true, workshopId: true, priceCents: true } }) : []),
+    childMemberships(c),
+  ]);
+  const wnames = workshopsPending.length ? await db.workshop.findMany({ where: { tenantId: c.tenantId, id: { in: workshopsPending.map((e) => e.workshopId) } }, select: { id: true, name: true } }) : [];
+  const today = limaDate();
+  return {
+    invoices: invoices.map((i) => ({ ...i, overdue: i.dueDate < today })),
+    workshops: workshopsPending.map((e) => ({ id: e.id, priceCents: e.priceCents, workshopName: wnames.find((w) => w.id === e.workshopId)?.name ?? "Taller" })),
+    memberships: memberships.filter((m) => m.state === "PENDING").map((m) => ({ id: m.id, planName: m.planName, priceCents: m.priceCents })),
+  };
+}
+
+/** Avisos calculados (vencimientos, saldos bajos, talleres de hoy o mañana, pagos pendientes). Respetan los módulos contratados. */
+export async function childNotices(c: MyChild, modules: { memberships: boolean; workshops: boolean }): Promise<Notice[]> {
+  const today = limaDate();
+  const base = `/parent-portal/children/${c.childId}`;
+  const [mem, ws, pay] = await Promise.all([
+    modules.memberships ? childMemberships(c) : Promise.resolve([]),
+    modules.workshops ? childWorkshops(c) : Promise.resolve({ enrollments: [], upcoming: [], attendance: [], progress: [] }),
+    pendingPayments(c),
+  ]);
+  const overdue = pay.invoices.filter((i) => i.overdue);
+  return buildNotices({
+    today,
+    memberships: mem.map((m) => ({ id: m.id, planName: m.planName, state: m.state, endsOn: m.endsOn, visitsLeft: m.visitsLeft, minutesLeft: m.minutesLeft, creditLeftCents: m.creditLeftCents })),
+    nextSessions: ws.upcoming.map((x) => ({ id: x.id, workshopName: x.workshopName, date: x.date, startTime: x.startTime })),
+    pendingWorkshops: modules.workshops ? pay.workshops.map((w) => ({ id: w.id, workshopName: w.workshopName, priceCents: w.priceCents })) : [],
+    overdueInvoices: { count: overdue.length, cents: overdue.reduce((n, i) => n + i.amountCents, 0) },
+  }, base);
 }

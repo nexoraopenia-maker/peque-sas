@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { requireGuardian } from "@/lib/portal/auth";
-import { childOverview, finances, myChildren, type Me } from "@/lib/portal/data";
+import { childNotices, childOverview, finances, myChildren, type Me } from "@/lib/portal/data";
+import { NoticeList } from "@/components/portal/notice-list";
 import { requireMyChild } from "@/lib/portal/data";
 import { portalConsentAction } from "@/actions/portal";
 import { loyaltyBalance } from "@/lib/marketing/loyalty";
@@ -17,8 +18,8 @@ export default async function PortalHome() {
   const kids = await myChildren(me);
   const cards = await Promise.all(kids.map(async (k) => {
     const mine = await requireMyChild(me, k.id);
-    const [o, f] = await Promise.all([childOverview(mine), finances(mine)]);
-    return { k, o, f };
+    const [o, f, notices] = await Promise.all([childOverview(mine), finances(mine), childNotices(mine, { memberships: tenantHasModule(g.tenant.modules, "MEMBERSHIPS"), workshops: tenantHasModule(g.tenant.modules, "WORKSHOPS") })]);
+    return { k, o, f, notices };
   }));
   const [pts, prefs] = await Promise.all([
     loyaltyBalance(g.tenantId, g.id),
@@ -29,13 +30,14 @@ export default async function PortalHome() {
       <h1 className="text-2xl font-bold">Mis hijos</h1>
       {cards.length === 0 && <p className="text-sm text-muted-foreground">No hay menores vinculados a tu cuenta.</p>}
       <ul className="space-y-3">
-        {cards.map(({ k, o, f }) => (
+        {cards.map(({ k, o, f, notices }) => (
           <li key={k.id} className="space-y-1 rounded-lg border border-border p-4">
             <Link href={`/parent-portal/children/${k.id}`} className="text-lg font-semibold underline">{k.fullName}</Link>
             <p className="text-sm">
               {o.openPlayground ? `🟢 En ludoteca desde las ${tm(o.openPlayground.checkInAt)}` : o.attendance?.status === "PRESENT" ? (o.attendance.checkOutAt ? `Guardería: salió a las ${tm(o.attendance.checkOutAt)}` : `🟢 En guardería desde las ${tm(o.attendance.checkInAt)}`) : o.attendance?.status === "ABSENT" ? "Guardería: ausente hoy" : "Hoy no está en el establecimiento"}
             </p>
             {(k.allergies || k.medicalAlerts) && <p className="text-sm text-warning-fg">⚠ {[k.allergies, k.medicalAlerts].filter(Boolean).join(" · ")}</p>}
+            <NoticeList notices={notices.filter((n) => n.id !== "invoices-overdue")} compact />
             {f.overdueCount > 0 && <p className="text-sm text-danger-fg">Mensualidades vencidas: {f.overdueCount} · {formatSoles(f.overdueCents)}</p>}
             {f.prepaidMinutes > 0 && <p className="text-sm text-muted-foreground">Cuponera: {f.prepaidMinutes} min disponibles</p>}
           </li>
