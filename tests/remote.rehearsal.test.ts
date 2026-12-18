@@ -24,7 +24,7 @@ run("Ensayo sobre la copia anonimizada de producción", () => {
 
   it("los 77 modelos anteriores y los 8 nuevos (85) se consultan sin error contra la base migrada", async () => {
     const names = Object.keys(Prisma.ModelName);
-    expect(names.length).toBe(85);        // 77 de antes de la V2-1 + 8 de la 0026
+    expect(names.length).toBeGreaterThanOrEqual(85);        // 77 de antes de la V2-1 + 8 de la 0026 (+ los de migraciones posteriores, que se ensayan en su propio archivo)
     for (const m of names) await expect((db as unknown as Record<string, { count: () => Promise<number> }>)[lower(m)]!.count(), m).resolves.toBeTypeOf("number");
   });
 

@@ -1,0 +1,96 @@
+{
+  "migration": "0027_catalog_recipes",
+  "steps": [
+    {
+      "title": "Base creada con 26 migraciones (hasta 0026_ludoteca_v2)",
+      "ok": true,
+      "note": "26 aplicadas"
+    },
+    {
+      "title": "Copia de producción clonada (solo lectura sobre el origen; sin credenciales de WhatsApp/SUNAT/portal)",
+      "ok": true,
+      "note": "245 filas, 70 tablas"
+    },
+    {
+      "title": "Datos personales anonimizados",
+      "ok": true,
+      "note": "Anonimizadas 79 columnas (49 filas actualizadas) en original.db. No se imprimió ningún dato."
+    },
+    {
+      "title": "Huella inicial de todas las tablas",
+      "ok": true,
+      "note": "85 tablas, 245 filas, integrity_check=ok, claves foráneas rotas=0"
+    },
+    {
+      "title": "Migración 0027_catalog_recipes aplicada con scripts/db-migrate.mjs",
+      "ok": true,
+      "note": "37 sentencias en un solo lote transaccional"
+    },
+    {
+      "title": "Las tablas existentes quedaron idénticas (filas, contenido y columnas)",
+      "ok": true,
+      "note": "85 tablas sin cambios; 10 tablas nuevas (ProductCategory, ProductDetail, ProductPriceChange, Purchase, PurchaseItem, Recipe, RecipeItem, StockConsumption, StockMovementDetail, Supplier)"
+    },
+    {
+      "title": "Integridad tras migrar",
+      "ok": true,
+      "note": "integrity_check=ok, claves foráneas rotas=0 (antes 0)"
+    },
+    {
+      "title": "Migración registrada y sin pendientes",
+      "ok": true,
+      "note": "27 aplicadas"
+    },
+    {
+      "title": "Las tablas nuevas nacen vacías",
+      "ok": true,
+      "note": "0 filas"
+    },
+    {
+      "title": "Un fallo a mitad de la migración se revierte por completo",
+      "ok": true,
+      "note": "la migración falló (código 1), tablas nuevas que quedaron: 0, tablas existentes cambiadas: 0"
+    },
+    {
+      "title": "Tras el fallo, la migración correcta se aplica sin problemas (reintento)",
+      "ok": true
+    },
+    {
+      "title": "Reversión con rollback.sql deja la base exactamente como antes",
+      "ok": true,
+      "note": "tablas, columnas, índices y disparadores idénticos a los originales"
+    },
+    {
+      "title": "Se puede volver a aplicar después de revertir",
+      "ok": true
+    },
+    {
+      "title": "El respaldo previo restaura la base original sin diferencias",
+      "ok": true,
+      "note": "recuperación por copia verificada"
+    }
+  ],
+  "startedAt": "2026-12-17T23:52:54.791Z",
+  "original": {
+    "tables": 85,
+    "rows": 245,
+    "applied": 26
+  },
+  "migrated": {
+    "tables": 95,
+    "newTables": [
+      "ProductCategory",
+      "ProductDetail",
+      "ProductPriceChange",
+      "Purchase",
+      "PurchaseItem",
+      "Recipe",
+      "RecipeItem",
+      "StockConsumption",
+      "StockMovementDetail",
+      "Supplier"
+    ],
+    "applied": 27
+  },
+  "finishedAt": "2026-12-17T23:53:05.827Z"
+}
