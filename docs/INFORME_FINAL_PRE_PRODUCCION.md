@@ -1,5 +1,7 @@
 # Informe final previo a la actualización de producción — 18/12/2026
 
+> **Actualizado el mismo día por `docs/INFORME_GO_NOGO.md`** (recomendación GO/NO-GO, auditoría 0028 corregida, compatibilidad remota, recuperación, herramientas operativas y correcciones a este informe). Lo que contradiga a ese documento queda superado por él.
+
 **Para:** el propietario (decisión de autorizar o no la actualización productiva).
 **Estado:** todo ensayado en copias anonimizadas y aisladas. **Producción no se ha tocado**: sin migraciones, sin escrituras, sin publicar ramas, sin push, sin despliegue, sin recursos nuevos en Vercel ni variables modificadas. Las únicas lecturas de producción fueron la transacción de lectura del respaldo, una comparación posterior y la consulta de `/api/health` y de Vercel (solo lectura).
 

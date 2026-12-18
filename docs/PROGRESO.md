@@ -171,3 +171,8 @@ Especificación vigente: `claude.md` (sustituye a CLOUD_CODE.md).
 - Respaldo de producción **cifrado** (AES-256, clave en el Llavero) y verificado con restauración aislada. Informe: `docs/INFORME_FINAL_PRE_PRODUCCION.md`; matriz: `docs/MATRIZ_MIGRACIONES.md`.
 - **Pendiente (requiere al propietario):** autorización expresa para migrar 0026–0033, integrar en `main`, publicar y desplegar; punto de restauración de Turso; pruebas manuales de la vista 3D; decisión sobre la base de desarrollo de Vercel.
 
+## V2-10 (noche del 18/12/2026): GO/NO-GO — NO-GO hoy, GO condicionado
+- Auditoría 0028 sin bloqueantes y propuesta de endurecimiento corregida y probada (no aplicada; la migración aprobada no se modificó); servidor libSQL oficial por el protocolo remoto: 8 migraciones con fallo inyectado, concurrencia e interrupción del cliente OK; respaldo cifrado restaurado y comparado (78 tablas idénticas); herramientas `prod-preflight`, `db-apply-guarded`, `db-rollback-check`, `db-rollback-guarded` con parada, identidad de migraciones y protección de datos (pruebas permanentes); procedimiento operativo, reversibilidad (código / esquema / datos) y comunicación.
+- Pruebas: unitarias 779, integración 382 (33 archivos), navegador 132/132 en local y 5 corridas por el protocolo remoto (todas conservadas; fallos explicados: carreras de pruebas y carga). Código de producción sobre la base migrada: 287 integración y 81 navegador.
+- **Pendiente (propietario):** prueba en Turso real de desarrollo, punto de restauración de Turso, decisiones A/B/C de la 0028, mitigar o aceptar «Carta de ejemplo» (669 peticiones), ventana y custodia de la clave; autorizaciones expresas e independientes para migrar y para desplegar.
+

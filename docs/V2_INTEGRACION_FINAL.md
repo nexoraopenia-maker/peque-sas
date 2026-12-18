@@ -44,3 +44,7 @@ Renovación automática de membresías y avisos por WhatsApp no implementados ·
 
 ## Actualización 18/12/2026 (tarde): ensayo por migración, matriz e informe final
 Ver `docs/MATRIZ_MIGRACIONES.md` (matriz, dependencias, orden, fallos y recuperación), `docs/ENSAYO_ACUMULADO_FINAL.md`, `docs/RESPALDO_PRODUCCION.md` (respaldo cifrado) y **`docs/INFORME_FINAL_PRE_PRODUCCION.md`** (evidencias, hallazgos, riesgos y procedimiento). Pruebas nuevas: `tests/migrations-deps.test.ts` (7), `tests/migration-0032-rollback.test.ts` (5), `tests/remote.rehearsal-final.test.ts` (6, con `REHEARSAL_DB=1`). Herramientas nuevas: `scripts/db-backup.mjs`, `scripts/db-backup-verify.mjs`, `scripts/rehearse-matrix.mjs`, `scripts/env-compare.mjs`. Producción sin tocar.
+
+## Actualización 18/12/2026 (noche): auditoría 0028, compatibilidad remota, herramientas operativas y GO/NO-GO
+**Recomendación vigente: NO-GO para aplicar hoy; GO condicionado** a (1) prueba en Turso real de desarrollo y (2) punto de restauración propio de Turso — `docs/INFORME_GO_NOGO.md`. Procedimiento: `docs/RUNBOOK_APLICACION_PRODUCCION.md`; herramientas: `docs/HERRAMIENTAS_OPERATIVAS.md`; reversibilidad: `docs/REVERSIBILIDAD.md`; recuperación: `docs/RECUPERACION_TURSO.md`; auditoría: `docs/AUDITORIA_0028.md`; remoto: `docs/PRUEBA_TURSO_NO_PRODUCTIVO.md`; Turso real: `docs/PRUEBA_TURSO_REAL.md`. Producción sin tocar.
+
