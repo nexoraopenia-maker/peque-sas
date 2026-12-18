@@ -1,0 +1,75 @@
+{
+  "descripcion": "Disparador AccountLine_move_logged: versión APROBADA (migración 0028, sin cambios) frente a la PROPUESTA de endurecimiento (docs/propuestas/0028_endurecimiento_AccountLine_move_logged.sql, NO aplicada). Las huellas son SHA-256 del texto del disparador tal como queda en sqlite_master.",
+  "aprobada": {
+    "triggerSha256": "4409a1605991d6cd7932af3772e5f6490aaaff6c5890f80f4acabe8894b7ca94",
+    "migration0028Sha256": "74b5892b0736afcc259f26e44f0d8b547ca7cd79f9501f1bbeade2f173d3d054"
+  },
+  "propuesta": {
+    "triggerSha256": "b49fe73d90ed1b0c51224f8aa26396c909e9f7212e5cb82b5b11333b34519945",
+    "archivoSha256": "e782a89ec92525f771a99b15d85239ede5b42a1392fb2eecb6bc8a84dee3ff8f"
+  },
+  "diferencias": [
+    {
+      "op": "insert",
+      "aprobada": "",
+      "propuesta": "NOT EXISTS"
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"status\"",
+      "propuesta": "1"
+    },
+    {
+      "op": "insert",
+      "aprobada": "",
+      "propuesta": "a"
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"id\"",
+      "propuesta": "a.\"id\""
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"tenantId\"",
+      "propuesta": "a.\"tenantId\""
+    },
+    {
+      "op": "replace",
+      "aprobada": "OLD.\"tenantId\") <> 'OPEN'",
+      "propuesta": "OLD.\"tenantId\" AND a.\"status\" = 'OPEN')"
+    },
+    {
+      "op": "insert",
+      "aprobada": "",
+      "propuesta": "NOT EXISTS"
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"status\"",
+      "propuesta": "1"
+    },
+    {
+      "op": "insert",
+      "aprobada": "",
+      "propuesta": "a"
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"id\"",
+      "propuesta": "a.\"id\""
+    },
+    {
+      "op": "replace",
+      "aprobada": "\"tenantId\"",
+      "propuesta": "a.\"tenantId\""
+    },
+    {
+      "op": "replace",
+      "aprobada": "OLD.\"tenantId\") <> 'OPEN'",
+      "propuesta": "OLD.\"tenantId\" AND a.\"status\" = 'OPEN')"
+    }
+  ],
+  "aprobadaSql": "CREATE TRIGGER \"AccountLine_move_logged\" BEFORE UPDATE OF \"accountId\" ON \"AccountLine\" WHEN NEW.\"accountId\" <> OLD.\"accountId\" AND (OLD.\"voidedAt\" IS NOT NULL OR (SELECT \"status\" FROM \"Account\" WHERE \"id\" = OLD.\"accountId\" AND \"tenantId\" = OLD.\"tenantId\") <> 'OPEN' OR (SELECT \"status\" FROM \"Account\" WHERE \"id\" = NEW.\"accountId\" AND \"tenantId\" = OLD.\"tenantId\") <> 'OPEN' OR NOT EXISTS (SELECT 1 FROM \"AccountMove\" m WHERE m.\"tenantId\" = OLD.\"tenantId\" AND m.\"lineId\" = OLD.\"id\" AND m.\"fromAccountId\" = OLD.\"accountId\" AND m.\"toAccountId\" = NEW.\"accountId\"))\nBEGIN SELECT RAISE(ABORT, 'Un cargo solo cambia de cuenta entre cuentas abiertas, sin estar anulado y con su registro de movimiento'); END",
+  "propuestaSql": "CREATE TRIGGER \"AccountLine_move_logged\" BEFORE UPDATE OF \"accountId\" ON \"AccountLine\" WHEN NEW.\"accountId\" <> OLD.\"accountId\" AND (OLD.\"voidedAt\" IS NOT NULL OR NOT EXISTS (SELECT 1 FROM \"Account\" a WHERE a.\"id\" = OLD.\"accountId\" AND a.\"tenantId\" = OLD.\"tenantId\" AND a.\"status\" = 'OPEN') OR NOT EXISTS (SELECT 1 FROM \"Account\" a WHERE a.\"id\" = NEW.\"accountId\" AND a.\"tenantId\" = OLD.\"tenantId\" AND a.\"status\" = 'OPEN') OR NOT EXISTS (SELECT 1 FROM \"AccountMove\" m WHERE m.\"tenantId\" = OLD.\"tenantId\" AND m.\"lineId\" = OLD.\"id\" AND m.\"fromAccountId\" = OLD.\"accountId\" AND m.\"toAccountId\" = NEW.\"accountId\"))\nBEGIN SELECT RAISE(ABORT, 'Un cargo solo cambia de cuenta entre cuentas abiertas, sin estar anulado y con su registro de movimiento'); END"
+}

@@ -1,7 +1,7 @@
 // Ensayo MIGRACIÓN POR MIGRACIÓN sobre una copia local anonimizada (nunca sobre producción). Complementa a rehearse-migration.mjs, que ensaya el conjunto.
 // Uso: node scripts/rehearse-matrix.mjs <directorio_de_trabajo_con_original.db> [--from=0026_ludoteca_v2] [--to=0033_security]
 //   <directorio>/original.db = copia anonimizada en el estado de producción (la deja rehearse-migration.mjs).
-// Para CADA migración y para cada modo de claves foráneas (OFF = como hoy aplica db-migrate.mjs; ON = como si el servidor las impusiera):
+// Para CADA migración y para cada modo de claves foráneas (OFF = caso adverso, desactivadas explícitamente; ON = el valor POR DEFECTO de Turso, del servidor libSQL y de file:):
 //   1) un fallo inyectado al 75 % la revierte por completo (datos, esquema y registro idénticos al estado previo);
 //   2) se aplica y se comprueba que no cambió ninguna fila ni definición de tabla anterior, qué tablas nuevas trae (vacías), integridad y claves foráneas;
 //   3) tras aplicarlas todas, la reversión ESCALONADA (de la última a la primera) deja tras cada paso exactamente el estado previo a esa migración;

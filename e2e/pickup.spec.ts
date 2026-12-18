@@ -114,6 +114,8 @@ test("guardería: sin DNI registrado solo vale la confirmación del documento po
   await pick(page.getByRole("listitem").filter({ hasText: "Ana Guardería" }).locator("form").filter({ has: page.getByRole("button", { name: "Salida" }) }), "Vecina Ana");
   await page.getByRole("listitem").filter({ hasText: "Ana Guardería" }).getByLabel(/Verifiqué su documento/).check();
   await page.getByRole("listitem").filter({ hasText: "Ana Guardería" }).getByRole("button", { name: "Salida" }).click();
+  // esperar a que la salida se guarde (la acción redirige y la ficha ya no ofrece «Salida») ANTES de cambiar de página: si no, con una base remota lenta la navegación cancela la acción en curso
+  await expect(page.getByRole("listitem").filter({ hasText: "Ana Guardería" }).getByRole("button", { name: "Salida" })).toHaveCount(0);
   await page.goto("/incidents");
   const log = page.getByTestId("pickup-log").getByRole("row").filter({ hasText: "Ana Guardería" });
   await expect(log).toHaveCount(1);

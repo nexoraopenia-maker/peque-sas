@@ -138,6 +138,16 @@ run("0028: mover cargos entre cuentas (aplicación, base de pruebas)", () => {
     expect(res.some((r) => r.status === "fulfilled")).toBe(true);
   }, 120000);
 
+  // Solo con la variante endurecida del disparador (tests/hardened-0028-app.test.ts la prepara). A nivel de aplicación no se pueden desactivar las claves foráneas (Prisma no
+  // conserva el PRAGMA entre sentencias): el caso «claves foráneas desactivadas» se prueba en SQL crudo en tests/migration-0028-triggers.test.ts (60 pruebas, ambas variantes).
+  (process.env.HARDENED_0028 === "1" ? it : it.skip)("variante endurecida: los flujos siguen funcionando y mover un cargo a una cuenta de OTRO establecimiento o inexistente sigue bloqueado", async () => {
+    const t = await tab(A, uA, 2, "MV-H1"), tb = await tab(B, uB, 1, "MV-H1B");
+    await db.accountMove.create({ data: { tenantId: A, lineId: t.lines[0]!, fromAccountId: t.accountId, toAccountId: tb.accountId, kind: "MERGE", userId: uA } });
+    await expect(db.accountLine.updateMany({ where: { id: t.lines[0]!, tenantId: A }, data: { accountId: tb.accountId } })).rejects.toThrow();
+    await expect(db.accountLine.updateMany({ where: { id: t.lines[0]!, tenantId: A }, data: { accountId: "no-existe" } })).rejects.toThrow();
+    expect((await db.accountLine.findFirstOrThrow({ where: { id: t.lines[0]! } })).accountId).toBe(t.accountId);
+  }, 120000);
+
   it("permisos: pos:use y el módulo POS, y el permiso por usuario puede quitarlo; las tres acciones del servidor exigen ambos", () => {
     expect(hasPermission("RECEPTION", "pos:use")).toBe(true);
     expect(ROLE_PERMISSIONS.TEACHER.has("pos:use")).toBe(false);
