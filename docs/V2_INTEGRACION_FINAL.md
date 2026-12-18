@@ -1,7 +1,7 @@
 # Actualización integral V2 — integración, pruebas finales y procedimiento de despliegue
 
-**Rama de integración:** `v2-10-integracion` = `v2-1` → `v2-2` → `v2-3` → `v2-4` → `v2-5` → `v2-7` → `v2-8` → `v2-9` → `v2-10` (en este orden y sin conflictos).
-**V2-6 (carta QR y Food Experience) NO está incluida:** su trabajo está sin commit en el árbol principal, junto con el de otra sesión (migración 0032 y la dependencia `three`), y espera la decisión expresa del propietario sobre `three`.
+**Rama de integración:** `v2-10-integracion` = `v2-1` → `v2-2` → `v2-3` → `v2-4` → `v2-5` → `v2-7` → `v2-8` → `v2-9` → `v2-10` + V2-6 (`a71424b`, fusionada con `--no-ff`; 4 conflictos resueltos y documentados en `docs/ENSAYO_ACUMULADO_FINAL.md`).
+**V2-6 (carta QR y Food Experience) está incluida:** el propietario aprobó `three` con tres condiciones (carga optimizada, alternativa 2D y sin perjuicio móvil); se importa solo con `next/dynamic` y `ssr:false`, con detección de WebGL2 y alternativa 2.5D. **Punto de restauración previo a la integración:** etiqueta `restore/v2-10-pre-v2-6` (commit `3baf496`) y paquete verificado fuera del repositorio.
 **Producción no se ha tocado:** ninguna migración aplicada, ninguna rama publicada, ningún despliegue.
 
 ## Estado por fase (tras la verificación final de esta rama)
@@ -10,30 +10,30 @@
 | V2-1 | Ludoteca inteligente (0026) | Implementada y probada local; ensayada sobre copia anonimizada |
 | V2-2 | Catálogo, recetas e inventario (0027) | Ídem |
 | V2-3 | POS, caja por áreas, comandas, cocina, mesas (0028) | Ídem (ensayo acumulado 0026→0028) |
-| V2-4 | Membresías, paquetes y fidelización (0029) | Implementada y probada local; **sin ensayo sobre copia de producción** |
+| V2-4 | Membresías, paquetes y fidelización (0029) | Implementada y probada; **ensayada sobre copia anonimizada (acumulado 0026→0033)** |
 | V2-5 | Talleres (0030) | Ídem |
-| V2-6 | Carta QR y configuradores (0031, 0032) | **Implementada, sin commit; falta decisión sobre `three`** |
+| V2-6 | Carta QR y configuradores (0031, 0032) | Implementada, commiteada e integrada; ensayada sobre copia anonimizada; 3D no probado en móviles reales |
 | V2-7 | Portal de padres (sin migración) | Implementada y probada local |
-| V2-8 | Permisos por usuario y auditoría con valores (0033) | Implementada y probada local; investigación SUNAT sin implementar |
-| V2-9 | Informe de modo sin conexión | Solo documento |
+| V2-8 | Permisos por usuario y auditoría con valores (0033) | Implementada y probada; ensayada sobre copia anonimizada; investigación SUNAT sin implementar |
+| V2-9 | Informe de modo sin conexión | Solo documento (aprobado como documentación; **el modo sin conexión NO está implementado**; sin cobros ni movimientos de caja sin conexión) |
 | V2-10 | Integración, aislamiento, rendimiento, restauración | Pruebas y este documento |
 
-## Verificación final (rama `v2-10-integracion`, base local)
-TypeScript sin errores · ESLint 0 advertencias · `prisma validate` · build de producción · **673 pruebas unitarias · 361 de integración · 121 de navegador** (Chromium) · todas pasan.
-Pruebas nuevas de V2-10: índices por establecimiento (toda tabla con `tenantId` tiene un índice que empieza por él), **camino acumulado 0025 → última sobre datos sembrados** (ninguna fila antigua cambia, integridad y claves foráneas bien, reversión manual en orden inverso deja el esquema y los datos idénticos a producción, reaplicar reproduce el esquema final), simulacro de respaldo y restauración con `scripts/db-clone.mjs`, humo de rendimiento con 5 000 menores / 6 000 sesiones / 4 000 ventas / 1 500 membresías, y guardas estáticas de que el `tenantId` nunca viene del navegador.
+## Verificación final (rama `v2-10-integracion` con V2-1…V2-10 completas)
+TypeScript sin errores · ESLint 0 advertencias · `prisma validate` · build de producción · **702 pruebas unitarias · 374 de integración · 132 de navegador** (Chromium) · todas pasan. Las mismas suites de integración y navegador se repitieron contra la **copia anonimizada ya migrada** (ver `docs/ENSAYO_ACUMULADO_FINAL.md`: 132/132 de navegador; integración 372/374 y las 2 restantes, tiempos de espera por contención, pasan aisladas).
+Pruebas de V2-10: índices por establecimiento, **camino acumulado 0025 → 0033 sobre datos sembrados** y sobre **copia anonimizada de producción** (15 pasos: idénticas las 77 tablas existentes, 52 nuevas vacías, fallo a mitad revertido, reversión inversa idéntica a producción, reaplicación idéntica, restauración desde respaldo), **reversión y reaplicación de la 0032 con datos de las plantillas nuevas**, simulacro de respaldo y restauración, humo de rendimiento (5 000 menores, 6 000 sesiones, 4 000 ventas, 1 500 membresías; < 4 s) y guardas de aislamiento del establecimiento.
 
 ## Qué NO está verificado
-- Nada se probó en producción ni en equipos reales (iPhone, Android, tablets, impresoras ESC/POS).
-- **Sin ensayo sobre una copia anonimizada de producción** para las migraciones 0029, 0030 y 0033 (y 0031/0032): lo hecho es el ensayo con datos sembrados descrito arriba. El ensayo real requiere leer producción (solo lectura) y necesita tu autorización.
+- Nada se probó en producción ni en equipos reales (iPhone, Android, tablets, impresoras ESC/POS); la vista 3D de los configuradores solo tiene detección de WebGL2 y alternativa 2.5D.
+- El ensayo sobre la copia anonimizada valida estructura, integridad y compatibilidad; la copia es pequeña (307 filas), así que **no** valida rendimiento con volumen real.
 - Integraciones externas sin verificar con cuentas reales: Meta WhatsApp, Nubefact/SUNAT, pasarela de pago, almacenamiento S3/R2 de fotos.
 - Rendimiento: el humo es local (SQLite); no hay prueba de carga contra Turso/Vercel.
-- Variables de entorno de Vercel (Preview y Production): **no revisadas**; esta máquina no tiene la CLI de Vercel ni el proyecto enlazado.
+- Variables de entorno de Vercel (Preview y Production): **revisión preparada** (`docs/VERCEL_ENV_REVISION.md`, `scripts/env-compare.mjs`) pero **no ejecutada** sobre los valores reales; esta máquina no tiene la CLI de Vercel ni el proyecto enlazado.
 
 ## Procedimiento de despliegue (NO ejecutar sin las autorizaciones indicadas)
 Producción está en las migraciones 0001–0025 (`main` = `586e33d`). Las migraciones nuevas son solo tablas nuevas (aditivas): el código anterior sigue funcionando sin revertirlas.
-1. **Decidir V2-6:** aprobar o retirar `three`; commit de V2-6 en `v2-6-carta-qr`; integrar en `v2-10-integracion` (conflictos esperados en `lib/db/expected-migrations.ts`, `tests/schema-compat.test.ts` y migraciones 0031/0032 antes de la 0033) y repetir la verificación completa.
-2. **Revisar variables en Vercel** (Production y Preview apuntan cada una a SU base; Preview/Development nunca a producción; `AUTH_SECRET` y `CRON_SECRET` distintos). Lo hace el propietario o autoriza una CLI.
-3. **Ensayo** de las migraciones pendientes sobre una copia anonimizada de producción: `node scripts/rehearse-migration.mjs <última> <directorio> .env.prod.local --from=0026_ludoteca_v2` (solo lectura sobre producción) — **requiere autorización expresa**.
+1. ~~Decidir V2-6~~ **Hecho:** `three` aprobado, V2-6 commiteada (`a71424b`) e integrada con verificación completa.
+2. **Revisar variables en Vercel** (Production y Preview apuntan cada una a SU base; Preview/Development nunca a producción; `AUTH_SECRET` y `CRON_SECRET` distintos) con `docs/VERCEL_ENV_REVISION.md` y `node scripts/env-compare.mjs` (no imprime valores). Lo hace el propietario o autoriza una CLI. **Pendiente.**
+3. ~~Ensayo~~ **Hecho (autorizado el 18/12/2026, solo lectura):** `node scripts/rehearse-migration.mjs 0033_security <directorio> .env.prod.local --from=0026_ludoteca_v2` — 15 pasos correctos; informe en `docs/ENSAYO_ACUMULADO_FINAL.md`.
 4. **Respaldo verificado de producción:** punto de restauración de Turso (y `scripts/db-clone.mjs` a un archivo local para comparar conteos); comprobar `/api/health` antes.
 5. **Aplicar** `node --env-file=.env.prod.local scripts/db-migrate.mjs` (todo o nada por migración) — **requiere autorización expresa tras 3 y 4**.
 6. **Integrar a `main` y publicar** (subir `main` despliega a producción; subir cualquier otra rama crea una vista previa pública porque el repositorio es público) — solo con tu orden.
