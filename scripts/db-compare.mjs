@@ -5,7 +5,7 @@
 //   Los tokens se leen de variables de entorno (nunca como argumento). No imprime filas ni valores: solo nombres de tablas y recuentos.
 //   Cada base se lee dentro de UNA transacción de lectura (instantánea consistente). Código de salida 0 = idénticas.
 import { createClient } from "@libsql/client";
-import { fingerprintAll, readSchemaObjects, schemaDigest } from "./backup-lib.mjs";
+import { snapshotAll } from "./backup-lib.mjs";
 
 const arg = (k) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3);
 const [urlA, urlB] = [arg("a"), arg("b")];
@@ -13,13 +13,12 @@ if (!urlA || !urlB) { console.error("Uso: node scripts/db-compare.mjs --a=<URL> 
 const tok = (k) => { const v = arg(k); if (!v) return undefined; if (!process.env[v]) { console.error(`La variable ${v} no está definida.`); process.exit(1); } return process.env[v]; };
 const ignore = new Set(arg("ignore").split(",").filter(Boolean));
 async function snapshot(url, token) {
+  // UN solo lote de lectura (instantánea consistente en 2 peticiones): Turso caduca las transacciones HTTP largas
   const c = createClient({ url, authToken: token, intMode: "bigint" });
-  const tx = await c.transaction("read");                        // instantánea única de toda la base
-  const objs = await readSchemaObjects(tx);
-  const fp = await fingerprintAll(tx);
-  const applied = fp["_app_migrations"] ? (await tx.execute("SELECT name, checksum FROM _app_migrations ORDER BY name")).rows.map((r) => `${r.name}:${r.checksum}`) : [];
-  tx.close(); c.close();
-  return { digest: schemaDigest(objs), objs: objs.length, fp, applied };
+  const x = await snapshotAll(c);
+  const applied = x.fp["_app_migrations"] ? (await c.execute("SELECT name, checksum FROM _app_migrations ORDER BY name")).rows.map((r) => `${r.name}:${r.checksum}`) : [];
+  c.close();
+  return { digest: x.digest, objs: x.objs.length, fp: x.fp, applied };
 }
 const [A, B] = [await snapshot(urlA, tok("a-token-env")), await snapshot(urlB, tok("b-token-env"))];
 const names = [...new Set([...Object.keys(A.fp), ...Object.keys(B.fp)])].filter((t) => !ignore.has(t)).sort();
