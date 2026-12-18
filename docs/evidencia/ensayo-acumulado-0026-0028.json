@@ -1,0 +1,128 @@
+{
+  "migration": "0028_pos_caja",
+  "from": "0026_ludoteca_v2",
+  "pending": [
+    "0026_ludoteca_v2",
+    "0027_catalog_recipes",
+    "0028_pos_caja"
+  ],
+  "steps": [
+    {
+      "title": "Base creada con 25 migraciones (hasta 0025_time_accounts)",
+      "ok": true,
+      "note": "25 aplicadas"
+    },
+    {
+      "title": "Copia de producción clonada (solo lectura sobre el origen; sin credenciales de WhatsApp/SUNAT/portal)",
+      "ok": true,
+      "note": "307 filas, 70 tablas"
+    },
+    {
+      "title": "Datos personales anonimizados",
+      "ok": true,
+      "note": "Anonimizadas 78 columnas (90 filas actualizadas) en original.db. No se imprimió ningún dato."
+    },
+    {
+      "title": "Anonimización verificada (0 datos personales, credenciales ni tokens en la copia)",
+      "ok": true,
+      "note": "12 comprobaciones por recuento, todas en 0"
+    },
+    {
+      "title": "Huella inicial de todas las tablas",
+      "ok": true,
+      "note": "77 tablas, 307 filas, integrity_check=ok, claves foráneas rotas=0"
+    },
+    {
+      "title": "3 migraciones (0026_ludoteca_v2, 0027_catalog_recipes, 0028_pos_caja) en orden aplicada(s) con scripts/db-migrate.mjs",
+      "ok": true,
+      "note": "0026_ludoteca_v2: 21 sentencias en un solo lote transaccional; 0027_catalog_recipes: 37 sentencias en un solo lote transaccional; 0028_pos_caja: 48 sentencias en un solo lote transaccional"
+    },
+    {
+      "title": "Las tablas existentes quedaron idénticas (filas, contenido y columnas)",
+      "ok": true,
+      "note": "77 tablas sin cambios; 30 tablas nuevas (AccountMove, CashMovement, DiningTable, PaymentMethodConfig, PlayCapacityException, PlayCapacityRule, PlayCapacitySettings, PlaySessionZone, PlayZone, PlaygroundOverageRule, PlaygroundTicket, PlaygroundTicketSettings, PosOrder, PosOrderEvent, PosOrderItem, ProductArea, ProductCategory, ProductDetail, ProductPriceChange, Purchase, PurchaseItem, Recipe, RecipeItem, SaleArea, SalePayment, SaleRefund, StockConsumption, StockMovementDetail, Supplier, TabInfo)"
+    },
+    {
+      "title": "Integridad tras migrar",
+      "ok": true,
+      "note": "integrity_check=ok, claves foráneas rotas=0 (antes 0)"
+    },
+    {
+      "title": "Migración registrada y sin pendientes",
+      "ok": true,
+      "note": "28 aplicadas"
+    },
+    {
+      "title": "Las tablas nuevas nacen vacías",
+      "ok": true,
+      "note": "0 filas"
+    },
+    {
+      "title": "Un fallo a mitad de la última migración se revierte por completo",
+      "ok": true,
+      "note": "la migración falló (código 1); tablas de más: 0; tablas cambiadas respecto del estado previo a la última: 0; disparadores e índices idénticos: true"
+    },
+    {
+      "title": "Tras el fallo, las migraciones correctas se aplican sin problemas (reintento)",
+      "ok": true
+    },
+    {
+      "title": "Reversión con rollback.sql (0028_pos_caja → 0027_catalog_recipes → 0026_ludoteca_v2) deja la base exactamente como antes",
+      "ok": true,
+      "note": "tablas, columnas, índices y disparadores idénticos a los originales; integridad ok"
+    },
+    {
+      "title": "Se pueden volver a aplicar después de revertir y el resultado es idéntico al de la primera aplicación",
+      "ok": true
+    },
+    {
+      "title": "El respaldo previo restaura la base original sin diferencias",
+      "ok": true,
+      "note": "recuperación por copia verificada"
+    }
+  ],
+  "startedAt": "2026-12-18T00:52:58.819Z",
+  "original": {
+    "tables": 77,
+    "rows": 307,
+    "applied": 25
+  },
+  "migrated": {
+    "tables": 107,
+    "newTables": [
+      "AccountMove",
+      "CashMovement",
+      "DiningTable",
+      "PaymentMethodConfig",
+      "PlayCapacityException",
+      "PlayCapacityRule",
+      "PlayCapacitySettings",
+      "PlaySessionZone",
+      "PlayZone",
+      "PlaygroundOverageRule",
+      "PlaygroundTicket",
+      "PlaygroundTicketSettings",
+      "PosOrder",
+      "PosOrderEvent",
+      "PosOrderItem",
+      "ProductArea",
+      "ProductCategory",
+      "ProductDetail",
+      "ProductPriceChange",
+      "Purchase",
+      "PurchaseItem",
+      "Recipe",
+      "RecipeItem",
+      "SaleArea",
+      "SalePayment",
+      "SaleRefund",
+      "StockConsumption",
+      "StockMovementDetail",
+      "Supplier",
+      "TabInfo"
+    ],
+    "applied": 28,
+    "objects": 246
+  },
+  "finishedAt": "2026-12-18T00:53:10.091Z"
+}

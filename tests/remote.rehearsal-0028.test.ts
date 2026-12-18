@@ -31,7 +31,8 @@ run("Ensayo 0028 sobre la copia anonimizada de producción", () => {
     const t = await db.tenant.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
     const sales = await db.sale.aggregate({ where: { tenantId: t.id }, _sum: { totalCents: true }, _count: true });
     expect(await db.saleArea.count({ where: { tenantId: t.id } })).toBe(0);                    // la migración no inventa datos
-    const rep = await areaReport(t.id, "2000-01-01", limaDate());
+    const first = await db.sale.aggregate({ where: { tenantId: t.id }, _min: { createdAt: true } });
+    const rep = await areaReport(t.id, limaDate(first._min.createdAt ?? new Date()), limaDate());
     expect(rep.salesCents).toBe(sales._sum.totalCents ?? 0); expect(rep.salesCount).toBe(sales._count);
     expect(rep.areas.reduce((n, a) => n + a.salesCents, 0)).toBe(rep.salesCents);
     expect(rep.methods.reduce((n, m) => n + m.cents, 0)).toBe(rep.salesCents);
