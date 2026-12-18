@@ -10,7 +10,7 @@
 # los tokens que se crean son de SOLO LECTURA o de 1 día, se guardan en variables o en archivos 600 en un directorio temporal privado y nunca se imprimen.
 set -euo pipefail
 PROD="${1:-}"; STEP="${2:-}"; DRY=0; [ "${3:-}" = "--dry-run" ] && DRY=1
-[ -n "$PROD" ] && [ -n "$STEP" ] || { echo "Uso: scripts/turso-cloud-drill.sh <base-de-produccion> plan|dev|pitr|respaldo [--dry-run]"; exit 1; }
+[ -n "$PROD" ] && [ -n "$STEP" ] || { echo "Uso: scripts/turso-cloud-drill.sh <base-de-produccion> plan|dev|suite|pitr|respaldo [--dry-run]"; exit 1; }
 cd "$(dirname "$0")/.."
 PROD_ENV="${PROD_ENV:-.env.prod.local}"      # archivo con las credenciales de producción (solo lectura; nunca se imprime)
 T="${TURSO_BIN:-$HOME/.local/bin/turso}"
@@ -46,6 +46,22 @@ dev)
   fi
   run scripts/turso-dev-rehearsal.sh "$TMP/dev.env" --with-suites
   ;;
+suite)
+  NAME="peques-dev-suite-$STAMP"
+  say "Base de DESARROLLO nueva para la suite: $NAME"
+  run "$T" db create "$NAME" --wait
+  [ "$DRY" = 0 ] && trap 'echo "== Destruir la base de desarrollo $NAME (también si algo falló) =="; "$T" db destroy "$NAME" --yes >/dev/null 2>&1 && echo "✓ destruida"; rm -rf "${TMP:?}"' EXIT
+  if [ "$DRY" = 0 ]; then
+    { echo "TURSO_DATABASE_URL=$("$T" db show "$NAME" --url)"; echo "TURSO_AUTH_TOKEN=$("$T" db tokens create "$NAME" -e 1d)"; } > "$TMP/dev.env"; chmod 600 "$TMP/dev.env"
+    say "Red y transacciones HTTP (antes de la suite)"; node --env-file="$TMP/dev.env" scripts/turso-probe.mjs
+    say "Esquema: las 34 migraciones"; S0=$(date +%s); node --env-file="$TMP/dev.env" scripts/db-migrate.mjs | tail -1; echo "   ($(( $(date +%s) - S0 )) s)"
+    LOGF="$HOME/peque-sas-backups/ensayos/turso-suite-$(date -u +%Y%m%dT%H%M%SZ).log"; mkdir -p "$(dirname "$LOGF")"; chmod 700 "$(dirname "$LOGF")"
+    say "Suite de integración COMPLETA por la red real (registro: $LOGF)"; S0=$(date +%s)
+    RUN_REMOTE_TESTS=1 node --env-file="$TMP/dev.env" node_modules/vitest/vitest.mjs run remote --no-file-parallelism --reporter=verbose > "$LOGF" 2>&1 || true
+    echo "   duración: $(( ($(date +%s) - S0) / 60 )) min"; sed 's/\x1b\[[0-9;]*m//g' "$LOGF" | grep -E "Test Files|Tests " | tail -2
+    say "Red y transacciones HTTP (después de la suite)"; node --env-file="$TMP/dev.env" scripts/turso-probe.mjs | head -1
+  fi
+  ;;
 pitr)
   NAME="peques-pitr-$STAMP"
   TS="$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '5 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"
@@ -69,11 +85,16 @@ respaldo)
   if [ "$DRY" = 0 ]; then
     BKPASS="$(security find-generic-password -a "$USER" -s "$KEY" -w)" openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BKPASS -in "$BK" | tar -xf - -C "$TMP"
   else printf '   [simulacro] descifrar %s con la clave del Llavero en un directorio temporal privado\n' "$BK"; fi
-  run "$T" db create "$NAME" --from-dump "$TMP/20261218T144437Z/backup.sql" --wait
+  S0=$(date +%s); run "$T" db create "$NAME" --from-dump "$TMP/20261218T144437Z/backup.sql" --wait; echo "   creación desde el volcado: $(( $(date +%s) - S0 )) s"
   [ "$DRY" = 0 ] && trap 'echo "== Destruir la base restaurada $NAME (contiene datos reales) =="; "$T" db destroy "$NAME" --yes >/dev/null 2>&1 && echo "✓ destruida"; rm -rf "${TMP:?}"' EXIT
   if [ "$DRY" = 0 ]; then
-    export TOK_BK="$("$T" db tokens create "$NAME" -r -e 1d)"
-    node scripts/db-compare.mjs --a="file:$TMP/20261218T144437Z/backup.db" --b="$("$T" db show "$NAME" --url)" --b-token-env=TOK_BK
+    export TOK_BK="$("$T" db tokens create "$NAME" -r -e 1d)"; URL_BK="$("$T" db show "$NAME" --url)"
+    say "Comparación de las 78 tablas: respaldo descifrado ⟷ base restaurada en Turso"; S0=$(date +%s)
+    node scripts/db-compare.mjs --a="file:$TMP/20261218T144437Z/backup.db" --b="$URL_BK" --b-token-env=TOK_BK || echo "✗ DIFERENCIAS"
+    echo "   ($(( $(date +%s) - S0 )) s)"
+    say "Integridad, claves foráneas, migraciones y esquema de la base restaurada (solo lectura)"
+    { echo "TURSO_DATABASE_URL=$URL_BK"; echo "TURSO_AUTH_TOKEN=$TOK_BK"; } > "$TMP/bk.env"; chmod 600 "$TMP/bk.env"
+    node --env-file="$TMP/bk.env" scripts/prod-preflight.mjs --phase=pre --expect-commit="$(git rev-parse --short HEAD)" | grep -E "integrity|migraciones registradas|tablas|huella|ninguna" || true
   fi
   ;;
 *) echo "Paso desconocido: $STEP"; exit 1;;
