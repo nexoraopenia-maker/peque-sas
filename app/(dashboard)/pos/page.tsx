@@ -9,6 +9,10 @@ import { POS_HINT } from "@/lib/pos/tables";
 import { tableMap } from "@/lib/pos/tabs";
 import { orderProducts } from "@/lib/pos/orders";
 import { ORDER_LABEL, SERVICE_LABEL, TABLE_STATE_LABEL } from "@/lib/pos/orders-pure";
+import { pendingQrOrders, staffDishes } from "@/lib/menu/service";
+import { advanceOrderAction, cancelOrderAction } from "@/actions/pos";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { OrderBuilder } from "@/components/pos/order-builder";
 import { STATE_TONE, TABLE_STYLE } from "@/components/pos/state-style";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
@@ -24,7 +28,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
   const { tenantId } = await requirePermission("pos:use");
   const { e, ok, mesa, nuevo } = await searchParams;
   const ready = await posReady();
-  const [map, products, cash] = await Promise.all([tableMap(tenantId), ready ? orderProducts(tenantId) : [], getOpenSession(tenantId)]);
+  const [map, products, cash, qr, dishes] = await Promise.all([tableMap(tenantId), ready ? orderProducts(tenantId) : [], getOpenSession(tenantId), pendingQrOrders(tenantId), ready ? staffDishes(tenantId) : []]);
   const sel = map.tables.find((t) => t.id === mesa) ?? null;
   const kind = nuevo === "TAKEAWAY" || nuevo === "COUNTER" ? nuevo : null;
   const canManage = userCan(user, "pos:manage");
@@ -38,6 +42,20 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
       <ErrorBanner message={e} /><OkBanner message={ok} />
       {!ready && <Alert tone="warning" data-testid="pos-migration-warning">{POS_HINT}.</Alert>}
       {ready && !cash && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-fg">No hay turno de caja abierto: se pueden tomar pedidos, pero no cobrar. <Link href="/cash-register" className="underline">Abrir turno</Link></p>}
+
+      {ready && qr.length > 0 && (
+        <section className="space-y-2 rounded-lg border-2 border-info/40 p-4" aria-label="Pedidos por QR" data-testid="qr-orders"><h2 className="font-semibold">Pedidos por QR por confirmar ({qr.length})</h2>
+          <ul className="space-y-2">{qr.map((o) => (
+            <li key={o.id} className="space-y-1 rounded-lg border border-border p-3 text-sm" data-testid="qr-order">
+              <p className="font-medium">#{o.number} · {o.place} · {formatSoles(o.totalCents)}<span className="block text-xs font-normal text-muted-foreground">{o.notes}</span></p>
+              <ul className="space-y-0.5">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.description} — {formatSoles(i.unitPriceCents)}{i.options.length > 0 && <span className="block pl-4 text-xs text-muted-foreground">{i.options.map((p) => `${p.isRemoval ? "✕ " : "+ "}${p.name}${!p.isRemoval && p.quantity > 1 ? ` ×${p.quantity}` : ""}${p.priceCents > 0 ? ` (+${formatSoles(p.priceCents)})` : ""}`).join(" · ")}</span>}</li>)}</ul>
+              <div className="flex flex-wrap items-end gap-2">
+                <form action={advanceOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="expect" value="RECEIVED" /><input type="hidden" name="back" value="/pos" /><Button size="sm" data-testid="qr-confirm">Confirmar el pedido #{o.number}</Button></form>
+                <form action={cancelOrderAction} className="flex items-end gap-1"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="back" value="/pos" /><label className="text-xs">Motivo del rechazo<Input name="reason" required minLength={3} maxLength={120} className="h-8 w-48 text-xs" /></label><Button size="sm" variant="outline">Rechazar el pedido #{o.number}</Button></form>
+              </div>
+            </li>))}</ul>
+        </section>
+      )}
 
       {ready && (
         <>
@@ -83,14 +101,14 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
               )}
               {sel.tabs.length > 1
                 ? <p className="text-sm text-muted-foreground">La mesa tiene varias cuentas: abre la que corresponda para agregar una comanda.</p>
-                : <OrderBuilder products={products} keyValue={randomUUID()} {...(sel.tabs[0] ? { accountId: sel.tabs[0].accountId } : { tableId: sel.id, kind: "TABLE" as const })} submitLabel={sel.tabs[0] ? "Agregar comanda a la cuenta" : "Abrir cuenta y enviar a cocina"} />}
+                : <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} {...(sel.tabs[0] ? { accountId: sel.tabs[0].accountId } : { tableId: sel.id, kind: "TABLE" as const })} submitLabel={sel.tabs[0] ? "Agregar comanda a la cuenta" : "Abrir cuenta y enviar a cocina"} />}
             </section>
           )}
 
           {kind && (
             <section className="space-y-2 rounded-lg border border-border p-4" data-testid="new-order-panel">
               <h2 className="font-semibold">{SERVICE_LABEL[kind]}</h2>
-              <OrderBuilder products={products} keyValue={randomUUID()} kind={kind} submitLabel="Enviar comanda a cocina" />
+              <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} kind={kind} submitLabel="Enviar comanda a cocina" />
             </section>
           )}
 

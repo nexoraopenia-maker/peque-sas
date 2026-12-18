@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Pruebas de humo en NAVEGADOR REAL (Chromium) contra `next dev` en el puerto 3100 y la base Turso de desarrollo (.env.local).
 // Los datos de prueba llevan un prefijo único y se borran al terminar (e2e/global-teardown.ts). NUNCA apuntar a producción.
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);          // E2E_PORT / E2E_S3_PORT: para correr dos juegos de pruebas a la vez sin chocar
+const S3_PORT = Number(process.env.E2E_S3_PORT ?? 3190);
 export default defineConfig({
   testDir: "./e2e",
   testMatch: /.*\.spec\.ts/,
@@ -22,6 +23,6 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // APP_URL apunta al puerto de prueba para que los enlaces de invitación funcionen; el resto viene de .env.local
-    env: { APP_URL: `http://localhost:${PORT}`, NEXT_TELEMETRY_DISABLED: "1", S3_ENDPOINT: "http://127.0.0.1:3190", S3_BUCKET: "e2e-bucket", S3_ACCESS_KEY_ID: "TESTKEY", S3_SECRET_ACCESS_KEY: "testsecret", S3_REGION: "auto" },   // S3 FALSO local (e2e/support/fake-s3.ts)
+    env: { APP_URL: `http://localhost:${PORT}`, NEXT_TELEMETRY_DISABLED: "1", S3_ENDPOINT: `http://127.0.0.1:${S3_PORT}`, S3_BUCKET: "e2e-bucket", S3_ACCESS_KEY_ID: "TESTKEY", S3_SECRET_ACCESS_KEY: "testsecret", S3_REGION: "auto" },   // S3 FALSO local (e2e/support/fake-s3.ts)
   },
 });

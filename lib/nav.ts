@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/playground", label: "Ludoteca", icon: "playground", group: "operacion", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
   { href: "/playground/accounts", label: "Cuentas", icon: "receipts", group: "operacion", accent: "playground", perm: "cash:use", module: "PLAYGROUND" },
   { href: "/pos", label: "Cafetería y mesas", icon: "pos", group: "operacion", accent: "cash", perm: "pos:use", module: "POS" },
+  { href: "/menu", label: "Carta digital", icon: "pos", group: "operacion", accent: "cash", perm: "menu:manage", module: "POS" },
   { href: "/kitchen", label: "Cocina", icon: "kitchen", group: "operacion", accent: "cash", perm: "kitchen:use", module: "POS" },
   { href: "/workshops", label: "Talleres", icon: "workshop", group: "operacion", accent: "daycare", perm: "workshops:run", module: "WORKSHOPS" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },

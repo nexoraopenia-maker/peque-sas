@@ -17,7 +17,7 @@ export const isDemoStaff = (u: { email: string; role: string }) => u.role !== "O
 export const PURGE_COVERAGE: Record<string, string[]> = {
   Child: ["WorkshopEnrollment", "WorkshopAttendance", "WorkshopProgress", "MembershipChild", "ChildGuardian", "PlaygroundSession", "AuthorizedPickup", "PlaygroundIncident", "Enrollment", "DaycareAttendance", "DaycareLog", "DaycareIncident", "DaycareNotification", "DaycareProfile", "PrepaidLedger"],
   Guardian: ["Membership", "LoyaltyRewardRedemption", "ChildGuardian", "ParentAccessCode", "LoyaltyLedger", "ConsentEvent", "CampaignRecipient"],
-  Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem", "ProductArea", "PosOrderItem"],
+  Product: ["StockMovement", "PlaygroundConsumption", "ProductDetail", "ProductPriceChange", "Recipe", "RecipeItem", "StockConsumption", "PurchaseItem", "ProductArea", "PosOrderItem", "MenuProduct", "MenuGroup", "MenuOption"],
   StockMovement: ["StockMovementDetail"],
   Recipe: ["RecipeItem"],
   Purchase: ["PurchaseItem"],
@@ -28,6 +28,10 @@ export const PURGE_COVERAGE: Record<string, string[]> = {
   Workshop: ["WorkshopSlot", "WorkshopSession", "WorkshopEnrollment", "WorkshopProgress"],
   WorkshopSession: ["WorkshopAttendance"],
   WorkshopEnrollment: ["WorkshopAttendance"],
+  PosOrderItem: ["PosOrderItemOption"],
+  AccountLine: ["AccountLineOption"],
+  MenuGroup: ["MenuOption"],
+  MenuOption: ["MenuConflict"],
   Sale: ["SaleItem", "SalePayment", "SaleArea", "SaleRefund"],
 };
 export type PurgeCounts = { families: number; children: number; products: number; staff: number; activity: number };

@@ -100,8 +100,19 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     // V2-3 (migración 0028, puede no estar aplicada): devoluciones, pagos y reparto por áreas de esas ventas; ítems de comanda y área de los productos de ejemplo
     if (await tableExists("SaleArea", tx as never)) {
       for (const m of ["saleRefund", "salePayment", "saleArea"] as const) await (tx[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });
+      const items = (await tx.posOrderItem.findMany({ where: { tenantId: tid, productId: ps }, select: { id: true } })).map((x) => x.id);
+      if (await tableExists("PosOrderItemOption", tx as never)) await tx.posOrderItemOption.deleteMany({ where: { tenantId: tid, itemId: { in: items } } });
       await tx.posOrderItem.deleteMany({ where: { tenantId: tid, productId: ps } });
       await tx.productArea.deleteMany({ where: { tenantId: tid, productId: ps } });
+    }
+    // V2-6 (migración 0031, puede no estar aplicada): carta, opciones y consumos de los productos de ejemplo
+    if (await tableExists("MenuProduct", tx as never)) {
+      const groups = (await tx.menuGroup.findMany({ where: { tenantId: tid, productId: ps }, select: { id: true } })).map((g) => g.id);
+      const options = (await tx.menuOption.findMany({ where: { tenantId: tid, OR: [{ groupId: { in: groups } }, { consumeProductId: ps }] }, select: { id: true } })).map((o) => o.id);
+      await tx.menuConflict.deleteMany({ where: { tenantId: tid, OR: [{ optionAId: { in: options } }, { optionBId: { in: options } }] } });
+      await tx.menuOption.deleteMany({ where: { tenantId: tid, id: { in: options } } });
+      await tx.menuGroup.deleteMany({ where: { tenantId: tid, id: { in: groups } } });
+      await tx.menuProduct.deleteMany({ where: { tenantId: tid, productId: ps } });
     }
     await tx.saleItem.deleteMany({ where: { tenantId: tid, saleId: { in: sales } } });
     n(await tx.sale.deleteMany({ where: { tenantId: tid, id: { in: sales } } }));
@@ -114,6 +125,10 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     // Fase 7 (migración 0025, puede no estar aplicada): cuentas de consumo de las sesiones, reservas, menores y apoderados de ejemplo, y cargos de productos de ejemplo
     if (await tableExists("Account", tx as never)) {
       const accounts = (await tx.account.findMany({ where: { tenantId: tid, OR: [{ sessionId: { in: sessions } }, { reservationId: { in: resv } }, { childId: kids }, { guardianId: gs }] }, select: { id: true } })).map((a) => a.id);
+      if (await tableExists("AccountLineOption", tx as never)) {
+        const lines = (await tx.accountLine.findMany({ where: { tenantId: tid, OR: [{ accountId: { in: accounts } }, { productId: ps }] }, select: { id: true } })).map((l) => l.id);
+        await tx.accountLineOption.deleteMany({ where: { tenantId: tid, OR: [{ lineId: { in: lines } }, { productId: ps }] } });
+      }
       await tx.accountLine.deleteMany({ where: { tenantId: tid, OR: [{ accountId: { in: accounts } }, { productId: ps }] } });
       n(await tx.account.deleteMany({ where: { tenantId: tid, id: { in: accounts } } }));
     }

@@ -20,6 +20,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   "reports:view": "Ver y exportar reportes",
   "sunat:issue": "Emitir comprobantes electrónicos", "sunat:manage": "Gestionar comprobantes (notas, reenvíos, configuración)",
   "pos:use": "Tomar pedidos en cafetería y mesas", "pos:manage": "Gestionar el POS (mesas, medios de pago, carta)", "pos:authorize": "Autorizar cancelaciones de comandas", "kitchen:use": "Usar la pantalla de cocina",
+  "menu:manage": "Gestionar la carta digital (QR, platos, configuradores y pedidos desde el celular)",
   "memberships:sell": "Vender y cobrar membresías", "memberships:manage": "Gestionar planes y membresías",
   "workshops:manage": "Gestionar talleres", "workshops:enroll": "Inscribir niños en talleres", "workshops:run": "Tomar asistencia y registrar progreso en talleres",
 };
@@ -31,7 +32,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   { key: "playground", label: "Ludoteca", permissions: ["playground:use", "playground:extend", "capacity:override"] },
   { key: "daycare", label: "Guardería", permissions: ["daycare:manage", "daycare:attendance", "teacherboard:use"] },
   { key: "reservations", label: "Reservas y eventos", permissions: ["reservations:read", "reservations:write", "refunds:manage"] },
-  { key: "pos", label: "Cafetería y cocina", permissions: ["pos:use", "pos:manage", "pos:authorize", "kitchen:use", "inventory:manage"] },
+  { key: "pos", label: "Cafetería y cocina", permissions: ["pos:use", "pos:manage", "pos:authorize", "kitchen:use", "menu:manage", "inventory:manage"] },
   { key: "memberships", label: "Membresías y talleres", permissions: ["memberships:sell", "memberships:manage", "workshops:manage", "workshops:enroll", "workshops:run"] },
   { key: "marketing", label: "Marketing", permissions: ["coupons:view", "coupons:manage", "marketing:manage", "loyalty:configure"] },
   { key: "whatsapp", label: "WhatsApp y automatizaciones", permissions: ["whatsapp:use", "whatsapp:configure", "automations:manage"] },

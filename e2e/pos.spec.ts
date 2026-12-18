@@ -46,7 +46,8 @@ test("configurar: medio de pago «Link de pago» con n.º de operación y dos me
   const dup = page.getByTestId("new-table-form");
   await dup.getByLabel("Nombre o número").fill("T1"); await dup.getByRole("button", { name: "Crear mesa" }).click();
   await expect(page.getByText("Ya existe una mesa llamada «T1»")).toBeVisible();
-  await expect(page.getByTestId("table-row")).toHaveCount(2);
+  // otras pruebas de la suite (carta QR) también crean mesas en este establecimiento: se verifica lo propio, no el total
+  await expect(page.getByTestId("table-row").filter({ hasText: /\bT1\b/ })).toHaveCount(1); await expect(page.getByTestId("table-row").filter({ hasText: /\bT2\b/ })).toHaveCount(1);
   expect(await noOverflow(page)).toBe(true);
 });
 
@@ -82,7 +83,7 @@ test("comanda en la mesa T1: se confirma, la cocina la ve, avanza por estados y 
   await page.goto("/pos"); await expect(card(page, "T1")).toHaveAttribute("data-state", "READY");
   // impresión de la comanda
   await page.goto("/kitchen");
-  const printHref = await page.getByTestId("kitchen-card").first().getByRole("link", { name: "Imprimir" }).getAttribute("href");
+  const printHref = await page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" }).first().getByRole("link", { name: "Imprimir" }).getAttribute("href");
   await page.goto(printHref!);
   await expect(page.getByTestId("print-order")).toContainText("COMANDA"); await expect(page.getByTestId("print-order")).toContainText("Mesa T1"); await expect(page.getByTestId("print-order")).toContainText("sin hielo");
   // entrega desde la cuenta

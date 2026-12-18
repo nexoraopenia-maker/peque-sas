@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { posReady } from "@/lib/pos/payments";
 import { POS_HINT } from "@/lib/pos/tables";
-import { kitchenBoard } from "@/lib/pos/orders";
+import { kitchenBoard, kitchenNote } from "@/lib/pos/orders";
 import { NEXT_ACTION, ORDER_LABEL, urgency, type OrderStatus } from "@/lib/pos/orders-pure";
 import { advanceOrderAction } from "@/actions/pos";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
@@ -50,7 +50,9 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
                       <span className="flex items-center gap-1"><Badge tone={URG[u]}>{o.waitMin} min · {URG_LABEL[u]}</Badge>{o.source === "QR" && <Badge tone="info">QR</Badge>}</span>
                     </header>
                     <ul className="space-y-1">
-                      {o.items.map((i) => <li key={i.id} className="text-base"><span className="font-semibold">{i.quantity} ×</span> {i.description}{i.notes && <span className="block text-sm text-warning-fg">⚠ {i.notes}</span>}</li>)}
+                      {o.items.map((i) => <li key={i.id} className="text-base"><span className="font-semibold">{i.quantity} ×</span> {i.description}
+                        {i.options.length > 0 && <span className="block text-sm" data-testid="kitchen-options">{i.options.map((op, k) => <span key={k} className={op.isRemoval ? "mr-2 font-semibold text-danger-fg" : "mr-2 text-muted-foreground"}>{op.isRemoval ? "✕ " : "+ "}{op.text}</span>)}</span>}
+                        {kitchenNote(i.notes, i.options.length > 0) && <span className="block text-sm text-warning-fg" data-testid="kitchen-note">⚠ {kitchenNote(i.notes, i.options.length > 0)}</span>}</li>)}
                     </ul>
                     {o.notes && <p className="rounded-md bg-muted p-2 text-sm">Nota: {o.notes}</p>}
                     <footer className="flex flex-wrap items-center gap-2">
