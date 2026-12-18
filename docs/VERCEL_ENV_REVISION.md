@@ -41,6 +41,5 @@ El comparador falla (código 1) si: Preview/Development usan la misma base, el m
 
 Comparación de los archivos locales `.env.prod.local` (respaldo operativo) y `.env.local` (desarrollo): bases, tokens, `AUTH_SECRET` y `CRON_SECRET` **distintos** (correcto). Hallazgo: en `.env.prod.local`, `APP_URL` **no es https** (probablemente un valor de desarrollo). Es solo el respaldo local; lo que cuenta es el valor de Vercel Production, que debe ser https.
 
-## 5. Resultado de la revisión de Vercel
-
-Pendiente: requiere los archivos exportados o acceso a la consola. Nada más se ejecuta sobre Vercel sin autorización.
+## 5. Resultado de la revisión de Vercel (18/12/2026, solo lectura)
+Ejecutada con la sesión de Vercel CLI de esta máquina (proyecto `peque-sas`). **Production:** 8 variables, todas de tipo *Secret* (no legibles); validadas por comportamiento con `/api/health` de producción: base conectada, 25/25 migraciones, `errors: []`, `APP_URL` https, sin MOCK, sin credenciales incompletas. **Preview y Development: sin ninguna variable** (no hay conexión con producción, pero las vistas previas no funcionan hasta que el propietario cree una base Turso de desarrollo y sus variables). No se modificó nada. Detalle en `docs/RESPALDO_PRODUCCION.md`.
