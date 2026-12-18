@@ -135,6 +135,7 @@ test("cuenta de apoderado o grupo: abrir, cargar producto y cargo libre, ver el 
   await open.getByRole("button", { name: "Abrir cuenta" }).click();
   await expect(page.getByText("Cuenta abierta")).toBeVisible();
   const acc = page.getByTestId("account-card").filter({ hasText: "Mesa Cumple E2E" });
+  await pick(acc.locator('select[name="productId"]'), "Gaseosa E2E");     // por nombre: otras pruebas de la suite agregan productos que pasan a ser la primera opción
   await acc.getByLabel("Cant.").first().fill("2");
   await acc.getByRole("button", { name: "Cargar producto" }).click();
   await expect(acc.getByTestId("account-total")).toHaveText(/S\/\s*7\.00/);

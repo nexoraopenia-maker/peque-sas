@@ -1,34 +1,47 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createOrderAction } from "@/actions/pos";
 import { formatSoles } from "@/lib/billing/money";
+import type { Selection } from "@/lib/menu/engine";
+import type { Dish } from "@/lib/menu/service";
+import { Configurator } from "@/components/menu/configurator";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export type BuilderProduct = { id: string; name: string; priceCents: number; category: string | null; stock: number | null; makeable: number | null };
 type Row = { qty: number; notes: string };
+/** Plato armado en el configurador: una línea por cada combinación distinta. El precio mostrado es una vista previa; el servidor lo recalcula al enviar. */
+type Armed = { key: number; productId: string; name: string; selections: Selection[]; qty: number; unitPriceCents: number; summary: string; notes: string };
 
 /**
- * Armador de comandas: toca un producto para sumarlo, ajusta cantidades y agrega una nota por ítem («sin cebolla»). El precio lo calcula el servidor
- * (aquí solo se muestra una vista previa); la clave de operación evita que un doble toque cree dos comandas.
+ * Armador de comandas: toca un producto para sumarlo, ajusta cantidades y agrega una nota por ítem («sin cebolla»). Los productos con opciones (hamburguesa, pizza,
+ * helado, waffle, malteada, postre, bebida…) se arman con el configurador: eligen tamaño, ingredientes y extras, ven el dibujo y el precio, y la comanda lleva el detalle a cocina.
+ * El precio lo calcula el servidor (aquí solo se muestra una vista previa); la clave de operación evita que un doble toque cree dos comandas.
  */
-export function OrderBuilder({ products, accountId, tableId, kind, keyValue, submitLabel = "Enviar comanda a cocina" }: { products: BuilderProduct[]; accountId?: string; tableId?: string; kind?: "TABLE" | "TAKEAWAY" | "COUNTER"; keyValue: string; submitLabel?: string }) {
+export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, keyValue, submitLabel = "Enviar comanda a cocina" }: { products: BuilderProduct[]; dishes?: Dish[]; accountId?: string; tableId?: string; kind?: "TABLE" | "TAKEAWAY" | "COUNTER"; keyValue: string; submitLabel?: string }) {
   const [rows, setRows] = useState<Record<string, Row>>({});
+  const [armed, setArmed] = useState<Armed[]>([]);
+  const [open, setOpen] = useState<Dish | null>(null);
   const [q, setQ] = useState("");
   const [customer, setCustomer] = useState("");
   const [notes, setNotes] = useState("");
+  const dishOf = useMemo(() => new Map(dishes.map((d) => [d.productId, d])), [dishes]);
   const byCat = useMemo(() => {
     const m = new Map<string, BuilderProduct[]>();
     for (const p of products.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase()))) { const k = p.category ?? "Otros"; m.set(k, [...(m.get(k) ?? []), p]); }
     return [...m];
   }, [products, q]);
+  useEffect(() => { if (!open) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [open]);
   const chosen = products.filter((p) => (rows[p.id]?.qty ?? 0) > 0);
-  const total = chosen.reduce((n, p) => n + p.priceCents * rows[p.id]!.qty, 0);
+  const total = chosen.reduce((n, p) => n + p.priceCents * rows[p.id]!.qty, 0) + armed.reduce((n, a) => n + a.unitPriceCents * a.qty, 0);
+  const count = chosen.reduce((n, p) => n + rows[p.id]!.qty, 0) + armed.reduce((n, a) => n + a.qty, 0);
   const set = (id: string, f: (r: Row) => Row) => setRows((s) => { const r = f(s[id] ?? { qty: 0, notes: "" }); const n = { ...s }; if (r.qty <= 0) delete n[id]; else n[id] = r; return n; });
-  const payload = JSON.stringify(chosen.map((p) => ({ productId: p.id, quantity: rows[p.id]!.qty, notes: rows[p.id]!.notes })));
+  const setArm = (key: number, f: (a: Armed) => Armed | null) => setArmed((cur) => cur.flatMap((a) => { if (a.key !== key) return [a]; const n = f(a); return n ? [n] : []; }));
+  const payload = JSON.stringify([...chosen.map((p) => ({ productId: p.id, quantity: rows[p.id]!.qty, notes: rows[p.id]!.notes })), ...armed.map((a) => ({ productId: a.productId, quantity: a.qty, notes: a.notes, selections: a.selections }))]);
 
   return (
+    <>
     <form action={createOrderAction} className="space-y-3 rounded-lg border border-border p-3" data-testid="order-builder">
       <input type="hidden" name="key" value={keyValue} />
       {accountId && <input type="hidden" name="accountId" value={accountId} />}
@@ -46,14 +59,20 @@ export function OrderBuilder({ products, accountId, tableId, kind, keyValue, sub
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{cat}</h3>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((p) => {
-              const r = rows[p.id];
+              const r = rows[p.id], dish = dishOf.get(p.id), mine = armed.filter((a) => a.productId === p.id).reduce((n, a) => n + a.qty, 0);
               return (
-                <li key={p.id} className={`rounded-md border p-2 text-sm ${r ? "border-primary bg-primary/5" : "border-border"}`}>
-                  <button type="button" className="flex w-full items-start justify-between gap-2 text-left" onClick={() => set(p.id, (x) => ({ ...x, qty: x.qty + 1 }))} aria-label={`Agregar ${p.name}`}>
-                    <span className="font-medium">{p.name}</span><span className="whitespace-nowrap">{formatSoles(p.priceCents)}</span>
-                  </button>
-                  <p className="text-xs text-muted-foreground">{p.makeable !== null ? `Se pueden preparar ${p.makeable}` : p.stock !== null ? `Stock ${p.stock}` : ""}</p>
-                  {r && (
+                <li key={p.id} className={`rounded-md border p-2 text-sm ${r || mine ? "border-primary bg-primary/5" : "border-border"}`}>
+                  {dish ? (
+                    <button type="button" className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setOpen(dish)} aria-label={`Armar ${p.name}`} data-testid={`arm-${p.name}`}>
+                      <span className="font-medium">{p.name}<span className="ml-1 rounded bg-primary/10 px-1 text-[10px] font-semibold uppercase">Armar</span></span><span className="whitespace-nowrap">desde {formatSoles(p.priceCents)}</span>
+                    </button>
+                  ) : (
+                    <button type="button" className="flex w-full items-start justify-between gap-2 text-left" onClick={() => set(p.id, (x) => ({ ...x, qty: x.qty + 1 }))} aria-label={`Agregar ${p.name}`}>
+                      <span className="font-medium">{p.name}</span><span className="whitespace-nowrap">{formatSoles(p.priceCents)}</span>
+                    </button>
+                  )}
+                  <p className="text-xs text-muted-foreground">{p.makeable !== null ? `Se pueden preparar ${p.makeable}` : p.stock !== null ? `Stock ${p.stock}` : ""}{mine > 0 ? ` · ${mine} armado(s) en la comanda` : ""}</p>
+                  {r && !dish && (
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Button type="button" size="xs" variant="outline" aria-label={`Quitar uno de ${p.name}`} onClick={() => set(p.id, (x) => ({ ...x, qty: x.qty - 1 }))}>−</Button>
                       <span className="min-w-6 text-center font-semibold" data-testid={`qty-${p.name}`}>{r.qty}</span>
@@ -67,10 +86,38 @@ export function OrderBuilder({ products, accountId, tableId, kind, keyValue, sub
           </ul>
         </section>
       ))}
+
+      {armed.length > 0 && (
+        <section className="space-y-1 rounded-md border border-border p-2" aria-label="Platos armados" data-testid="armed-list">
+          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Platos armados</h3>
+          <ul className="space-y-2">{armed.map((a) => (
+            <li key={a.key} className="space-y-1 text-sm" data-testid="armed-item">
+              <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{a.name}</span><span>{formatSoles(a.unitPriceCents)}</span>
+                <Button type="button" size="xs" variant="outline" aria-label={`Quitar uno de ${a.name} armado`} onClick={() => setArm(a.key, (x) => (x.qty > 1 ? { ...x, qty: x.qty - 1 } : null))}>−</Button>
+                <span className="min-w-6 text-center font-semibold" data-testid="armed-qty">{a.qty}</span>
+                <Button type="button" size="xs" variant="outline" aria-label={`Sumar uno de ${a.name} armado`} onClick={() => setArm(a.key, (x) => ({ ...x, qty: Math.min(20, x.qty + 1) }))}>+</Button>
+                <Button type="button" size="xs" variant="ghost" aria-label={`Quitar ${a.name} armado`} onClick={() => setArm(a.key, () => null)}>Quitar</Button></div>
+              {a.summary && <p className="text-xs text-muted-foreground">{a.summary}</p>}
+              <label className="flex items-center gap-1 text-xs"><span className="sr-only">Nota de {a.name} armado</span><Input value={a.notes} onChange={(e) => setArm(a.key, (x) => ({ ...x, notes: e.target.value }))} maxLength={60} placeholder="Nota (para cocina)" className="h-7 max-w-xs text-xs" aria-label={`Nota de ${a.name} armado`} /></label>
+            </li>))}</ul>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-        <p className="text-sm">{chosen.length === 0 ? "Toca los productos para armar la comanda." : <><span className="font-semibold">{chosen.reduce((n, p) => n + rows[p.id]!.qty, 0)}</span> ítems · <span className="font-semibold" data-testid="builder-total">{formatSoles(total)}</span></>}</p>
-        <Button disabled={chosen.length === 0}>{submitLabel}</Button>
+        <p className="text-sm">{count === 0 ? "Toca los productos para armar la comanda." : <><span className="font-semibold">{count}</span> ítems · <span className="font-semibold" data-testid="builder-total">{formatSoles(total)}</span></>}</p>
+        <Button disabled={count === 0}>{submitLabel}</Button>
       </div>
+
     </form>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={`Armar ${open.name}`} data-testid="arm-dialog" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
+          <div className="w-full max-w-4xl space-y-3 rounded-xl bg-background p-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{open.name}</h2><Button type="button" size="sm" variant="outline" onClick={() => setOpen(null)} data-testid="arm-close">Cerrar</Button></div>
+            <Configurator key={open.productId} name={open.name} template={open.template} config={open.config} groups={open.groups} addLabel="Agregar a la comanda"
+              onAdd={(r) => { setArmed((cur) => [...cur, { key: Date.now() + cur.length, productId: open.productId, name: open.name, selections: r.selections, qty: r.quantity, unitPriceCents: r.unitPriceCents, summary: r.summary, notes: "" }]); setOpen(null); }} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }

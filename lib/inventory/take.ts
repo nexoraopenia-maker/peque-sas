@@ -8,10 +8,10 @@ import { assertSellable, giveByRecipe, inventoryReady, tagMovement, takeByRecipe
  * Con la migración 0027: bloquea productos agotados/ocultos/no vendibles, etiqueta el movimiento (venta) y, si el producto se descuenta por RECETA,
  * descuenta sus ingredientes una sola vez por `source` (la venta, el cargo o el consumo que lo origina; obligatorio en ese caso).
  */
-export async function takeStock(tx: Tx, tenantId: string, userId: string, productId: string, quantity: number, reason: string, source?: StockSource) {
+export async function takeStock(tx: Tx, tenantId: string, userId: string, productId: string, quantity: number, reason: string, source?: StockSource, opts: { internal?: boolean } = {}) {
   const v2 = await inventoryReady(tx);
   const detail = v2 ? await tx.productDetail.findFirst({ where: { tenantId, productId } }) : null;
-  if (detail) await assertSellable(tx, tenantId, productId, detail);
+  if (detail && !opts.internal) await assertSellable(tx, tenantId, productId, detail);   // `internal`: insumos de una opción del configurador (no se venden solos)
   if (detail?.stockMode === "RECIPE") {
     if (!source) throw new BillingError("Error interno: la venta de un producto por receta necesita su origen");
     return takeByRecipe(tx, tenantId, userId, productId, quantity, reason, source);

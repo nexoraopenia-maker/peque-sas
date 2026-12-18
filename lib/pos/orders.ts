@@ -7,6 +7,8 @@ import { addLineTx, voidLineTx } from "@/lib/accounts/tx";
 import { NEXT, ORDER_LABEL, cancelNeedsAuthorization, canTransition, isFinal, validateNote, validateReason, waitMinutes, type OrderStatus, type ServiceKind } from "./orders-pure";
 import { sellableProducts } from "@/lib/inventory/catalog";
 import { needPos } from "./tables";
+import { tableExists } from "@/lib/db/schema";
+import { composeItemNote, freeNoteOf, type ConfiguredItem } from "@/lib/menu/order-rows";
 import { posReady } from "./payments";
 import { loadOpenTab, openTabTx } from "./tabs";
 
@@ -16,7 +18,8 @@ import { loadOpenTab, openTabTx } from "./tabs";
  * El inventario se descuenta AL CONFIRMAR (los cargos de la cuenta, con el motor de recetas, una sola vez por cargo) y se devuelve al cancelar o anular.
  * Cada cambio de estado es una actualización condicionada al estado anterior: dos cocineros no pueden avanzar la misma comanda a la vez.
  */
-export type NewItem = { productId: string; quantity: number; notes?: string | null };
+/** `configured`: plato armado en el configurador, ya validado y valorizado por el servidor (ver `priceStaffItems`); sin él se cobra el precio del producto. */
+export type NewItem = { productId: string; quantity: number; notes?: string | null; configured?: ConfiguredItem };
 const MAX_ITEMS = 40;
 const isUnique = (e: unknown) => /UNIQUE|constraint/i.test(e instanceof Error ? e.message : "");
 const STAMP: Partial<Record<OrderStatus, "confirmedAt" | "preparingAt" | "readyAt" | "deliveredAt">> = { CONFIRMED: "confirmedAt", PREPARING: "preparingAt", READY: "readyAt", DELIVERED: "deliveredAt" };
@@ -26,7 +29,7 @@ async function event(tx: Tx, tenantId: string, orderId: string, from: OrderStatu
 }
 
 /** Número correlativo por establecimiento, asignado en la MISMA sentencia que inserta la comanda (sin carreras). */
-async function insertOrder(tx: Tx, p: { id: string; tenantId: string; accountId: string; source: string; notes: string | null; key: string; userId: string | null }) {
+export async function insertOrder(tx: Tx, p: { id: string; tenantId: string; accountId: string; source: string; notes: string | null; key: string; userId: string | null }) {
   const now = new Date().toISOString();
   await tx.$executeRaw`INSERT INTO "PosOrder" ("id","tenantId","number","accountId","source","status","notes","idempotencyKey","createdById","createdAt","updatedAt")
     SELECT ${p.id}, ${p.tenantId}, COALESCE(MAX("number"), 0) + 1, ${p.accountId}, ${p.source}, 'RECEIVED', ${p.notes}, ${p.key}, ${p.userId}, ${now}, ${now} FROM "PosOrder" WHERE "tenantId" = ${p.tenantId}`;
@@ -40,8 +43,15 @@ export async function confirmOrderTx(tx: Tx, p: { tenantId: string; userId: stri
   if (order.status !== "RECEIVED") throw new BillingError("La comanda ya fue confirmada o cancelada");
   const { acc } = await loadOpenTab(tx, p.tenantId, order.accountId);
   const items = await tx.posOrderItem.findMany({ where: { tenantId: p.tenantId, orderId: order.id, accountLineId: null }, orderBy: { createdAt: "asc" } });
+  const withOptions = items.length > 0 && (await tableExists("PosOrderItemOption", tx as never));
   for (const it of items) {
-    const line = await addLineTx(tx, { tenantId: p.tenantId, userId: p.userId, account: acc, input: { kind: "PRODUCT", productId: it.productId, quantity: it.quantity, idempotencyKey: `ord:${it.id}` } });
+    // Plato armado en el configurador (V2-6): precio ya calculado por el servidor al recibir el pedido y consumo de las opciones elegidas
+    const opts = withOptions ? await tx.posOrderItemOption.findMany({ where: { tenantId: p.tenantId, itemId: it.id } }) : [];
+    const product = await tx.product.findFirst({ where: { id: it.productId, tenantId: p.tenantId }, select: { priceCents: true } });
+    const consume = new Map<string, number>();
+    for (const o of opts) if (!o.isRemoval && o.consumeProductId && o.consumeQty > 0) consume.set(o.consumeProductId, (consume.get(o.consumeProductId) ?? 0) + o.consumeQty);
+    const configured = opts.length > 0 || (product && product.priceCents !== it.unitPriceCents) ? { unitPriceCents: it.unitPriceCents, consumptions: [...consume].map(([productId, quantity]) => ({ productId, quantity })) } : undefined;
+    const line = await addLineTx(tx, { tenantId: p.tenantId, userId: p.userId, account: acc, input: { kind: "PRODUCT", productId: it.productId, quantity: it.quantity, idempotencyKey: `ord:${it.id}`, ...(configured ? { configured } : {}) } });
     const u = await tx.posOrderItem.updateMany({ where: { id: it.id, tenantId: p.tenantId, accountLineId: null }, data: { accountLineId: line.id } });
     if (u.count !== 1) throw new BillingError("La comanda cambió mientras se confirmaba");
   }
@@ -68,7 +78,10 @@ export async function createOrder(i: CreateOrderInput): Promise<{ orderId: strin
   if (key.length < 8 || key.length > 80) throw new BillingError("Clave de operación inválida");
   if (!Array.isArray(i.items) || i.items.length === 0) throw new BillingError("Agrega al menos un producto a la comanda");
   if (i.items.length > MAX_ITEMS) throw new BillingError(`Máximo ${MAX_ITEMS} productos por comanda`);
-  for (const it of i.items) if (!it.productId || !Number.isSafeInteger(it.quantity) || it.quantity < 1 || it.quantity > 1000) throw new BillingError("Cantidad inválida (1 a 1000)");
+  for (const it of i.items) {
+    if (!it.productId || !Number.isSafeInteger(it.quantity) || it.quantity < 1 || it.quantity > 1000) throw new BillingError("Cantidad inválida (1 a 1000)");
+    if (it.configured && (!Number.isSafeInteger(it.configured.unitPriceCents) || it.configured.unitPriceCents < 0 || it.configured.options.length > 60)) throw new BillingError("El plato armado no es válido: vuelve a armarlo");
+  }
   const notes = validateNote(i.notes, 200);
   try {
     return await transact(async (tx) => {
@@ -92,7 +105,13 @@ export async function createOrder(i: CreateOrderInput): Promise<{ orderId: strin
       for (const it of i.items) if (!byId.has(it.productId)) throw new BillingError("Producto no válido");
       const order = await insertOrder(tx, { id: randomUUID(), tenantId: i.tenantId, accountId, source: i.source ?? "POS", notes, key, userId: i.userId });
       await event(tx, i.tenantId, order.id, null, "RECEIVED", i.userId);
-      await tx.posOrderItem.createMany({ data: i.items.map((it) => { const p = byId.get(it.productId)!; return { id: randomUUID(), tenantId: i.tenantId, orderId: order.id, productId: p.id, description: p.name.slice(0, 160), quantity: it.quantity, unitPriceCents: p.priceCents, notes: validateNote(it.notes) }; }) });
+      const lines = i.items.map((it) => { const p = byId.get(it.productId)!; const id = randomUUID(); return { id, cfg: it.configured, data: { id, tenantId: i.tenantId, orderId: order.id, productId: p.id, description: p.name.slice(0, 160), quantity: it.quantity, unitPriceCents: it.configured ? it.configured.unitPriceCents : p.priceCents, notes: it.configured ? composeItemNote(it.configured.summary, it.notes) : validateNote(it.notes) } }; });
+      await tx.posOrderItem.createMany({ data: lines.map((l) => l.data) });
+      const optionRows = lines.flatMap((l) => (l.cfg?.options ?? []).map((o) => ({ tenantId: i.tenantId, itemId: l.id, optionId: o.optionId, groupName: o.groupName, name: o.name, quantity: o.quantity, priceCents: o.priceCents, isRemoval: o.isRemoval, placement: o.placement, consumeProductId: o.consumeProductId, consumeQty: o.consumeQty })));
+      if (optionRows.length > 0) {
+        if (!(await tableExists("PosOrderItemOption", tx as never))) throw new BillingError("Falta aplicar la migración 0031: los platos armados aún no están disponibles");
+        await tx.posOrderItemOption.createMany({ data: optionRows });
+      }
       if (i.confirm !== false) await confirmOrderTx(tx, { tenantId: i.tenantId, userId: i.userId, orderId: order.id });
       return { orderId: order.id, number: order.number, accountId: accountId!, duplicate: false };
     });
@@ -183,9 +202,16 @@ export async function cancelOrderItem(i: { tenantId: string; userId: string; ite
 }
 
 // ---------- Pantalla de cocina ----------
+/** Lo elegido en cada plato armado, en texto corto para cocina y comanda: lo quitado primero («Sin …»), luego cantidades y mitades. Vacío si la 0031 no está aplicada. */
+export async function optionTexts(tenantId: string, itemIds: string[]): Promise<(itemId: string) => { text: string; isRemoval: boolean }[]> {
+  const opts = itemIds.length && (await tableExists("PosOrderItemOption")) ? await db.posOrderItemOption.findMany({ where: { tenantId, itemId: { in: itemIds } } }) : [];
+  return (itemId) => opts.filter((o) => o.itemId === itemId).sort((a, b) => Number(b.isRemoval) - Number(a.isRemoval)).map((o) => ({ text: `${o.name}${!o.isRemoval && o.quantity > 1 ? ` ×${o.quantity}` : ""}${o.placement ? ` (${o.placement === "LEFT" ? "mitad izq." : "mitad der."})` : ""}`, isRemoval: o.isRemoval }));
+}
+/** Nota que cocina debe leer: la del plato tal cual, o —si es un plato armado— solo la nota libre del mozo (el resumen ya sale en la lista de opciones). */
+export const kitchenNote = (notes: string | null, hasOptions: boolean) => (hasOptions ? freeNoteOf(notes) : notes);
 export type KitchenCard = {
   id: string; number: number; status: OrderStatus; source: string; createdAt: Date; sinceAt: Date; waitMin: number; notes: string | null;
-  place: string; serviceKind: ServiceKind | null; items: { id: string; description: string; quantity: number; notes: string | null }[];
+  place: string; serviceKind: ServiceKind | null; items: { id: string; description: string; quantity: number; notes: string | null; options: { text: string; isRemoval: boolean }[] }[];
 };
 export const KITCHEN_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
 
@@ -198,6 +224,7 @@ export async function kitchenBoard(tenantId: string, now = new Date()): Promise<
     db.posOrderItem.findMany({ where: { tenantId, orderId: { in: orders.map((o) => o.id) } }, orderBy: { createdAt: "asc" } }),
     db.tabInfo.findMany({ where: { tenantId, accountId: { in: [...new Set(orders.map((o) => o.accountId))] } } }),
   ]);
+  const optsOf = await optionTexts(tenantId, items.map((x) => x.id));
   const lineIds = items.map((x) => x.accountLineId).filter((x): x is string => !!x);
   const voided = new Set((lineIds.length ? await db.accountLine.findMany({ where: { tenantId, id: { in: lineIds }, voidedAt: { not: null } }, select: { id: true } }) : []).map((l) => l.id));
   const tableIds = [...new Set(infos.map((x) => x.tableId).filter((x): x is string => !!x))];
@@ -210,7 +237,7 @@ export async function kitchenBoard(tenantId: string, now = new Date()): Promise<
     const since = o.status === "RECEIVED" ? o.createdAt : (o.status === "CONFIRMED" ? o.confirmedAt : o.status === "PREPARING" ? o.preparingAt : o.readyAt) ?? o.createdAt;
     const who = info?.customerName ? ` · ${info.customerName}` : "";
     return { id: o.id, number: o.number, status: o.status as OrderStatus, source: o.source, createdAt: o.createdAt, sinceAt: since, waitMin: waitMinutes(o.createdAt, now), notes: o.notes,
-      place: place + who, serviceKind: kind, items: items.filter((x) => x.orderId === o.id && !(x.accountLineId && voided.has(x.accountLineId))).map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes })) };
+      place: place + who, serviceKind: kind, items: items.filter((x) => x.orderId === o.id && !(x.accountLineId && voided.has(x.accountLineId))).map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes, options: optsOf(x.id) })) };
   });
 }
 
@@ -221,10 +248,11 @@ export async function orderForPrint(tenantId: string, orderId: string) {
   const board = (await kitchenBoard(tenantId)).find((c) => c.id === orderId);
   if (board) return { tenant: await db.tenant.findFirst({ where: { id: tenantId }, select: { name: true } }), card: board };
   const items = await db.posOrderItem.findMany({ where: { tenantId, orderId } });
+  const optsOfPrint = await optionTexts(tenantId, items.map((x) => x.id));
   const info = await db.tabInfo.findFirst({ where: { tenantId, accountId: o.accountId } });
   const table = info?.tableId ? await db.diningTable.findFirst({ where: { id: info.tableId, tenantId } }) : null;
   return { tenant: await db.tenant.findFirst({ where: { id: tenantId }, select: { name: true } }), card: { id: o.id, number: o.number, status: o.status as OrderStatus, source: o.source, createdAt: o.createdAt, sinceAt: o.createdAt, waitMin: 0, notes: o.notes,
-    place: table ? `Mesa ${table.name}` : info?.serviceKind === "TAKEAWAY" ? "Para llevar" : "Mostrador", serviceKind: (info?.serviceKind ?? null) as ServiceKind | null, items: items.map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes })) } satisfies KitchenCard };
+    place: table ? `Mesa ${table.name}` : info?.serviceKind === "TAKEAWAY" ? "Para llevar" : "Mostrador", serviceKind: (info?.serviceKind ?? null) as ServiceKind | null, items: items.map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes, options: optsOfPrint(x.id) })) } satisfies KitchenCard };
 }
 
 /** Productos que se pueden pedir ahora (disponibles y con stock o ingredientes), con su categoría, para el armador de comandas. */

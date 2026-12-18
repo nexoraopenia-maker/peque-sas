@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Tx } from "@/lib/billing/service";
 import { BillingError } from "@/lib/billing/errors";
 import { giveStock, takeStock } from "@/lib/inventory/take";
+import { tableExists } from "@/lib/db/schema";
 import { MAX_LINES, chargedCents, validateExtra, validateQuantity, validateVoidReason, type AccountKind } from "./pure";
 
 /**
@@ -45,8 +46,10 @@ export async function eventAccountTx(tx: Tx, tenantId: string, userId: string, r
   }
 }
 
+/** Plato armado en el configurador (V2-6): el precio y el consumo de insumos los calculó el servidor con las reglas de la carta. */
+export type ConfiguredLine = { unitPriceCents: number; consumptions: { productId: string; quantity: number }[] };
 export type LineInput =
-  | { kind: "PRODUCT"; productId: string; quantity: unknown; included?: boolean; idempotencyKey?: string }
+  | { kind: "PRODUCT"; productId: string; quantity: unknown; included?: boolean; idempotencyKey?: string; configured?: ConfiguredLine }
   | { kind: "EXTRA"; description: unknown; unitPriceCents: unknown; quantity: unknown; included?: boolean; idempotencyKey?: string };
 
 /**
@@ -71,7 +74,7 @@ export async function addLineTx(tx: Tx, p: { tenantId: string; userId: string; a
   if (input.kind === "PRODUCT") {
     const prod = await tx.product.findFirst({ where: { id: input.productId, tenantId, isActive: true } });
     if (!prod) throw new BillingError("Producto no válido");
-    row = { kind: "PRODUCT", productId: prod.id, description: prod.name.slice(0, 160), unitPriceCents: prod.priceCents };
+    row = { kind: "PRODUCT", productId: prod.id, description: prod.name.slice(0, 160), unitPriceCents: input.configured ? input.configured.unitPriceCents : prod.priceCents };
   } else {
     const e = validateExtra(input.description, input.unitPriceCents, included);
     if (!e.ok) throw new BillingError(e.error);
@@ -86,6 +89,14 @@ export async function addLineTx(tx: Tx, p: { tenantId: string; userId: string; a
     throw e;
   }
   if (row.productId) await takeStock(tx, tenantId, userId, row.productId, q.quantity, `Cuenta ${account.id.slice(0, 8)}${included ? " (incluido en paquete)" : ""}`, { type: "ACCOUNT_LINE", id });
+  // Insumos de las opciones elegidas (V2-6): se descuentan igual que el plato (todo o nada) y se anotan para devolverlos exactamente al anular el cargo
+  if (input.kind === "PRODUCT" && input.configured && input.configured.consumptions.length > 0) {
+    for (const c of input.configured.consumptions) {
+      const total = c.quantity * q.quantity;
+      await takeStock(tx, tenantId, userId, c.productId, total, `Opciones del cargo ${id.slice(0, 8)}`, { type: "ACCOUNT_LINE", id }, { internal: true });
+      await tx.accountLineOption.create({ data: { tenantId, lineId: id, productId: c.productId, quantity: total } });
+    }
+  }
   return { id, duplicate: false };
 }
 
@@ -101,6 +112,10 @@ export async function voidLineTx(tx: Tx, p: { tenantId: string; userId: string; 
   const r = await tx.accountLine.updateMany({ where: { id: line.id, tenantId: p.tenantId, voidedAt: null }, data: { voidedAt: new Date(), voidedById: p.userId, voidReason: why.reason } });
   if (r.count !== 1) throw new BillingError("El cargo ya estaba anulado");
   if (line.productId) await giveStock(tx, p.tenantId, p.userId, line.productId, line.quantity, `Anulación de cargo (cuenta ${acc.id.slice(0, 8)}): ${why.reason}`.slice(0, 200), { type: "ACCOUNT_LINE", id: line.id });
+  // devuelve exactamente los insumos de las opciones que descontó el plato armado (V2-6; la tabla puede no existir antes de la migración 0031)
+  if (await tableExists("AccountLineOption", tx as never)) {
+    for (const o of await tx.accountLineOption.findMany({ where: { tenantId: p.tenantId, lineId: line.id } })) await giveStock(tx, p.tenantId, p.userId, o.productId, o.quantity, `Anulación de cargo (opciones): ${why.reason}`.slice(0, 200), { type: "ACCOUNT_LINE", id: `${line.id}:opt` });
+  }
   return { accountId: acc.id };
 }
 

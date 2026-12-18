@@ -339,6 +339,13 @@ model Tenant {
   workshopEnrollments    WorkshopEnrollment[]
   workshopAttendance     WorkshopAttendance[]
   workshopProgress       WorkshopProgress[]
+  menuSettings           MenuSettings?
+  menuProducts           MenuProduct[]
+  menuGroups             MenuGroup[]
+  menuOptions            MenuOption[]
+  menuConflicts          MenuConflict[]
+  posOrderItemOptions    PosOrderItemOption[]
+  accountLineOptions     AccountLineOption[]
 }
 
 model User {
@@ -2761,4 +2768,118 @@ model WorkshopProgress {
   createdAt        DateTime @default(now())
 
   @@index([tenantId, childId, createdAt])
+}
+
+// ===== V2-6 (migración 0031): carta digital por QR y configuradores visuales =====
+model MenuSettings {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  slug            String   @unique
+  enabled         Boolean  @default(false)
+  title           String?
+  tagline         String?
+  primaryColor    String   @default("#0f766e")
+  accentColor     String   @default("#f59e0b")
+  orderingEnabled Boolean  @default(false)
+  takeawayEnabled Boolean  @default(true)
+  contactPhone    String?
+  note            String?
+  updatedById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model MenuProduct {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  productId       String
+  visible         Boolean  @default(true)
+  featured        Boolean  @default(false)
+  template        String   @default("GENERIC")
+  allowHalves     Boolean  @default(false)
+  promoLabel      String?
+  promoPriceCents Int?
+  sortOrder       Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([tenantId, productId])
+}
+
+model MenuGroup {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  productId   String
+  name        String
+  minSelect   Int      @default(0)
+  maxSelect   Int      @default(1)
+  allowHalves Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, productId, name])
+}
+
+model MenuOption {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  groupId          String
+  name             String
+  priceCents       Int      @default(0)
+  includedQty      Int      @default(0)
+  maxQty           Int      @default(1)
+  isRequired       Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  presetKey        String?
+  consumeProductId String?
+  consumeQty       Int      @default(1)
+  sortOrder        Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, groupId, name])
+}
+
+model MenuConflict {
+  id        String @id @default(cuid())
+  tenantId  String
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  optionAId String
+  optionBId String
+
+  @@unique([tenantId, optionAId, optionBId])
+}
+
+model PosOrderItemOption {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  itemId           String
+  optionId         String?
+  groupName        String
+  name             String
+  quantity         Int
+  priceCents       Int      @default(0)
+  isRemoval        Boolean  @default(false)
+  placement        String?
+  consumeProductId String?
+  consumeQty       Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId, itemId])
+}
+
+model AccountLineOption {
+  id        String @id @default(cuid())
+  tenantId  String
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  lineId    String
+  productId String
+  quantity  Int
+
+  @@unique([tenantId, lineId, productId])
 }

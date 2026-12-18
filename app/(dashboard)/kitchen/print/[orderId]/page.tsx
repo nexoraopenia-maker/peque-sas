@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireModule, requirePermission } from "@/lib/rbac";
-import { orderForPrint } from "@/lib/pos/orders";
+import { kitchenNote, orderForPrint } from "@/lib/pos/orders";
 import { ORDER_LABEL } from "@/lib/pos/orders-pure";
 import { PrintButton } from "@/components/ui/print-button";
 
@@ -23,7 +23,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ ord
       <p className="text-center text-xs">{c.createdAt.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" })} · {ORDER_LABEL[c.status]}{c.source === "QR" ? " · QR" : ""}</p>
       <hr className="border-black" />
       <ul className="space-y-1">
-        {c.items.map((i) => <li key={i.id}><span className="font-bold">{i.quantity} ×</span> {i.description}{i.notes && <span className="block pl-4">** {i.notes}</span>}</li>)}
+        {c.items.map((i) => <li key={i.id}><span className="font-bold">{i.quantity} ×</span> {i.description}{i.options.map((op, k) => <span key={k} className="block pl-4">{op.isRemoval ? "SIN: " : "+ "}{op.text.replace(/^Sin /i, "")}</span>)}{kitchenNote(i.notes, i.options.length > 0) && <span className="block pl-4">** {kitchenNote(i.notes, i.options.length > 0)}</span>}</li>)}
       </ul>
       {c.notes && <><hr className="border-black" /><p>Nota: {c.notes}</p></>}
       <hr className="border-black" />

@@ -63,7 +63,7 @@ describe("guardias de módulo en las Server Actions", () => {
 
   it("toda acción exportada tiene una guardia de autenticación (ninguna es pública por olvido)", () => {
     // endImpersonationAction: se autoriza con la sesión de soporte vigente (cookie firmada + fila vigente + sesión viva del SuperAdmin), no con un rol
-    const PUBLIC = new Set(["loginAction", "logoutAction", "idleLogoutAction", "activateAccountAction", "parentLoginAction", "parentLogoutAction", "requestCodeAction", "endImpersonationAction"]);
+    const PUBLIC = new Set(["loginAction", "logoutAction", "idleLogoutAction", "activateAccountAction", "parentLoginAction", "parentLogoutAction", "requestCodeAction", "endImpersonationAction", "placeQrOrderAction"]);   // placeQrOrderAction: pedido público desde la carta QR; el servidor valida el establecimiento por su dirección, el módulo y vuelve a calcular todo (ver lib/menu/service)
     const bad = actionFiles.flatMap((f) => exportedFunctions(f).filter((i) => i.guards.length === 0 && !PUBLIC.has(i.name)).map((i) => `${f}: ${i.name}`));
     expect(bad).toEqual([]);
   });

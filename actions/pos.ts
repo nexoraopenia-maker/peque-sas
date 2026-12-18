@@ -12,6 +12,7 @@ import { done, doneOk } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { createOrder, advanceOrder, cancelOrder, cancelOrderItem } from "@/lib/pos/orders";
+import { priceStaffItems } from "@/lib/menu/service";
 import { chargeTabTo, closeEmptyTab, mergeTabs, requestBill, settleTab, splitTab, transferTab } from "@/lib/pos/tabs";
 import { moveTable, saveTable, setTableActive } from "@/lib/pos/tables";
 import { paymentsReady, saveMethod } from "@/lib/pos/payments";
@@ -33,12 +34,12 @@ async function run<T>(back: string, fn: () => Promise<T>): Promise<T> {
 const refresh = () => { revalidatePath(POS); revalidatePath(KITCHEN); revalidatePath("/products"); };
 
 // ---------- Comandas ----------
-/** Lee los ítems de la comanda (JSON del armador de pedidos): solo producto, cantidad y nota; el precio lo pone el servidor. */
+/** Lee los ítems de la comanda (JSON del armador de pedidos): producto, cantidad, nota y, en un plato armado, lo elegido (ids y cantidades). El precio lo pone SIEMPRE el servidor. */
 function itemsFromForm(f: FormData, back: string) {
   let rows: unknown;
-  try { rows = JSON.parse(text(f, "items", 20_000) || "[]"); } catch { done(back, "El pedido no es válido: vuelve a armarlo"); }
+  try { rows = JSON.parse(text(f, "items", 150_000) || "[]"); } catch { done(back, "El pedido no es válido: vuelve a armarlo"); }
   if (!Array.isArray(rows)) done(back, "El pedido no es válido: vuelve a armarlo");
-  return rows.map((r: { productId?: unknown; quantity?: unknown; notes?: unknown }) => ({ productId: String(r?.productId ?? "").replace(/[^\w-]/g, "").slice(0, 64), quantity: Number(r?.quantity), notes: String(r?.notes ?? "").slice(0, 120) || null }));
+  return rows.map((r: { productId?: unknown; quantity?: unknown; notes?: unknown; selections?: unknown }) => ({ productId: String(r?.productId ?? "").replace(/[^\w-]/g, "").slice(0, 64), quantity: Number(r?.quantity), notes: String(r?.notes ?? "").slice(0, 120) || null, ...(Array.isArray(r?.selections) ? { selections: r.selections } : {}) }));
 }
 
 export async function createOrderAction(form: FormData) {
@@ -48,9 +49,9 @@ export async function createOrderAction(form: FormData) {
   const kindRaw = text(form, "kind");
   const kind: ServiceKind = kindRaw === "TAKEAWAY" || kindRaw === "COUNTER" ? kindRaw : "TABLE";
   const back = accountId ? tabUrl(accountId) : tableId ? `${POS}?mesa=${tableId}` : POS;
-  const items = itemsFromForm(form, back);
-  const r = await run(back, () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items, notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
-  if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: items.length } });
+  const raw = itemsFromForm(form, back);
+  const r = await run(back, async () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items: await priceStaffItems(tenantId, raw), notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
+  if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: raw.length, configured: raw.filter((x) => x.selections !== undefined).length } });
   refresh();
   doneOk(tabUrl(r.accountId), r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`);
 }

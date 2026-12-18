@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 
 // Servidor S3 FALSO solo para pruebas de navegador (en memoria, en 127.0.0.1): comprueba que cada petición llega firmada con SigV4 y que el cuerpo
 // coincide con su hash. NO es un proveedor real: la verificación contra un S3 real queda pendiente de que el propietario elija uno.
-export const FAKE_S3_PORT = 3190;
+export const FAKE_S3_PORT = Number(process.env.E2E_S3_PORT ?? 3190);      // configurable para poder correr dos juegos de pruebas a la vez
 export const fakeS3 = { objects: new Map<string, { body: Buffer; type: string }>(), requests: [] as { method: string; path: string; signed: boolean; hashOk: boolean }[] };
 let server: Server | null = null;
 

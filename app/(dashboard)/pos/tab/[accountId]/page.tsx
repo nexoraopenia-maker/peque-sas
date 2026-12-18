@@ -9,6 +9,7 @@ import { listMethods } from "@/lib/pos/payments";
 import { listTables } from "@/lib/pos/tables";
 import { chargeTargets, openTabs, tabDetail } from "@/lib/pos/tabs";
 import { orderProducts } from "@/lib/pos/orders";
+import { staffDishes } from "@/lib/menu/service";
 import { ORDER_LABEL, SERVICE_LABEL, cancelNeedsAuthorization, isFinal, NEXT_ACTION, type ServiceKind } from "@/lib/pos/orders-pure";
 import { advanceOrderAction, cancelItemAction, chargeTabToAction, cancelOrderAction, closeEmptyTabAction, mergeTabsAction, requestBillAction, settleTabAction, splitTabAction, transferTabAction } from "@/actions/pos";
 import { OrderBuilder } from "@/components/pos/order-builder";
@@ -37,7 +38,7 @@ export default async function TabPage({ params, searchParams }: { params: Promis
   if (!d || !d.info) notFound();
   const open = d.account.status === "OPEN";
   const back = `/pos/tab/${accountId}`;
-  const [methods, products, tables, others, cash, targets] = await Promise.all([listMethods(tenantId), open ? orderProducts(tenantId) : [], open ? listTables(tenantId) : [], open ? openTabs(tenantId) : [], getOpenSession(tenantId), open ? chargeTargets(tenantId, user.tenant?.modules) : []]);
+  const [methods, products, tables, others, cash, targets, dishes] = await Promise.all([listMethods(tenantId), open ? orderProducts(tenantId) : [], open ? listTables(tenantId) : [], open ? openTabs(tenantId) : [], getOpenSession(tenantId), open ? chargeTargets(tenantId, user.tenant?.modules) : [], open ? staffDishes(tenantId) : []]);
   const live = d.lines.filter((l) => !l.voidedAt);
   const total = chargedCents(d.lines);
   const kind = d.info.serviceKind as ServiceKind;
@@ -99,7 +100,7 @@ export default async function TabPage({ params, searchParams }: { params: Promis
       {open && (
         <section className="space-y-2" aria-label="Agregar comanda">
           <h2 className="font-semibold">Agregar comanda</h2>
-          <OrderBuilder products={products} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" />
+          <OrderBuilder products={products} dishes={dishes} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" />
         </section>
       )}
 

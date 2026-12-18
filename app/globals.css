@@ -79,3 +79,11 @@
   /* Respeta a quien prefiere menos movimiento */
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 }
+
+/* Configurador de platos (V2-6): el escenario es oscuro para que la comida resalte y las capas aparecen con una animación breve */
+.food-stage { background: radial-gradient(60% 45% at 50% 40%, rgb(56 107 255 / 0.22), transparent 70%), radial-gradient(40% 30% at 70% 70%, rgb(32 214 210 / 0.12), transparent 70%), #0b1020; }
+@keyframes food-drop { from { opacity: 0; translate: 0 -22%; } 60% { opacity: 1; } to { opacity: 1; translate: 0 0; } }
+@keyframes food-pop { from { opacity: 0; scale: 1.6; } to { opacity: 1; scale: 1; } }
+.food-drop { animation: food-drop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.food-pop { animation: food-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@media (prefers-reduced-motion: reduce) { .food-drop, .food-pop { animation: none; } }
