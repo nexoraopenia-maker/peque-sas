@@ -24,7 +24,7 @@ import { isOrderStatus, type ServiceKind } from "@/lib/pos/orders-pure";
 
 const text = (f: FormData, k: string, max = 300) => String(f.get(k) ?? "").trim().slice(0, max);
 const id = (f: FormData, k: string) => text(f, k, 64).replace(/[^\w-]/g, "");
-const POS = "/pos", KITCHEN = "/kitchen", CASH = "/cash-register";
+const POS = "/pos", KITCHEN = "/kitchen", CASH = "/cash-register", CASH_SUMMARY = "/cash-register?vista=resumen";   // V2-22: ingresos y retiros viven en «Resumen y cierre»
 const tabUrl = (accountId: string) => `${POS}/tab/${accountId}`;
 /** Ruta de retorno del formulario: solo rutas internas (nunca «//otro-sitio» ni esquemas externos). */
 const safeBack = (raw: string, fallback: string) => (/^\/(?!\/)[\w\-/.?=&%]*$/.test(raw) ? raw : fallback);
@@ -194,11 +194,11 @@ export async function toggleTableAction(form: FormData) {
 export async function cashMovementAction(form: FormData) {
   const { user, tenantId } = await requirePermission("cash:authorize");
   const cents = parseSoles(text(form, "amount"));
-  if (cents === null) done(CASH, "Importe inválido (máx. 2 decimales)");
+  if (cents === null) done(CASH_SUMMARY, "Importe inválido (máx. 2 decimales)");
   const type = text(form, "type") === "DEPOSIT" ? "DEPOSIT" : "WITHDRAWAL";
-  await run(CASH, () => registerCashMovement({ tenantId, userId: user.id, authorizedById: user.id, type, amountCents: cents, reason: text(form, "reason", 120), idempotencyKey: text(form, "key", 64) || randomUUID() }));
+  await run(CASH_SUMMARY, () => registerCashMovement({ tenantId, userId: user.id, authorizedById: user.id, type, amountCents: cents, reason: text(form, "reason", 120), idempotencyKey: text(form, "key", 64) || randomUUID() }));
   revalidatePath(CASH);
-  doneOk(CASH, type === "DEPOSIT" ? "Ingreso de efectivo registrado" : "Retiro de efectivo registrado");
+  doneOk(CASH_SUMMARY, type === "DEPOSIT" ? "Ingreso de efectivo registrado" : "Retiro de efectivo registrado");
 }
 
 export async function refundSaleAction(form: FormData) {

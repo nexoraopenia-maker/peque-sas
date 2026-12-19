@@ -145,7 +145,7 @@ test("(c)+(e) cobro y salida con el total recalculado, y cierre de caja con conf
   await expect(page.getByText(/^Total\s*S\/\s*28\.00/)).toBeVisible();
 
   // Cierre con confirmación
-  await page.goto("/cash-register");
+  await page.goto("/cash-register?vista=resumen");
   const declared = page.getByLabel("Efectivo contado en caja (S/)");
   // texto inválido: error visible y NO se abre la confirmación
   await declared.fill("abc");

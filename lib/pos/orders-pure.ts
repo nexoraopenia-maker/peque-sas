@@ -26,7 +26,7 @@ export function validateNote(r: unknown, max = 120): string | null {
 // ---------- Mapa de mesas ----------
 export const TABLE_STATES = ["FREE", "OCCUPIED", "ORDER_PENDING", "PREPARING", "READY", "BILL_REQUESTED"] as const;
 export type TableState = (typeof TABLE_STATES)[number];
-export const TABLE_STATE_LABEL: Record<TableState, string> = { FREE: "Libre", OCCUPIED: "Ocupada", ORDER_PENDING: "Pedido pendiente", PREPARING: "En preparación", READY: "Lista", BILL_REQUESTED: "Cuenta solicitada" };
+export const TABLE_STATE_LABEL: Record<TableState, string> = { FREE: "Disponible", OCCUPIED: "Ocupada", ORDER_PENDING: "Pedido pendiente", PREPARING: "En preparación", READY: "Lista", BILL_REQUESTED: "Cuenta solicitada" };
 const PRIORITY: Record<TableState, number> = { FREE: 0, OCCUPIED: 1, ORDER_PENDING: 2, PREPARING: 3, READY: 4, BILL_REQUESTED: 5 };
 
 /** Estado de una mesa a partir de sus cuentas abiertas y las comandas de ellas. Gana el estado más urgente. */

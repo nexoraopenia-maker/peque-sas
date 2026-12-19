@@ -171,7 +171,7 @@ test("devolución: solo propietario y administrador, con motivo; resta de lo cob
   await page.goto("/reports");
   await expect(page.getByTestId("report-refunds")).toContainText("− S/ 50.00");
   // y la caja la refleja como efectivo que salió del cajón
-  await page.goto("/cash-register");
+  await page.goto("/cash-register?vista=resumen");
   await expect(page.getByText(/Efectivo esperado/)).toBeVisible();
 });
 

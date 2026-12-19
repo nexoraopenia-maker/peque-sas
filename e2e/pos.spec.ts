@@ -169,7 +169,7 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await expect(page.getByTestId("methods-table")).toContainText("Yape");
   await expect(page.getByTestId("methods-table")).not.toContainText("Yape/Plin");              // por separado
   // caja del turno
-  await page.goto("/cash-register");
+  await page.goto("/cash-register?vista=resumen");
   await expect(page.getByTestId("session-areas")).toContainText("Cafetería");
   const expectedBefore = await page.getByText("Efectivo esperado").locator("xpath=following-sibling::p").first().innerText();
   const f = page.getByTestId("cash-movement-form");
@@ -188,7 +188,8 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await page.getByRole("button", { name: "Revisar cierre" }).click();
   await expect(page.getByText("± Ingresos y retiros de efectivo")).toBeVisible();
   await page.keyboard.press("Escape");
-  // devolución: última venta (cobrada con Yape), solo con el medio con que se cobró
+  // devolución: última venta (cobrada con Yape), solo con el medio con que se cobró. «Últimas ventas» está en la vista Cobrar (V2-22)
+  await page.goto("/cash-register");
   await page.getByRole("link", { name: /Venta ·/ }).first().click();
   await page.getByText("Devolver dinero de esta venta").click();
   const r = page.getByTestId("refund-form");
@@ -208,7 +209,7 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await expect(page.getByTestId("sum-Devoluciones")).toHaveText("S/ 3.50");
   // recepción no ve el formulario de retiros ni puede devolver
   await login(page, S().evRecep);
-  await page.goto("/cash-register"); await expect(page.getByTestId("cash-movement-form")).toHaveCount(0);
+  await page.goto("/cash-register?vista=resumen"); await expect(page.getByTestId("cash-movement-form")).toHaveCount(0);
 });
 
 test("para llevar y mostrador: comanda con nombre del cliente; cocina y mapa lo muestran; pedido pagado por adelantado sigue en cocina", async ({ page }) => {
