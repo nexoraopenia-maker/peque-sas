@@ -18,7 +18,7 @@ function NumberChoice({ name, label, hint, value, setValue, presets, min, max, u
           <button key={n} type="button" onClick={() => setValue(String(n))} aria-pressed={value === String(n)}
             className={`min-h-11 min-w-11 rounded-md border px-3 text-sm font-medium ${value === String(n) ? "border-primary bg-primary/10" : "border-input"}`} data-testid={`${name}-preset-${n}`}>{n === 0 ? "Sin" : n}</button>
         ))}
-        <label htmlFor={id} className="sr-only">{label} (exacto)</label>
+        <label htmlFor={id} className="text-sm text-muted-foreground">Otro valor:</label>
         <input id={id} name={name} type="number" inputMode="numeric" min={min} max={max} step={1} required value={value} onChange={(e) => setValue(e.target.value)}
           className="h-11 w-24 rounded-md border border-input bg-background px-3 text-sm" data-testid={`${name}-input`} />
         <span className="text-sm text-muted-foreground">{unit}</span>
