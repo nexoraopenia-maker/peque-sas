@@ -221,6 +221,7 @@ test("el personal ve el pedido por QR, lo confirma y la cocina y el inventario l
   await login(page, S().ev);
   await page.goto("/pos");
   const c2 = page.getByTestId("qr-order").filter({ hasText: `#${n2}` });
+  await c2.locator("summary", { hasText: "Rechazar" }).click();
   await c2.getByLabel(/Motivo del rechazo/).fill("No hay café hoy");
   await c2.getByRole("button", { name: `Rechazar el pedido #${n2}` }).click();
   await expect(page.getByText("Comanda cancelada")).toBeVisible();

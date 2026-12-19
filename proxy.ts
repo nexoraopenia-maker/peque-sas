@@ -5,7 +5,7 @@ import { COOKIE, verifyToken } from "@/lib/auth/token";
 // ocurre en el servidor con getCurrentUser()/requirePermission().
 // /superadmin/* es más estricto: se verifica la FIRMA del token y la marca de SuperAdmin ya en el proxy
 // (defensa en profundidad; las páginas y acciones vuelven a verificar con requireSuperAdmin()).
-const PROTECTED = ["/dashboard", "/families", "/playground", "/daycare", "/teachers", "/reservations",
+const PROTECTED = ["/inicio", "/dashboard", "/families", "/playground", "/daycare", "/teachers", "/reservations",
   "/cash-register", "/products", "/subscriptions", "/reports", "/whatsapp", "/settings", "/expenses", "/marketing", "/billing", "/change-password"];
 
 /**

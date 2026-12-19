@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "PequesSaaS",
     short_name: "PequesSaaS",
     description: "Administra, automatiza y controla tu centro infantil desde un solo lugar.",
-    start_url: "/dashboard",
+    start_url: "/inicio",
     scope: "/",
     display: "standalone",
     orientation: "any",

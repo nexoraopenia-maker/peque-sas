@@ -11,9 +11,9 @@ import { issueAfterSale } from "@/lib/sunat/service";
 import { done, doneOk } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { createOrder, advanceOrder, cancelOrder, cancelOrderItem } from "@/lib/pos/orders";
+import { createOrder, advanceOrder, cancelOrder, cancelOrderItem, dispatchOrder } from "@/lib/pos/orders";
 import { priceStaffItems } from "@/lib/menu/service";
-import { chargeTabTo, closeEmptyTab, mergeTabs, requestBill, settleTab, splitTab, transferTab } from "@/lib/pos/tabs";
+import { chargeTabTo, chargeTabToTable, closeEmptyTab, mergeTabs, requestBill, settleTab, splitTab, transferTab } from "@/lib/pos/tabs";
 import { moveTable, saveTable, setTableActive } from "@/lib/pos/tables";
 import { placeNewTable, saveFloor, saveTableGeometry } from "@/lib/pos/floor";
 import { paymentsReady, saveMethod } from "@/lib/pos/payments";
@@ -21,6 +21,9 @@ import { auditRefund, refundSale, registerCashMovement } from "@/lib/pos/drawer"
 import { parsePosPayment } from "@/lib/pos/form";
 import { isAreaKey } from "@/lib/pos/areas";
 import { isOrderStatus, type ServiceKind } from "@/lib/pos/orders-pure";
+import { previewCoupon, type CouponPreview } from "@/lib/pos/coupon-pure";
+import { normalizeCouponCode } from "@/lib/marketing/pure";
+import { tenantHasModule } from "@/lib/plans/modules";
 
 const text = (f: FormData, k: string, max = 300) => String(f.get(k) ?? "").trim().slice(0, max);
 const id = (f: FormData, k: string) => text(f, k, 64).replace(/[^\w-]/g, "");
@@ -54,7 +57,11 @@ export async function createOrderAction(form: FormData) {
   const r = await run(back, async () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items: await priceStaffItems(tenantId, raw), notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
   if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: raw.length, configured: raw.filter((x) => x.selections !== undefined).length } });
   refresh();
-  doneOk(tabUrl(r.accountId), r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`);
+  const msg = r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`;
+  // V2-17: con un «Cupón 5D» asociado, va directo a la cuenta con el cupón listo en el cobro; desde la toma rápida vuelve a la cola
+  const coupon = normalizeCouponCode(text(form, "coupon", 32));
+  if (coupon) doneOk(`${tabUrl(r.accountId)}?cupon=${coupon}`, msg);
+  doneOk(text(form, "back", 10) === POS ? POS : tabUrl(r.accountId), msg);
 }
 
 export async function advanceOrderAction(form: FormData) {
@@ -66,6 +73,29 @@ export async function advanceOrderAction(form: FormData) {
   const r = await run(back, () => advanceOrder({ tenantId, userId: user.id, orderId: id(form, "orderId"), expect: isOrderStatus(expect) ? expect : undefined }));
   refresh();
   doneOk(back, `Comanda: ${r.status === "CONFIRMED" ? "confirmada" : r.status === "PREPARING" ? "en preparación" : r.status === "READY" ? "lista" : "entregada"}`);
+}
+
+/** Despachar (V2-17): una comanda aceptada pasa a entregada en 1 toque (cocina o moza). */
+export async function dispatchOrderAction(form: FormData) {
+  const user = await requireModule("POS");
+  if (!user.tenantId || !(userCan(user, "kitchen:use") || userCan(user, "pos:use"))) forbidden();
+  const tenantId = user.tenantId;
+  const back = safeBack(text(form, "back", 200), POS);
+  const r = await run(back, () => dispatchOrder({ tenantId, userId: user.id, orderId: id(form, "orderId") }));
+  refresh();
+  doneOk(back, `Comanda #${r.number} despachada`);
+}
+
+/** «Cupón 5D»: vista previa de solo lectura (no consume usos). Requiere el módulo de marketing, igual que el cobro con cupón. */
+export async function checkCouponAction(code: string, subtotalCents: number): Promise<CouponPreview> {
+  const user = await requireModule("POS");
+  const { tenantId } = await requirePermission("pos:use");
+  if (!tenantHasModule(user.tenant?.modules, "MARKETING")) return { ok: false, error: "Los cupones requieren el módulo «Marketing y fidelización»" };
+  const c = normalizeCouponCode(String(code ?? ""));
+  if (!c) return { ok: false, error: "Escribe el código del cupón" };
+  const row = await db.coupon.findFirst({ where: { tenantId, code: c } });
+  const sub = Number.isSafeInteger(subtotalCents) && subtotalCents > 0 ? subtotalCents : 0;
+  return previewCoupon(row ? { ...row, type: row.type as "PERCENTAGE" | "FIXED_CENTS" } : null, sub, new Date());
 }
 
 export async function cancelOrderAction(form: FormData) {
@@ -130,9 +160,15 @@ export async function chargeTabToAction(form: FormData) {
   await requireModule("POS");
   const { user, tenantId } = await requirePermission("pos:use");
   const accountId = id(form, "accountId");
+  const back = safeBack(text(form, "back", 200), tabUrl(accountId));
   const [type, target] = text(form, "target", 90).split(":");
-  if ((type !== "SESSION" && type !== "EVENT") || !target) done(tabUrl(accountId), "Elige la cuenta de destino");
-  const r = await run(tabUrl(accountId), () => chargeTabTo(tenantId, user.id, accountId, { type, id: target.replace(/[^\w-]/g, "") }));
+  if ((type !== "SESSION" && type !== "EVENT" && type !== "TABLE") || !target) done(back, "Elige la cuenta de destino");
+  if (type === "TABLE") {            // V2-17: a la cuenta de una mesa
+    const t = await run(back, () => chargeTabToTable(tenantId, user.id, accountId, target.replace(/[^\w-]/g, "")));
+    refresh();
+    doneOk(POS, t.merged ? `Pedido cargado a ${t.label}: se cobra con esa cuenta` : `La cuenta pasó a ${t.label}`);
+  }
+  const r = await run(back, () => chargeTabTo(tenantId, user.id, accountId, { type, id: target.replace(/[^\w-]/g, "") }));
   refresh(); revalidatePath("/playground/live");
   doneOk(POS, `La cuenta pasó a ${r.label} (${r.lines} cargos); se cobra junto con ${type === "SESSION" ? "la salida del menor" : "el saldo del evento"}`);
 }

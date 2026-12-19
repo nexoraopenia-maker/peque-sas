@@ -65,3 +65,27 @@ export const tabLabel = (kind: ServiceKind, tableName: string | null, number: nu
 export const waitMinutes = (since: Date, now = new Date()) => Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60000));
 /** Color de urgencia en cocina: verde < 10 min, ámbar < 20, rojo después. */
 export const urgency = (minutes: number): "ok" | "warn" | "late" => (minutes < 10 ? "ok" : minutes < 20 ? "warn" : "late");
+
+// ---------- Cola simplificada (V2-17) ----------
+// La cola principal ya no muestra el embudo «confirmado → en preparación → listo»: son 2 listas. Los estados de la base NO cambian (sin migración);
+// esto es solo cómo se agrupan y cómo se despacha.
+export type QueueLane = "QR" | "QUEUE";
+export const QUEUE_TITLE: Record<QueueLane, string> = { QR: "Pedidos QR", QUEUE: "Tomados / en cola" };
+/** Lista de la cola en la que va una comanda: los QR por confirmar, o los ya aceptados (tomados por la moza o QR confirmados) hasta despacharlos. */
+export const laneOf = (s: OrderStatus): QueueLane | null => (s === "RECEIVED" ? "QR" : s === "CONFIRMED" || s === "PREPARING" || s === "READY" ? "QUEUE" : null);
+export const canDispatch = (s: OrderStatus) => laneOf(s) === "QUEUE";
+/** Pasos que faltan, en orden, para llevar una comanda aceptada a «entregada» (se registran todos: el historial y los reportes siguen completos). */
+export function dispatchSteps(from: OrderStatus): OrderStatus[] {
+  if (!canDispatch(from)) return [];
+  const out: OrderStatus[] = [];
+  for (let s = NEXT[from]; s; s = NEXT[s]) out.push(s);
+  return out;
+}
+/** Etiqueta corta para el personal (sin el embudo intermedio). */
+export const SIMPLE_LABEL: Record<OrderStatus, string> = { RECEIVED: "QR por confirmar", CONFIRMED: "En cola", PREPARING: "En cola", READY: "En cola", DELIVERED: "Despachado", CANCELLED: "Cancelado" };
+
+/** Leyenda indispensable del mapa: libre, ocupada o pide la cuenta. */
+export type SimpleTableState = "FREE" | "OCCUPIED" | "BILL";
+export const SIMPLE_TABLE_STATES: SimpleTableState[] = ["FREE", "OCCUPIED", "BILL"];
+export const SIMPLE_TABLE_LABEL: Record<SimpleTableState, string> = { FREE: "Libre", OCCUPIED: "Ocupada", BILL: "Pide la cuenta" };
+export const simpleTableState = (s: TableState): SimpleTableState => (s === "FREE" ? "FREE" : s === "BILL_REQUESTED" ? "BILL" : "OCCUPIED");

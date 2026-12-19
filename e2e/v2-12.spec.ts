@@ -76,14 +76,12 @@ test("plano: crear una mesa la deja en un hueco libre; arrastrar, mover con tecl
   await expect(page.getByText(/quedarían fuera del salón/)).toBeVisible();
 });
 
-test("cocina: resumen, columnas con contadores y estados vacíos útiles", async ({ page }) => {
+test("cocina: resumen y cola de 2 listas (QR / en cola) con contadores y acceso a tomar pedidos", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/kitchen");
   await expect(page.getByTestId("kitchen-summary")).toContainText("Comandas activas");
-  for (const k of ["todo", "doing", "done"]) await expect(page.getByTestId(`kitchen-col-${k}`)).toBeVisible();
-  await expect(page.getByTestId("kitchen-col-todo")).toContainText(/comandas?/);
-  const empty = page.getByTestId("kitchen-col-todo").getByTestId("kitchen-empty");
-  if (await empty.count()) await expect(empty.getByRole("link", { name: "Tomar un pedido" })).toBeVisible();
+  for (const k of ["qr", "queue"]) { await expect(page.getByTestId(`queue-${k}`)).toBeVisible(); await expect(page.getByTestId(`queue-count-${k}`)).toHaveText(/^\d+$/); }
+  await expect(page.getByRole("link", { name: "Tomar un pedido" })).toBeVisible();
 });
 
 test("ludoteca: «Nuevo cliente» registra menor + apoderado y lo deja listo para el ingreso; el apoderado se reutiliza (hermano/a y por teléfono)", async ({ page }) => {

@@ -55,15 +55,15 @@ function UserBlock({ userName, role, collapsed }: { userName: string; role: stri
   );
 }
 
-export function AppShell({ sections, tenantName, userName, role, defaultCollapsed, banner, children, logoSrc = null }: {
-  sections: NavSection[]; tenantName: string; userName: string; role: string; defaultCollapsed: boolean; banner?: React.ReactNode; children: React.ReactNode; logoSrc?: string | null;
+export function AppShell({ sections, tenantName, userName, role, defaultCollapsed, banner, children, logoSrc = null, home }: {
+  sections: NavSection[]; tenantName: string; userName: string; role: string; defaultCollapsed: boolean; banner?: React.ReactNode; children: React.ReactNode; logoSrc?: string | null; /** pantalla de inicio de esta persona (p. ej. /pos para un mozo): va primera en la barra inferior */ home?: string;
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [more, setMore] = useState(false);
   const all = sections.flatMap((s) => s.items);
   const active = activeHref(pathname, all);
-  const bottom = bottomLinks(sections);
+  const bottom = bottomLinks(sections, 4, home);
   const toggle = () => { const n = !collapsed; setCollapsed(n); document.cookie = `${COOKIE}=${n ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`; };
 
   return (

@@ -17,7 +17,7 @@ export default function DashboardError({ error, reset }: { error: Error & { dige
       </Alert>
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={reset}>Reintentar</Button>
-        <Link href="/dashboard" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted">Ir al inicio</Link>
+        <Link href="/inicio" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted">Ir al inicio</Link>
       </div>
     </div>
   );

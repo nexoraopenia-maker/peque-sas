@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULE_KEYS } from "@/lib/plans/modules";
-import { NAV_ITEMS, activeHref, allowedItems, bottomLinks, buildSections } from "@/lib/nav";
+import { NAV_ITEMS, activeHref, allowedItems, bottomLinks, buildSections, homePath } from "@/lib/nav";
 import { birthParts, dashboardPlan, limaDayBounds, upcomingBirthdays, whenLabel } from "@/lib/dashboard/pure";
 
 const ALLM = MODULE_KEYS; // todos los módulos
@@ -107,4 +107,37 @@ describe("días de Lima y cumpleaños", () => {
     expect(r[0]).toMatchObject({ day: "2027-02-28", inDays: 8, turns: 7 });
   });
   it("etiquetas", () => { expect(whenLabel(0)).toBe("hoy"); expect(whenLabel(1)).toBe("mañana"); expect(whenLabel(5)).toBe("en 5 días"); });
+});
+
+// V2-17 — acceso directo del mozo al mapa de mesas
+describe("pantalla de inicio del mozo", () => {
+  const waiter = [{ permission: "cash:use", effect: "DENY" as const }];           // atención que toma pedidos pero «envía a caja»: sin cobrar
+  const ctx = (role: "OWNER" | "ADMIN" | "RECEPTION" | "TEACHER", over: Partial<Parameters<typeof homePath>[0]> = {}) => ({ role, modules: ALLM, features: ALL, ...over });
+  it("recepción sin caja y con cafetería entra directo a «Cafetería y mesas»", () => {
+    expect(homePath(ctx("RECEPTION", { overrides: waiter }))).toBe("/pos");
+  });
+  it("recepción con caja (el perfil por defecto), propietario, administrador y docente siguen entrando al Dashboard", () => {
+    expect(homePath(ctx("RECEPTION"))).toBe("/dashboard");
+    expect(homePath(ctx("OWNER"))).toBe("/dashboard");
+    expect(homePath(ctx("ADMIN"))).toBe("/dashboard");
+    expect(homePath(ctx("TEACHER"))).toBe("/dashboard");
+    expect(homePath(ctx("TEACHER", { overrides: [{ permission: "pos:use", effect: "GRANT" }] }))).toBe("/dashboard");
+    expect(homePath(ctx("SUPERADMIN" as never))).toBe("/dashboard");
+  });
+  it("sin el módulo de cafetería, o si se le quita tomar pedidos, no hay a dónde mandarlo: Dashboard", () => {
+    expect(homePath(ctx("RECEPTION", { modules: ALLM.filter((m) => m !== "POS"), overrides: waiter }))).toBe("/dashboard");
+    expect(homePath(ctx("RECEPTION", { overrides: [...waiter, { permission: "pos:use", effect: "DENY" }] }))).toBe("/dashboard");
+  });
+  it("sigue viendo en su menú lo que su permiso le da (incluido el Dashboard) y nada más", () => {
+    const l = labels(buildSections({ role: "RECEPTION", modules: ALLM, features: ALL, overrides: waiter }));
+    expect(l).toContain("Cafetería y mesas"); expect(l).toContain("Dashboard"); expect(l).toContain("Cocina"); expect(l).toContain("Familias");
+    for (const x of ["Caja", "Cuentas", "Trabajadores", "Facturación SUNAT", "Reportes"]) expect(l).not.toContain(x);
+  });
+  it("barra inferior del móvil: «Cafetería y mesas» va primero para el mozo y no cambia para los demás", () => {
+    const s = buildSections({ role: "RECEPTION", modules: ALLM, features: ALL, overrides: waiter });
+    const b = bottomLinks(s, 4, homePath(ctx("RECEPTION", { overrides: waiter }))).map((x) => x.label);
+    expect(b[0]).toBe("Cafetería y mesas"); expect(b).toHaveLength(4); expect(new Set(b).size).toBe(4); expect(b).toContain("Dashboard");
+    const o = buildSections({ role: "OWNER", modules: ALLM, features: ALL });
+    expect(bottomLinks(o, 4, "/dashboard").map((x) => x.label)).toEqual(["Dashboard", "Ludoteca", "Guardería", "Reservas"]);
+  });
 });

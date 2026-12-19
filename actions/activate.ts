@@ -13,5 +13,5 @@ export async function activateAccountAction(_p: State, form: FormData): Promise<
   const r = await redeemInvite(String(form.get("token") ?? "").slice(0, 100), String(form.get("password") ?? ""), String(form.get("confirm") ?? ""));
   if (!r.ok) return { error: r.error };
   await createSession({ uid: r.userId, sv: r.sessionVersion, sa: false });
-  redirect("/dashboard");
+  redirect("/inicio");
 }

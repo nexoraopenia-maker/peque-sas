@@ -10,8 +10,8 @@ import { listTables } from "@/lib/pos/tables";
 import { chargeTargets, openTabs, tabDetail } from "@/lib/pos/tabs";
 import { orderProducts } from "@/lib/pos/orders";
 import { staffDishes } from "@/lib/menu/service";
-import { ORDER_LABEL, SERVICE_LABEL, cancelNeedsAuthorization, isFinal, NEXT_ACTION, type ServiceKind } from "@/lib/pos/orders-pure";
-import { advanceOrderAction, cancelItemAction, chargeTabToAction, cancelOrderAction, closeEmptyTabAction, mergeTabsAction, requestBillAction, settleTabAction, splitTabAction, transferTabAction } from "@/actions/pos";
+import { SERVICE_LABEL, SIMPLE_LABEL, canDispatch, cancelNeedsAuthorization, isFinal, type ServiceKind } from "@/lib/pos/orders-pure";
+import { cancelItemAction, dispatchOrderAction, chargeTabToAction, cancelOrderAction, closeEmptyTabAction, mergeTabsAction, requestBillAction, settleTabAction, splitTabAction, transferTabAction } from "@/actions/pos";
 import { OrderBuilder } from "@/components/pos/order-builder";
 import { PayLines } from "@/components/pos/pay-lines";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
@@ -27,7 +27,7 @@ import { Select } from "@/components/ui/select";
 
 export const dynamic = "force-dynamic";
 const hhmm = (d: Date | null) => (d ? d.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", timeZone: "America/Lima" }) : "—");
-const TONE = { RECEIVED: "warning", CONFIRMED: "warning", PREPARING: "warning", READY: "success", DELIVERED: "neutral", CANCELLED: "danger" } as const;
+const TONE = { RECEIVED: "info", CONFIRMED: "warning", PREPARING: "warning", READY: "warning", DELIVERED: "success", CANCELLED: "danger" } as const;
 
 export default async function TabPage({ params, searchParams }: { params: Promise<{ accountId: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {
   const user = await requireModule("POS");
@@ -38,13 +38,14 @@ export default async function TabPage({ params, searchParams }: { params: Promis
   if (!d || !d.info) notFound();
   const open = d.account.status === "OPEN";
   const back = `/pos/tab/${accountId}`;
-  const [methods, products, tables, others, cash, targets, dishes] = await Promise.all([listMethods(tenantId), open ? orderProducts(tenantId) : [], open ? listTables(tenantId) : [], open ? openTabs(tenantId) : [], getOpenSession(tenantId), open ? chargeTargets(tenantId, user.tenant?.modules) : [], open ? staffDishes(tenantId) : []]);
+  const [methods, products, tables, others, cash, targets, dishes] = await Promise.all([listMethods(tenantId), open ? orderProducts(tenantId) : [], open ? listTables(tenantId) : [], open ? openTabs(tenantId) : [], getOpenSession(tenantId), open ? chargeTargets(tenantId, user.tenant?.modules, { tables: true }) : [], open ? staffDishes(tenantId) : []]);
   const live = d.lines.filter((l) => !l.voidedAt);
   const total = chargedCents(d.lines);
   const kind = d.info.serviceKind as ServiceKind;
   const canAuthorize = userCan(user, "pos:authorize");
   const lineOrder = new Map(d.orders.flatMap((o) => o.items.filter((i) => i.accountLineId).map((i) => [i.accountLineId!, o.number] as const)));
   const hasLive = live.length > 0;
+  const dest = targets.filter((t) => t.value !== `TABLE:${d.info?.tableId}`);
   return (
     <div className="space-y-5">
       <AutoRefresh seconds={15} />
@@ -62,10 +63,10 @@ export default async function TabPage({ params, searchParams }: { params: Promis
           {d.orders.map((o) => (
             <li key={o.id} className="space-y-2 rounded-lg border border-border p-3" data-testid="tab-order" data-status={o.status}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">Comanda #{o.number} <Badge tone={TONE[o.status]} data-testid="order-status">{ORDER_LABEL[o.status]}</Badge> <span className="text-xs text-muted-foreground">{hhmm(o.createdAt)}{o.deliveredAt ? ` · entregada ${hhmm(o.deliveredAt)}` : ""}</span></p>
+                <p className="font-medium">Comanda #{o.number} <Badge tone={TONE[o.status]} data-testid="order-status">{SIMPLE_LABEL[o.status]}</Badge> <span className="text-xs text-muted-foreground">{hhmm(o.createdAt)}{o.deliveredAt ? ` · entregada ${hhmm(o.deliveredAt)}` : ""}</span></p>
                 <span className="flex flex-wrap gap-2 text-sm">
                   <Link href={`/kitchen/print/${o.id}`} className="underline" target="_blank">Imprimir comanda</Link>
-                  {o.status === "READY" && <form action={advanceOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="expect" value="READY" /><input type="hidden" name="back" value={back} /><Button size="sm">{NEXT_ACTION.READY}</Button></form>}
+                  {canDispatch(o.status) && <form action={dispatchOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="back" value={back} /><Button size="sm" data-testid="tab-dispatch">Despachar</Button></form>}
                 </span>
               </div>
               <ul className="space-y-1 text-sm">
@@ -136,16 +137,16 @@ export default async function TabPage({ params, searchParams }: { params: Promis
         </section>
       )}
 
-      {open && hasLive && targets.length > 0 && (
+      {open && hasLive && dest.length > 0 && (
         <form action={chargeTabToAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3" data-testid="charge-to-form">
           <input type="hidden" name="accountId" value={accountId} />
-          <Field label="Cargar toda la cuenta a (se cobra después)"><Select name="target" className="w-80">{targets.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></Field>
+          <Field label="Cargar toda la cuenta a (ludoteca, mesa o cumpleaños)"><Select name="target" className="w-80">{dest.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></Field>
           <ConfirmSubmit message="¿Pasar toda esta cuenta a la cuenta elegida? Se cobrará junto con ella." size="sm" variant="outline">Cargar a esa cuenta</ConfirmSubmit>
         </form>
       )}
 
       {open && hasLive && (
-        <form action={settleTabAction} className="space-y-3 rounded-lg border-2 border-primary/40 p-4" data-testid="settle-form">
+        <form action={settleTabAction} id="cobrar" className="scroll-mt-4 space-y-3 rounded-lg border-2 border-primary/40 p-4" data-testid="settle-form">
           <input type="hidden" name="accountId" value={accountId} /><input type="hidden" name="key" value={randomUUID()} />
           <h2 className="font-semibold">Cobrar {formatSoles(total)}</h2>
           {!cash && <p className="text-sm text-warning-fg">No hay turno de caja abierto: <Link href="/cash-register" className="underline">abre el turno</Link> para cobrar.</p>}

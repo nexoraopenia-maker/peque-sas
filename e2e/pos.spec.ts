@@ -52,64 +52,60 @@ test("configurar: medio de pago «Link de pago» con n.º de operación y dos me
   expect(await noOverflow(page)).toBe(true);
 });
 
-test("comanda en la mesa T1: se confirma, la cocina la ve, avanza por estados y el mapa cambia de color", async ({ page }) => {
+test("comanda en la mesa T1: va directo a la cola, la cocina la ve en «en cola», se despacha en 1 toque y el mapa usa la leyenda mínima", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/pos");
   await expect(card(page, "T1")).toHaveAttribute("data-state", "FREE");
+  await expect(page.getByTestId("table-legend").getByText(/Libre|Ocupada|Pide la cuenta/)).toHaveCount(3);        // leyenda reducida
   await card(page, "T1").click();
-  await expect(page.getByTestId("table-panel")).toContainText("Mesa T1");
+  await expect(page.getByTestId("table-panel")).toContainText("Mesa T1");                                          // el cajón abre directo en productos
   await add(page, "Gaseosa E2E", 2);
   await expect(page.getByTestId("qty-Gaseosa E2E")).toHaveText("2");
   await page.getByLabel("Nota de Gaseosa E2E").fill("sin hielo");
   await expect(page.getByTestId("builder-total")).toHaveText("S/ 7.00");
-  await page.getByRole("button", { name: "Abrir cuenta y enviar a cocina" }).click();
-  await expect(page).toHaveURL(/\/pos\/tab\//);
+  await page.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
+  await expect(page).toHaveURL(/\/pos(\?|$)/);                                                                    // vuelve a la cola, no a pantallas intermedias
+  await expect(card(page, "T1")).toHaveAttribute("data-simple", "OCCUPIED");
+  const q = page.getByTestId("queue-queue").getByTestId("queue-card").filter({ hasText: "Mesa T1" });
+  await expect(q).toContainText("2 × Gaseosa E2E"); await expect(q).toContainText("sin hielo");
+  await card(page, "T1").click(); await page.getByTestId("open-tab").click();
   await expect(page.getByTestId("tab-title")).toHaveText("Mesa T1");
   await expect(page.getByTestId("tab-order").first()).toHaveAttribute("data-status", "CONFIRMED");
+  await expect(page.getByTestId("order-status").first()).toHaveText("En cola");
   await expect(page.getByTestId("tab-total")).toHaveText("S/ 7.00");
-  await page.goto("/pos");
-  await expect(card(page, "T1")).toHaveAttribute("data-state", "ORDER_PENDING");
-  // cocina
+  // cocina: 2 listas, sin «en preparación» ni «listo»
   await page.goto("/kitchen");
-  const k = page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" });
+  await expect(page.getByTestId("queue-qr")).toBeVisible(); await expect(page.getByTestId("queue-queue")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Empezar a preparar|Marcar listo/ })).toHaveCount(0);
+  const k = page.getByTestId("queue-queue").getByTestId("kitchen-card").filter({ hasText: "Mesa T1" });
   await expect(k).toContainText("2 ×"); await expect(k).toContainText("sin hielo");
-  await k.getByRole("button", { name: "Empezar a preparar" }).click();
-  await expect(page.getByText("Comanda: en preparación")).toBeVisible();
-  await expect(page.getByRole("region", { name: "En preparación" }).getByTestId("kitchen-card")).toHaveCount(1);
-  await page.goto("/pos"); await expect(card(page, "T1")).toHaveAttribute("data-state", "PREPARING");
-  await page.goto("/kitchen");
-  await page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" }).getByRole("button", { name: "Marcar listo" }).click();
-  await expect(page.getByRole("region", { name: "Listos para entregar" }).getByTestId("kitchen-card")).toHaveCount(1);
-  await page.goto("/pos"); await expect(card(page, "T1")).toHaveAttribute("data-state", "READY");
   // impresión de la comanda
   await page.goto("/kitchen");
   const printHref = await page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" }).first().getByRole("link", { name: "Imprimir" }).getAttribute("href");
   await page.goto(printHref!);
   await expect(page.getByTestId("print-order")).toContainText("COMANDA"); await expect(page.getByTestId("print-order")).toContainText("Mesa T1"); await expect(page.getByTestId("print-order")).toContainText("sin hielo");
-  // entrega desde la cuenta
+  // despachar en 1 toque desde la cocina
+  await page.goto("/kitchen");
+  await page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" }).getByTestId("queue-dispatch").click();
+  await expect(page.getByText(/Comanda #\d+ despachada/)).toBeVisible();
   await page.goto("/pos"); await card(page, "T1").click(); await page.getByTestId("open-tab").click();
-  await page.getByRole("button", { name: "Marcar entregado" }).click();
-  await expect(page.getByText("Comanda: entregada")).toBeVisible();
-  await expect(page.getByTestId("order-status").first()).toHaveText("Entregado");
+  await expect(page.getByTestId("order-status").first()).toHaveText("Despachado");
   await page.goto("/pos"); await expect(card(page, "T1")).toHaveAttribute("data-state", "OCCUPIED");
   await page.goto("/kitchen"); await expect(page.getByTestId("kitchen-card").filter({ hasText: "Mesa T1" })).toHaveCount(0);
 });
 
-test("cancelar: recepción no puede cancelar una comanda en preparación; el administrador sí, y el inventario vuelve", async ({ page }) => {
+test("cancelar una comanda en cola con motivo: el inventario vuelve; configurar mesas es solo del administrador", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/pos"); await card(page, "T2").click();
   await add(page, "Torta E2E", 2);
-  await page.getByRole("button", { name: "Abrir cuenta y enviar a cocina" }).click();
+  await page.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
+  await card(page, "T2").click(); await page.getByTestId("open-tab").click();
+  await expect(page).toHaveURL(/\/pos\/tab\//);
   const tabUrl = page.url();
-  await page.goto("/kitchen");
-  await page.getByTestId("kitchen-card").filter({ hasText: "Mesa T2" }).getByRole("button", { name: "Empezar a preparar" }).click();
   // recepción
   await login(page, S().evRecep);
-  await page.goto(tabUrl);
-  await expect(page.getByRole("button", { name: "Cancelar comanda" })).toBeDisabled();
-  await expect(page.getByText("necesita la autorización de un administrador").first()).toBeVisible();
   expect((await page.goto("/pos/tables"))?.status()).toBe(403);                       // configurar mesas es del administrador
   // administrador
   await login(page, S().ev);
@@ -119,7 +115,7 @@ test("cancelar: recepción no puede cancelar una comanda en preparación; el adm
   await page.getByRole("button", { name: "Cancelar comanda" }).click();
   await expect(page.getByText("Comanda cancelada (el inventario volvió al stock)")).toBeVisible();
   await expect(page.getByTestId("tab-order").first()).toHaveAttribute("data-status", "CANCELLED");
-  await expect(page.getByText("Cancelada: Cliente se retiró (autorizada)")).toBeVisible();
+  await expect(page.getByText("Cancelada: Cliente se retiró")).toBeVisible();
   await expect(page.getByTestId("tab-total")).toHaveText("S/ 0.00");
   await page.getByRole("button", { name: "Cerrar cuenta sin cobro" }).click();
   await expect(page.getByText("Cuenta cerrada sin cobro")).toBeVisible();
@@ -130,8 +126,9 @@ test("dividir la cuenta y cobrar cada parte con medios mixtos (Efectivo + Link d
   await login(page, S().ev);
   await page.goto("/pos"); await card(page, "T1").click();
   await add(page, "Gaseosa E2E", 1); await add(page, "Torta E2E", 1);
-  await page.getByRole("button", { name: "Agregar comanda a la cuenta" }).click();
+  await page.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
+  await card(page, "T1").click(); await page.getByTestId("open-tab").click();
   await expect(page.getByTestId("tab-total")).toHaveText("S/ 60.50");              // 2 gaseosas (7.00) + gaseosa (3.50) + torta (50.00)
   // dividir: la torta pasa a otra cuenta
   await page.getByLabel("Pasar a otra cuenta: Torta E2E").check();
@@ -211,39 +208,42 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await page.goto("/cash-register"); await expect(page.getByTestId("cash-movement-form")).toHaveCount(0);
 });
 
-test("para llevar y mostrador: comanda con nombre del cliente; cocina y mapa lo muestran; pedido pagado por adelantado sigue en cocina", async ({ page }) => {
+test("para llevar y mostrador: pedido con nombre del cliente; «Cobrar ahora» desde la cola; el pedido pagado sigue en cocina hasta despacharlo", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/pos");
   await page.getByTestId("new-takeaway").click();
   const panel = page.getByTestId("new-order-panel");
   await panel.getByLabel("Nombre del cliente (opcional)").fill("Luis");
   await add(page, "Gaseosa E2E", 3);
-  await panel.getByRole("button", { name: "Enviar comanda a cocina" }).click();
-  await expect(page.getByTestId("tab-title")).toContainText("Para llevar #");
-  await expect(page.getByTestId("tab-total")).toHaveText("S/ 10.50");
-  await page.getByTestId("settle-submit").click();                                           // paga todo con el primer medio (Efectivo)
+  await panel.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
+  const luis = page.getByTestId("queue-card").filter({ hasText: "Luis" });
+  await luis.getByTestId("quick-pay-open").click();
+  await expect(luis.getByTestId("quick-pay")).toBeVisible();
+  await luis.getByTestId("quick-pay-submit").click();                                         // paga todo con el primer medio (Efectivo)
   await expect(page).toHaveURL(/\/cash-register\/sales\//);
   await page.goto("/kitchen");
-  await expect(page.getByTestId("kitchen-card").filter({ hasText: "Para llevar" })).toContainText("Luis");
-  await page.getByTestId("kitchen-card").filter({ hasText: "Para llevar" }).getByRole("button", { name: "Empezar a preparar" }).click();
-  await page.getByTestId("kitchen-card").filter({ hasText: "Para llevar" }).getByRole("button", { name: "Marcar listo" }).click();
+  const k = page.getByTestId("kitchen-card").filter({ hasText: "Para llevar" }).filter({ hasText: "Luis" });
+  await expect(k).toContainText("Cobrado");
+  await k.getByTestId("queue-dispatch").click();
+  await expect(page.getByText(/Comanda #\d+ despachada/)).toBeVisible();
   await page.goto("/pos"); await page.getByTestId("new-counter").click();
   await add(page, "Gaseosa E2E", 1);
-  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar comanda a cocina" }).click();
-  await expect(page.getByTestId("tab-title")).toContainText("Mostrador #");
+  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(page.getByTestId("loose-tab").filter({ hasText: "Mostrador #" }).first()).toBeVisible();
 });
 
 test("cargar la cuenta al menor en ludoteca (se cobra con su salida) y descargar la caja por áreas en CSV", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/pos"); await page.getByTestId("new-counter").click();
   await add(page, "Gaseosa E2E", 2);
-  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar comanda a cocina" }).click();
-  await page.getByTestId("charge-to-form").getByLabel("Cargar toda la cuenta a (se cobra después)").selectOption({ label: /Ana Tiempo E2E/ as never }).catch(async () => {
-    const opt = await page.getByTestId("charge-to-form").locator("option", { hasText: "Ana Tiempo E2E" }).getAttribute("value");
-    await page.getByTestId("charge-to-form").getByLabel("Cargar toda la cuenta a (se cobra después)").selectOption(opt!);
-  });
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Cargar a esa cuenta" }).click();
+  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar pedido" }).click();
+  const n = (await page.getByText(/Comanda #\d+ enviada a cocina/).innerText()).match(/#(\d+)/)![1];
+  const q = page.getByTestId("queue-card").filter({ hasText: `#${n}` });
+  await q.getByTestId("charge-to").locator("summary").click();                                // «Cargar a cuenta» en 1 toque desde la cola
+  const opt = await q.getByTestId("charge-to").locator("option", { hasText: "Ana Tiempo E2E" }).getAttribute("value");
+  await q.getByLabel("Destino").selectOption(opt!);
+  await q.getByTestId("charge-to-submit").click();
   await expect(page.getByText(/La cuenta pasó a Ana Tiempo E2E/)).toBeVisible();
   await page.goto("/playground/live");
   const ana = page.locator("li, article").filter({ hasText: "Ana Tiempo E2E" }).filter({ has: page.getByTestId("account-panel") }).last();

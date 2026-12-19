@@ -13,7 +13,7 @@ function pngSize(path: string) {
 describe("PWA: manifiesto e íconos", () => {
   const m = manifest();
   it("es instalable: nombre, pantalla completa, inicio y alcance", () => {
-    expect(m).toMatchObject({ name: "PequesSaaS", display: "standalone", start_url: "/dashboard", scope: "/", lang: "es-PE" });
+    expect(m).toMatchObject({ name: "PequesSaaS", display: "standalone", start_url: "/inicio", scope: "/", lang: "es-PE" });
     expect(m.shortcuts?.map((s) => s.url)).toEqual(["/playground/live", "/reservations", "/families"]);
   });
   it("tiene íconos PNG reales de 192 y 512, uno maskable, y los archivos existen con el tamaño declarado", () => {

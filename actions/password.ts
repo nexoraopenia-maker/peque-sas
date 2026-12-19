@@ -27,5 +27,5 @@ export async function changePasswordAction(_p: { error?: string } | undefined, f
     console.error("[password] cambio de contraseña falló:", err instanceof Error ? `${err.name}: ${err.message}` : "error desconocido");
     return { error: "No se pudo cambiar la contraseña. Inténtalo de nuevo; si persiste, contacta a soporte." };
   }
-  redirect(updated.role === "SUPERADMIN" ? "/superadmin/dashboard" : "/dashboard");
+  redirect(updated.role === "SUPERADMIN" ? "/superadmin/dashboard" : "/inicio");
 }
