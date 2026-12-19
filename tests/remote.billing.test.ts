@@ -1,4 +1,5 @@
 import { expectDbRejection } from "./support/db-errors";
+import { saveTimeSettings } from "@/lib/playground/settings";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
@@ -36,7 +37,7 @@ run("Fase 8: caja, cuponeras y cobros (Turso remoto)", () => {
     const ids = [A, B];
     const w = { where: { tenantId: { in: ids } } };
     await db.pickupEvent.deleteMany(w); await db.saleRefund.deleteMany(w); await db.cashMovement.deleteMany(w); await db.salePayment.deleteMany(w); await db.saleArea.deleteMany(w); await db.saleItem.deleteMany(w); await db.sale.deleteMany(w); await db.prepaidLedger.deleteMany(w);
-    await db.accountLine.deleteMany(w); await db.account.deleteMany(w); await db.playgroundSettings.deleteMany(w);
+    await db.playgroundSettings.deleteMany(w); await db.accountLine.deleteMany(w); await db.account.deleteMany(w); await db.playgroundSettings.deleteMany(w);
     await db.playgroundConsumption.deleteMany(w); await db.playgroundSession.deleteMany(w); await db.playgroundRate.deleteMany(w);
     await db.daycareInvoice.deleteMany(w); await db.enrollment.deleteMany(w);
     for (const m of ["stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
@@ -86,6 +87,8 @@ run("Fase 8: caja, cuponeras y cobros (Turso remoto)", () => {
   }, 120000);
 
   it("checkout de ludoteca: tarifa + excedente + consumos − cuponera, en un solo comprobante", async () => {
+    // V2-16: la tolerancia por defecto es de 5 min; esta prueba verifica el cálculo SIN tolerancia, así que la fija en 0
+    await saveTimeSettings(A, uA, { warningMinutes: 5, graceMinutes: 0 }, true);
     const child = await mkChild(A, "ludo");
     const pkg = await db.prepaidPackage.create({ data: { tenantId: A, name: "30", minutes: 30, priceCents: 1000 } });
     await sellPrepaidPackage({ tenantId: A, userId: uA, childId: child.id, packageId: pkg.id, pay: cash, idempotencyKey: key() });

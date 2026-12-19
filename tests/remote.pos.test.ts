@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { saveTimeSettings } from "@/lib/playground/settings";
 import { expectDbRejection } from "./support/db-errors";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
@@ -53,7 +54,7 @@ run("V2-3: POS, caja por áreas, comandas, cocina y mesas (base de pruebas)", ()
 
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["saleRefund", "cashMovement", "salePayment", "saleArea", "productArea", "posOrderEvent", "posOrderItem", "posOrder", "tabInfo", "accountMove", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "accountLine", "account", "diningTable", "paymentMethodConfig", "reservationKitUse", "reservationLine", "reservation", "saleItem", "sale", "pickupEvent", "playgroundConsumption", "playgroundSession", "playgroundRate", "child", "stockMovement", "product", "cashRegisterSession", "auditLog"] as const) {
+    for (const m of ["saleRefund", "cashMovement", "salePayment", "saleArea", "productArea", "posOrderEvent", "posOrderItem", "posOrder", "tabInfo", "accountMove", "stockConsumption", "stockMovementDetail", "purchaseItem", "purchase", "supplier", "recipeItem", "recipe", "productPriceChange", "productDetail", "productCategory", "playgroundSettings", "accountLine", "account", "diningTable", "paymentMethodConfig", "reservationKitUse", "reservationLine", "reservation", "saleItem", "sale", "pickupEvent", "playgroundConsumption", "playgroundSession", "playgroundRate", "child", "stockMovement", "product", "cashRegisterSession", "auditLog"] as const) {
       await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     }
     await db.user.deleteMany({ where: { tenantId: { in: [A, B] } } });
@@ -97,6 +98,8 @@ run("V2-3: POS, caja por áreas, comandas, cocina y mesas (base de pruebas)", ()
   }, 120000);
 
   it("el cobro de ludoteca con consumo se reparte entre Ludoteca y Cafetería; el total de áreas es el total cobrado", async () => {
+    // V2-16: la tolerancia por defecto es de 5 min; esta prueba verifica el cálculo SIN tolerancia, así que la fija en 0
+    await saveTimeSettings(A, uA, { warningMinutes: 5, graceMinutes: 0 }, true);
     const snack = await mk(A, "Jugo", { stock: 20, price: 700 });
     const sid = await mkSession(A, uA, 74.5);                                             // 14,5 min excedidos → se cobran 15
     await addConsumption({ tenantId: A, userId: uA, sessionId: sid, productId: snack.id, quantity: 2 });
@@ -399,10 +402,13 @@ run("V2-3: POS, caja por áreas, comandas, cocina y mesas (base de pruebas)", ()
     await expect(chargeTabTo(A, uA, o.accountId, { type: "SESSION", id: sid })).rejects.toThrow(/ya está cerrada/);
     const q = await quotePlayground(A, sid);
     expect(q.items.find((i) => i.kind === "PRODUCT")).toMatchObject({ description: "Jugo naranja", quantity: 3, totalCents: 1800 });
+    // V2-16: con la comanda todavía en cocina NO se cobra la salida; entregada, sí
+    await expect(checkoutPlayground({ tenantId: A, userId: uA, sessionId: sid, pay: cash, pickup: { kind: "GUARDIAN", refId: "x", name: "Mamá" } })).rejects.toThrow(/sin entregar/);
+    for (let i = 0; i < 3; i++) await advanceOrder({ tenantId: A, userId: uA, orderId: o.orderId });          // confirmada → en preparación → lista → entregada
     const r = await checkoutPlayground({ tenantId: A, userId: uA, sessionId: sid, pay: cash, pickup: { kind: "GUARDIAN", refId: "x", name: "Mamá" } });
     expect(Object.fromEntries((await db.saleArea.findMany({ where: { tenantId: A, saleId: r.saleId } })).map((a) => [a.areaKey, a.amountCents]))).toMatchObject({ CAFETERIA: 1800 });
-    // la comanda ya entregada o en cocina sigue su camino aunque la cuenta cambió de lugar
-    expect((await kitchenBoard(A)).find((c) => c.id === o.orderId)?.place).toBe("Mesa M-8");
+    // la comanda sigue su camino aunque la cuenta cambió de lugar (ya entregada: sale del tablero de cocina)
+    expect((await kitchenBoard(A)).find((c) => c.id === o.orderId)).toBeUndefined();
     // una cuenta de mesa nunca se cobra por el camino de apoderados ni al revés
     const t2 = await tableOf(A, "M-9"); const o2 = await order(A, uA, t2, [{ productId: p.id, quantity: 1 }]);
     const { settleStandaloneAccount } = await import("@/lib/billing/service");

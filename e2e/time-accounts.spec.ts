@@ -24,12 +24,12 @@ const pick = async (select: Locator, name: string) => { const v = await select.l
 const card = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name }).filter({ has: page.getByTestId("session-clock") }).first();
 const state = (page: Page, name: string) => card(page, name).getByTestId("session-clock").getAttribute("data-state");
 
-test("estados por menor con los valores de siempre (aviso 5 min, sin gracia) y el orden pone lo urgente primero", async ({ page }) => {
+test("estados por menor con los valores por defecto (aviso 5 min, tolerancia 5 min) y el orden pone lo urgente primero", async ({ page }) => {
   await resetTimes();
   await login(page, S().ev);
   await page.goto("/playground/live");
   await expect.poll(() => state(page, "Ana Tiempo E2E")).toBe("ACTIVE");          // quedan 8 min > 5
-  await expect.poll(() => state(page, "Beto Tiempo E2E")).toBe("EXCEEDED");        // sin gracia: 2 min pasados ya se cobran
+  await expect.poll(() => state(page, "Beto Tiempo E2E")).toBe("TIME_UP");         // V2-16: 2 min pasados quedan dentro de la tolerancia por defecto de 5 min (aún no se cobran)
   await expect.poll(() => state(page, "Carla Tiempo E2E")).toBe("EXCEEDED");
   await expect(card(page, "Carla Tiempo E2E")).toContainText("Excedido");
   await expect(page.getByTestId("alert-row")).toHaveCount(2);                      // Ana (activa) no genera alerta
@@ -127,25 +127,40 @@ test("cuenta de la sesión: producto y cargo libre se suman al cobro, se puede a
   await expect(card(page, "Carla Tiempo E2E")).not.toContainText("Foto instantánea");
 });
 
-test("cuenta de apoderado o grupo: abrir, cargar producto y cargo libre, ver el total y cobrar todo en una venta", async ({ page }) => {
+test("cuenta de apoderado o grupo: abrir (colapsado), cargar producto y cargo libre en el cajón, ver el total, cobrar en Caja en una venta", async ({ page }) => {
   await login(page, S().ev);
   await page.goto("/playground/accounts");
   await expect(page.getByTestId("accounts-migration-warning")).toHaveCount(0);
+  // «Abrir cuenta» está colapsado: primero se despliega
+  await expect(page.getByTestId("open-account-form")).toBeHidden();
+  await page.getByTestId("open-account-details").locator("summary").click();
   const open = page.getByTestId("open-account-form");
   await open.getByLabel("Tipo").selectOption("GROUP");
   await open.getByLabel("Nombre de la cuenta").fill("Mesa Cumple E2E");
   await open.getByRole("button", { name: "Abrir cuenta" }).click();
   await expect(page.getByText("Cuenta abierta")).toBeVisible();
   const acc = page.getByTestId("account-card").filter({ hasText: "Mesa Cumple E2E" });
-  await pick(acc.locator('select[name="productId"]'), "Gaseosa E2E");     // por nombre: otras pruebas de la suite agregan productos que pasan a ser la primera opción
-  await acc.getByLabel("Cant.").first().fill("2");
-  await acc.getByRole("button", { name: "Cargar producto" }).click();
+  await expect(acc.getByTestId("account-origin")).toHaveText("Grupo");
+  // «Cargar consumo»: cajón con los productos como botones (cantidad 2) y un cargo libre
+  await acc.getByTestId("charge-open").click();
+  const drawer = page.getByRole("dialog", { name: "Cargar consumo" });
+  await drawer.getByLabel("Cantidad").fill("2");
+  await drawer.getByTestId("charge-product").filter({ hasText: "Gaseosa E2E" }).click();
+  await expect(page.getByText("Consumo cargado a la cuenta")).toBeVisible();
   await expect(acc.getByTestId("account-total")).toHaveText(/S\/\s*7\.00/);
-  await acc.getByLabel("Cargo libre").fill("Alquiler de mesa");
-  await acc.getByLabel("Importe (S/)").fill("10.00");
-  await acc.getByRole("button", { name: "Cargar", exact: true }).click();
+  await acc.getByTestId("charge-open").click();
+  const drawer2 = page.getByRole("dialog", { name: "Cargar consumo" });
+  await drawer2.getByLabel("Concepto").fill("Alquiler de mesa");
+  await drawer2.getByLabel("Importe (S/)").fill("10.00");
+  await drawer2.getByRole("button", { name: "Cargar", exact: true }).click();
   await expect(acc.getByTestId("account-total")).toHaveText(/S\/\s*17\.00/);
-  await acc.getByRole("button", { name: "Cobrar y cerrar cuenta" }).click();
+  // «Cerrar sin cobro» no está a la vista (la cuenta tiene cargos) y «Ir a cobrar en Caja» lleva a su fila
+  await expect(acc.getByRole("button", { name: "Cerrar sin cobro" })).toHaveCount(0);
+  await acc.getByTestId("go-cash").click();
+  await expect(page).toHaveURL(/\/cash-register\?cuenta=/);
+  const row = page.getByTestId("cash-account").filter({ hasText: "Mesa Cumple E2E" });
+  await expect(row.getByTestId("cash-total")).toHaveText(/S\/\s*17\.00/);
+  await row.getByTestId("cash-settle").click();
   await expect(page).toHaveURL(/\/cash-register\/sales\//);
   await expect(page.getByText(/17\.00/).first()).toBeVisible();
   await page.goto("/playground/accounts");

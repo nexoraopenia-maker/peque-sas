@@ -115,7 +115,7 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
             ...s.child.authorizedPickups.filter((a) => !expired.has(a.id)).map((a) => ({ value: `A:${a.id}`, label: `${a.fullName} (autorizado${a.relationship ? `, ${a.relationship}` : ""})` })),
           ];
           return (
-            <li key={s.id} className="space-y-2 rounded-lg border border-border p-4">
+            <li key={s.id} id={`sesion-${s.id}`} className="scroll-mt-20 space-y-2 rounded-lg border border-border p-4 target:ring-2 target:ring-primary">
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{s.child.fullName} <span className="text-xs text-muted-foreground">#{s.braceletCode}</span>
                   {tickets.has(s.id) && <> <Link href={`/playground/tickets/${s.id}`} className="text-xs underline" data-testid="ticket-code">{ticketCode(tickets.get(s.id)!)}</Link></>}

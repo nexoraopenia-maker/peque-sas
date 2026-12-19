@@ -125,19 +125,25 @@ export async function mergeTabs(tenantId: string, userId: string, fromId: string
  * Pasa TODA la cuenta a la cuenta de consumo de un menor en ludoteca (se cobra con su salida) o a la de un evento (se consolida en la reserva): los cargos cambian de cuenta con
  * su registro y la cuenta de mesa se cierra. El inventario ya se descontó al confirmar cada comanda y no se toca. Cada módulo se comprueba contra los contratados.
  */
-export async function chargeTabTo(tenantId: string, userId: string, accountId: string, target: { type: "SESSION" | "EVENT"; id: string }): Promise<{ label: string; lines: number }> {
+export type ChargeTarget = { type: "SESSION" | "EVENT"; id: string };
+
+/** Mueve TODA la cuenta abierta (de mesa o pedido) a la cuenta de un menor en ludoteca o de un evento y la cierra, dentro de la transacción en curso. Usado por «Cargar a cuenta». */
+export async function chargeTabToTx(tx: Tx, p: { tenantId: string; userId: string; accountId: string; target: ChargeTarget }): Promise<{ label: string; lines: number; destId: string }> {
+  const { tenantId, userId, accountId, target } = p;
+  const t = await tx.tenant.findFirst({ where: { id: tenantId }, select: { modules: true } });
+  if (!tenantHasModule(t?.modules, target.type === "SESSION" ? "PLAYGROUND" : "RESERVATIONS")) throw new BillingError(`El módulo de ${target.type === "SESSION" ? "ludoteca" : "reservas y eventos"} no está contratado`);
+  await loadOpenTab(tx, tenantId, accountId);
+  const live = await liveLinesTx(tx, tenantId, accountId);
+  if (live.length === 0) throw new BillingError("La cuenta no tiene cargos que pasar");
+  const dest = target.type === "SESSION" ? await sessionAccountTx(tx, tenantId, userId, target.id) : await eventAccountTx(tx, tenantId, userId, target.id);
+  await moveLinesTx(tx, tenantId, userId, live.map((l) => l.id), accountId, dest.id, "MERGE");
+  await closeAccountTx(tx, { tenantId, userId, accountId, saleId: null, expectedCents: 0 });
+  return { label: dest.label, lines: live.length, destId: dest.id };
+}
+
+export async function chargeTabTo(tenantId: string, userId: string, accountId: string, target: ChargeTarget): Promise<{ label: string; lines: number }> {
   await needPos();
-  const r = await transact(async (tx) => {
-    const t = await tx.tenant.findFirst({ where: { id: tenantId }, select: { modules: true } });
-    if (!tenantHasModule(t?.modules, target.type === "SESSION" ? "PLAYGROUND" : "RESERVATIONS")) throw new BillingError(`El módulo de ${target.type === "SESSION" ? "ludoteca" : "reservas y eventos"} no está contratado`);
-    await loadOpenTab(tx, tenantId, accountId);
-    const live = await liveLinesTx(tx, tenantId, accountId);
-    if (live.length === 0) throw new BillingError("La cuenta no tiene cargos que pasar");
-    const dest = target.type === "SESSION" ? await sessionAccountTx(tx, tenantId, userId, target.id) : await eventAccountTx(tx, tenantId, userId, target.id);
-    await moveLinesTx(tx, tenantId, userId, live.map((l) => l.id), accountId, dest.id, "MERGE");
-    await closeAccountTx(tx, { tenantId, userId, accountId, saleId: null, expectedCents: 0 });
-    return { label: dest.label, lines: live.length, destId: dest.id };
-  });
+  const r = await transact((tx) => chargeTabToTx(tx, { tenantId, userId, accountId, target }));
   await audit({ tenantId, actorId: userId, action: "tab.charge_to", entity: "Account", entityId: accountId, metadata: { to: r.destId, type: target.type, lines: r.lines } });
   return { label: r.label, lines: r.lines };
 }

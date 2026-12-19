@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { loadTicket, ticketsReady } from "@/lib/playground/tickets";
 import { formatTicketTime, qrPayload, ticketCode } from "@/lib/playground/ticket-pure";
 import { qrMatrix, qrSvgPath } from "@/lib/playground/qr";
-import { issueTicketAction, sendTicketAction } from "@/actions/playground-v2";
+import { issueTicketAction, saveTicketNoteAction, sendTicketAction } from "@/actions/playground-v2";
+import { MAX_TICKET_NOTE } from "@/lib/playground/ticket-pure";
 import { TicketViewer } from "@/components/playground/ticket-viewer";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
@@ -49,6 +50,14 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       <ErrorBanner message={e} />
       <OkBanner message={ok} />
       <TicketViewer view={{ ...t.view, checkInAt: t.view.checkInAt.toISOString() }} code={code} paper={paper} sessionId={sessionId} printed={t.printCount} qr={m ? { size: m.length, path: qrSvgPath(m) } : null} />
+      <section className="space-y-2 rounded-lg border border-border p-4 print:hidden" data-testid="ticket-note">
+        <h2 className="font-semibold">Nota del ticket</h2>
+        <p className="text-sm text-muted-foreground">Se imprime al pie del ticket. {t.noteIsCustom ? "Este ticket tiene una nota propia." : t.defaultNote ? "Este ticket usa la nota por defecto de la configuración." : "No hay nota por defecto en la configuración."} Dejarla vacía vuelve a la nota por defecto. Las condiciones, la tarifa y los tiempos del ticket no cambian.</p>
+        <form action={saveTicketNoteAction} className="space-y-2"><input type="hidden" name="sessionId" value={sessionId} />
+          <label className="block text-sm">Texto de la nota
+            <textarea name="note" maxLength={MAX_TICKET_NOTE} rows={2} defaultValue={t.noteIsCustom ? (t.view.footerMessage ?? "") : ""} placeholder={t.defaultNote ?? "Ej.: Los niños deben estar acompañados por un adulto"} className="mt-1 w-full rounded-md border border-input bg-background p-2 text-sm" /></label>
+          <Button variant="outline" size="sm">Guardar nota</Button></form>
+      </section>
       <section className="space-y-2 rounded-lg border border-border p-4 print:hidden">
         <h2 className="font-semibold">Enviar por WhatsApp</h2>
         <p className="text-sm text-muted-foreground">Se envía el PDF al apoderado con el WhatsApp del establecimiento. {t.sentAt ? `Último envío: ${formatTicketTime(t.sentAt)}.` : "Aún no se ha enviado."} Meta solo permite enviar archivos si el apoderado escribió en las últimas 24 h.</p>

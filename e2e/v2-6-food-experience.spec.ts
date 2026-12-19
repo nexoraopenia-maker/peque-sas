@@ -187,7 +187,7 @@ test("POS del personal: arma una hamburguesa, la envía, cocina ve las opciones 
   await expect(armed).toHaveCount(1); await expect(armed).toContainText("Tocino ×2"); await expect(armed).toContainText("Sin Cebolla");
   await armed.getByLabel("Nota de Hamburguesa armable armado").fill("bien cocida");
   await expect(page.getByTestId("builder-total")).toHaveText("S/ 26.00");
-  await builder.getByRole("button", { name: "Enviar comanda a cocina" }).click();
+  await builder.getByTestId("mode-pay").click();                                   // V2-16: «Cobrar ahora»
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
   await expect(page.getByText("Hamburguesa armable × 1").first()).toBeVisible();
   // cocina: solo la tarjeta de ESTE pedido (en la suite completa la cocina tiene también pedidos de otras pruebas, p. ej. el QR de menu.spec.ts)

@@ -45,10 +45,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             ))}
           </section>
           <p className="flex flex-wrap gap-4 text-sm">
-            <Link className="underline" href={`/reports/export?type=summary&format=csv&${qs}`}>Descargar CSV</Link>
-            <Link className="underline" href={`/reports/export?type=summary&format=pdf&${qs}`}>Descargar PDF</Link>
-            <Link className="underline" href={`/reports/export?type=expenses&format=csv&from=${from}&to=${to}`}>Gastos CSV</Link>
-            <Link className="underline" href={`/reports/export?type=expenses&format=pdf&from=${from}&to=${to}`}>Gastos PDF</Link>
+            <a className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" href={`/reports/export?type=summary&format=csv&${qs}`} download>Descargar CSV</a>
+            <a className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" href={`/reports/export?type=summary&format=pdf&${qs}`} download>Descargar PDF</a>
+            <a className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" href={`/reports/export?type=expenses&format=csv&from=${from}&to=${to}`} download>Gastos CSV</a>
+            <a className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" href={`/reports/export?type=expenses&format=pdf&from=${from}&to=${to}`} download>Gastos PDF</a>
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

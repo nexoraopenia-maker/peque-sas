@@ -8,7 +8,9 @@ import { DEFAULT_TIME_RULES, type TimeRules } from "./time";
  * mientras no exista —o el establecimiento no haya configurado nada— se usan los valores de siempre (aviso 5 min, sin gracia, con sonido).
  */
 export type TimeSettings = TimeRules & { soundEnabled: boolean; configured: boolean };
-export const DEFAULT_TIME_SETTINGS: TimeSettings = { ...DEFAULT_TIME_RULES, soundEnabled: true, configured: false };
+/** Tolerancia por defecto de la ludoteca: 5 min sin costo después del tiempo contratado (decisión del propietario, V2-16). Cada establecimiento la cambia en Ludoteca → Alertas y tolerancia; 0 = sin tolerancia. */
+export const DEFAULT_GRACE_MINUTES = 5;
+export const DEFAULT_TIME_SETTINGS: TimeSettings = { ...DEFAULT_TIME_RULES, graceMinutes: DEFAULT_GRACE_MINUTES, soundEnabled: true, configured: false };
 export const settingsReady = () => tableExists("PlaygroundSettings");
 
 type Reader = Pick<typeof db, "playgroundSettings" | "$queryRaw">;

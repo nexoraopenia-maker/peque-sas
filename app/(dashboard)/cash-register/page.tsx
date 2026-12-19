@@ -22,15 +22,24 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { Field } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { ORIGIN_LABEL, cashAccountBoard } from "@/lib/accounts/board";
+import { accountsReady } from "@/lib/accounts/service";
+import { ChargeDrawer } from "@/components/accounts/charge-drawer";
+import { settleAccountAction } from "@/actions/accounts";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
 const KIND = { PLAYGROUND: "Ludoteca", PREPAID_PACKAGE: "Cuponera", DAYCARE_FEE: "Mensualidad", POS: "Venta", RESERVATION_PAYMENT: "Reserva", WORKSHOP: "Taller" } as const;
 
-export default async function CashRegisterPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
+export default async function CashRegisterPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; cuenta?: string }> }) {
   const { user, tenantId } = await requirePermission("cash:use");
-  const { e, ok } = await searchParams;
+  const { e, ok, cuenta } = await searchParams;
   const open = await getOpenSession(tenantId);
+  const modules = user.tenant?.modules;
+  const wantAccounts = tenantHasModule(modules, "PLAYGROUND") && (await accountsReady());
+  const pendingAccounts = wantAccounts ? await cashAccountBoard(tenantId, { events: tenantHasModule(modules, "RESERVATIONS") }) : [];
+  const chargeProducts = wantAccounts && tenantHasModule(modules, "INVENTORY") ? (await posProducts(tenantId)).map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, stock: p.stock })) : [];
   const [totals, sales, products, history, users, mv, areas, mvReady] = await Promise.all([
     open ? sessionTotals(tenantId, open.id) : null,
     open ? db.sale.findMany({ where: { tenantId, cashRegisterSessionId: open.id }, orderBy: { createdAt: "desc" }, take: 15 }) : [],
@@ -108,6 +117,43 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
                   {movements.rows.map((m) => <li key={m.id} className="flex justify-between gap-2 p-2"><span>{m.type === "DEPOSIT" ? "Ingreso" : "Retiro"} · {m.reason} · {who.get(m.createdById) ?? ""} · {when(m.createdAt)}</span><span>{m.type === "DEPOSIT" ? "+" : "−"}{formatSoles(m.amountCents)}</span></li>)}
                 </ul>
               )}
+            </section>
+          )}
+
+
+          {pendingAccounts.length > 0 && (
+            <section className="space-y-2" aria-label="Cuentas por cobrar" data-testid="cash-accounts">
+              <h2 className="font-semibold">Cuentas y estadías por cobrar <span className="text-xs font-normal text-muted-foreground">({pendingAccounts.length}) · el cobro cierra la cuenta una sola vez</span></h2>
+              <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {pendingAccounts.map((a) => (
+                  <li key={a.id} id={`cuenta-${a.id}`} className={`scroll-mt-20 space-y-2 rounded-xl border bg-card p-4 ${cuenta === a.id ? "border-primary ring-2 ring-primary" : "border-border"}`} data-testid="cash-account" data-origin={a.origin}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0"><p className="text-lg leading-tight font-bold break-words">{a.title}</p>{a.guardianName && <p className="text-sm break-words text-muted-foreground">Apoderado: {a.guardianName}</p>}</div>
+                      <Badge tone={a.origin === "SESSION" ? "success" : a.origin === "EVENT" ? "warning" : "info"} className="shrink-0">{ORIGIN_LABEL[a.origin]}</Badge>
+                    </div>
+                    <dl className="grid grid-cols-3 gap-2 text-sm">
+                      {a.stayCents !== null && <div><dt className="text-xs text-muted-foreground">Estadía (a esta hora)</dt><dd className="font-semibold tabular-nums" data-testid="cash-stay">{formatSoles(a.stayCents)}</dd></div>}
+                      <div><dt className="text-xs text-muted-foreground">Consumos</dt><dd className="font-semibold tabular-nums" data-testid="cash-consumption">{formatSoles(a.consumptionCents)}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="text-lg font-extrabold tabular-nums" data-testid="cash-total">{formatSoles((a.stayCents ?? 0) + a.consumptionCents)}</dd></div>
+                    </dl>
+                    {a.pendingOrders.length > 0 && (
+                      <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-fg" data-testid="cash-pending-orders">
+                        Hay {a.pendingOrders.length === 1 ? "un pedido" : `${a.pendingOrders.length} pedidos`} sin entregar (#{a.pendingOrders.slice(0, 5).join(", #")}): no se puede cobrar ni cerrar hasta entregarlos o cancelarlos en <Link href="/kitchen" className="underline">Cocina</Link>.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <ChargeDrawer accountId={a.id} title={`${a.title} · ${ORIGIN_LABEL[a.origin]}`} products={chargeProducts} back="caja" />
+                      {a.origin === "SESSION" && a.sessionId && <Link href={`/playground/live#sesion-${a.sessionId}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted" data-testid="cash-go-live">Cobrar salida (estadía + consumos)</Link>}
+                      {a.origin === "EVENT" && a.reservationId && <Link href={`/reservations/${a.reservationId}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted">Cobrar y cerrar el evento</Link>}
+                    </div>
+                    {(a.origin === "GUARDIAN" || a.origin === "GROUP") && a.lineCount > 0 && (
+                      <form action={settleAccountAction} className="space-y-2 border-t border-border pt-2"><input type="hidden" name="accountId" value={a.id} /><input type="hidden" name="key" value={randomUUID()} /><input type="hidden" name="back" value="caja" />
+                        <PromoFields withGuardian={!a.guardianName} /><PaymentFields />
+                        <Button size="lg" className="min-h-11" disabled={a.pendingOrders.length > 0} data-testid="cash-settle">Cobrar y cerrar cuenta</Button></form>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 

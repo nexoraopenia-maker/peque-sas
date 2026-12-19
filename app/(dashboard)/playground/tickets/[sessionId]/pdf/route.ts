@@ -1,6 +1,7 @@
 import { getCurrentUser, userCan } from "@/lib/rbac";
 import { loadTicket, ticketPdf } from "@/lib/playground/tickets";
 import { registerPrintCount } from "@/lib/playground/tickets-print";
+import { downloadHeaders } from "@/lib/utils/download";
 import { ticketCode } from "@/lib/playground/ticket-pure";
 
 export const runtime = "nodejs";
@@ -19,6 +20,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ sessionId: stri
   const reprint = await registerPrintCount(user.tenantId!, user.id, sessionId);
   const pdf = ticketPdf({ ...t, view: { ...t.view, reprint } }, paper);
   return new Response(new Uint8Array(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="ticket-${ticketCode(t.number)}.pdf"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    headers: downloadHeaders(`ticket-${ticketCode(t.number)}.pdf`, "application/pdf", pdf.length),
   });
 }

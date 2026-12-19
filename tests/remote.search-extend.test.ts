@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { saveTimeSettings } from "@/lib/playground/settings";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
 import { BillingError, checkoutPlayground, openCashSession, quotePlayground } from "@/lib/billing/service";
@@ -45,7 +46,7 @@ run("Fase 2b: búsqueda de familias y ampliación de tiempo", () => {
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
     await db.auditLog.deleteMany({ where: { OR: [{ tenantId: { in: [A, B] } }, { actorId: { in: [uA, uB] } }] } });
-    for (const m of ["pickupEvent", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "prepaidLedger", "playgroundExtension", "accountLine", "account", "playgroundConsumption", "playgroundSession", "cashRegisterSession", "playgroundRate", "childGuardian", "child", "guardian"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+    for (const m of ["pickupEvent", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "prepaidLedger", "playgroundExtension", "playgroundSettings", "accountLine", "account", "playgroundConsumption", "playgroundSession", "cashRegisterSession", "playgroundRate", "childGuardian", "child", "guardian"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     await db.user.deleteMany(w); await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });
   }, 120_000);
 
@@ -100,6 +101,8 @@ run("Fase 2b: búsqueda de familias y ampliación de tiempo", () => {
 
   describe("extender tiempo", () => {
     it("recalcula el cobro: sin ampliar habría exceso; ampliando, el total es el de las dos tarifas", async () => {
+      // V2-16: la tolerancia por defecto es de 5 min; esta prueba verifica el cálculo SIN tolerancia, así que la fija en 0
+      await saveTimeSettings(A, uA, { warningMinutes: 5, graceMinutes: 0 }, true);
       const c = await mkChild(A, "ext1");
       const id = await openSession(A, uA, c.id, rate30, 30, 1000, "E1", 44.5); // 14,5 min de exceso: cada minuto iniciado se cobra → 15
       expect((await quotePlayground(A, id)).totalCents).toBe(1000 + 15 * 40); // 15 min excedidos

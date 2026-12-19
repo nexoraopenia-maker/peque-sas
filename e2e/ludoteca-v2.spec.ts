@@ -34,13 +34,13 @@ test("el dashboard lista TODOS los niños por terminar con cuenta regresiva mm:s
   const panel = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "NIÑOS PRÓXIMOS A TERMINAR" }) }).last();
   await expect(page.getByRole("heading", { name: "NIÑOS PRÓXIMOS A TERMINAR" })).toBeVisible();
   const rows = panel.getByTestId("alert-row");
-  await expect(rows.filter({ hasText: "Beto Tiempo E2E" })).toHaveAttribute("data-state", "EXCEEDED");
+  await expect(rows.filter({ hasText: "Beto Tiempo E2E" })).toHaveAttribute("data-state", "TIME_UP");         // V2-16: 2 min pasados, dentro de la tolerancia por defecto de 5 min
   await expect(rows.filter({ hasText: "Carla Tiempo E2E" })).toHaveAttribute("data-state", "EXCEEDED");
   await expect(rows.filter({ hasText: "Ana Tiempo E2E" })).toHaveCount(0);            // con 8 min restantes aún no entra en la ventana de 5
-  await expect(rows.filter({ hasText: "Beto Tiempo E2E" })).toContainText(/pasado \d{2}:\d{2}/);
+  await expect(rows.filter({ hasText: "Carla Tiempo E2E" })).toContainText(/pasado \d{2}:\d{2}/);
   // el estado excedido usa el color morado de tolerancia y lleva texto y símbolo
-  await expect(rows.filter({ hasText: "Beto Tiempo E2E" })).toHaveClass(/tolerance/);
-  await expect(rows.filter({ hasText: "Beto Tiempo E2E" })).toContainText("Excedido");
+  await expect(rows.filter({ hasText: "Carla Tiempo E2E" })).toHaveClass(/tolerance/);
+  await expect(rows.filter({ hasText: "Carla Tiempo E2E" })).toContainText("Excedido");
   // Ana entra cuando le faltan 5 min o menos
   await setSessionMinutesIn(S().tag, "Ana Tiempo E2E", 55.5);
   await page.reload();

@@ -218,7 +218,7 @@ test("para llevar y mostrador: comanda con nombre del cliente; cocina y mapa lo 
   const panel = page.getByTestId("new-order-panel");
   await panel.getByLabel("Nombre del cliente (opcional)").fill("Luis");
   await add(page, "Gaseosa E2E", 3);
-  await panel.getByRole("button", { name: "Enviar comanda a cocina" }).click();
+  await panel.getByTestId("mode-pay").click();                                                // V2-16: «Cobrar ahora» (la comanda va a cocina y se cobra en la pantalla siguiente)
   await expect(page.getByTestId("tab-title")).toContainText("Para llevar #");
   await expect(page.getByTestId("tab-total")).toHaveText("S/ 10.50");
   await page.getByTestId("settle-submit").click();                                           // paga todo con el primer medio (Efectivo)
@@ -229,7 +229,7 @@ test("para llevar y mostrador: comanda con nombre del cliente; cocina y mapa lo 
   await page.getByTestId("kitchen-card").filter({ hasText: "Para llevar" }).getByRole("button", { name: "Marcar listo" }).click();
   await page.goto("/pos"); await page.getByTestId("new-counter").click();
   await add(page, "Gaseosa E2E", 1);
-  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar comanda a cocina" }).click();
+  await page.getByTestId("new-order-panel").getByTestId("mode-pay").click();
   await expect(page.getByTestId("tab-title")).toContainText("Mostrador #");
 });
 
@@ -237,7 +237,7 @@ test("cargar la cuenta al menor en ludoteca (se cobra con su salida) y descargar
   await login(page, S().ev);
   await page.goto("/pos"); await page.getByTestId("new-counter").click();
   await add(page, "Gaseosa E2E", 2);
-  await page.getByTestId("new-order-panel").getByRole("button", { name: "Enviar comanda a cocina" }).click();
+  await page.getByTestId("new-order-panel").getByTestId("mode-pay").click();
   await page.getByTestId("charge-to-form").getByLabel("Cargar toda la cuenta a (se cobra después)").selectOption({ label: /Ana Tiempo E2E/ as never }).catch(async () => {
     const opt = await page.getByTestId("charge-to-form").locator("option", { hasText: "Ana Tiempo E2E" }).getAttribute("value");
     await page.getByTestId("charge-to-form").getByLabel("Cargar toda la cuenta a (se cobra después)").selectOption(opt!);

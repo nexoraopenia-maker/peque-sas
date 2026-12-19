@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { tableExists } from "@/lib/db/schema";
 import { BillingError, payReservation, transact, type Payment } from "@/lib/billing/service";
 import { appendConsumptionTx, eventsReady, MIGRATION_HINT } from "@/lib/reservations/events";
-import { addLineTx, closeAccountTx, eventAccountTx, liveLinesTx, voidLineTx, type LineInput } from "./tx";
+import { addLineTx, assertNoPendingOrders, closeAccountTx, eventAccountTx, liveLinesTx, voidLineTx, type LineInput } from "./tx";
 import { chargedCents, includedCents } from "./pure";
 
 /** Cuentas de consumo (migración 0025). Sin ella nada de esto está disponible y las pantallas lo explican. */
@@ -59,6 +59,7 @@ export async function closeEventAccount(i: { tenantId: string; userId: string; r
   return transact(async (tx) => {
     const acc = await tx.account.findFirst({ where: { tenantId: i.tenantId, reservationId: i.reservationId, kind: "EVENT", status: "OPEN" } });
     if (!acc) throw new BillingError("Este evento no tiene una cuenta de consumos abierta");
+    await assertNoPendingOrders(tx, i.tenantId, acc.id);
     const lines = await liveLinesTx(tx, i.tenantId, acc.id);
     const charged = lines.filter((l) => !l.included);
     const r = await appendConsumptionTx(tx, i.tenantId, i.reservationId, charged.map((l) => ({ description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.totalCents })));

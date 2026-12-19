@@ -148,7 +148,8 @@ run("Fase 7: cuentas de consumo (base de pruebas)", () => {
 
   it("margen de gracia: el cobro de salida solo cobra lo que lo supera, y cada establecimiento tiene el suyo", async () => {
     const s1 = await mkSession(A, uA, 69.5);                                    // 10 min pasados de 60
-    expect((await quotePlayground(A, s1)).extraMinutes).toBe(10);             // sin ajustes: como siempre
+    expect((await getTimeSettings(A)).graceMinutes).toBe(5);                  // V2-16: sin ajustes, tolerancia por defecto de 5 min
+    expect((await quotePlayground(A, s1)).extraMinutes).toBe(5);              // 10 min pasados − 5 de tolerancia
     await saveTimeSettings(A, uA, { warningMinutes: 10, graceMinutes: 4 }, false);
     expect(await getTimeSettings(A)).toEqual({ warningMinutes: 10, graceMinutes: 4, soundEnabled: false, configured: true });
     expect((await getTimeSettings(B)).configured).toBe(false);                // otro establecimiento no cambia

@@ -77,7 +77,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0034", () => {
   it("el COBRO de ludoteca y la pantalla en vivo funcionan sin la tabla de ampliaciones (camino de todos los clientes)", async () => {
     const { quotePlayground } = await import("@/lib/billing/service");
     const q = await quotePlayground(T, sessionId, AT_45);
-    expect(q.totalCents).toBe(1000 + 15 * 40);                                      // 45 min con 30 contratados: 15 de exceso
+    expect(q.totalCents).toBe(1000 + 10 * 40);                                      // 45 min con 30 contratados: 15 de exceso − 5 de tolerancia por defecto (V2-16)
     expect(q.items[0]!.description).toBe("Tarifa 30 min");                          // sin «incluye ampliados»
     const { extendedMinutesFor, extendedMinutesOpenSessions } = await import("@/lib/playground/extension-read");
     expect(await extendedMinutesFor(T, sessionId)).toBe(0);
@@ -309,11 +309,11 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0034", () => {
     expect(await accountsReady()).toBe(true);
     await saveTimeSettings(T, owner, { warningMinutes: 10, graceMinutes: 20 }, false);
     expect(await getTimeSettings(T)).toEqual({ warningMinutes: 10, graceMinutes: 20, soundEnabled: false, configured: true });
-    // con 20 min de gracia, los 15 min excedidos de LATE no se cobran; el consumo anterior (sin cuenta) sigue cobrándose
-    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 15 * 40 + 2 * 350);
+    // con 20 min de gracia, los 15 min excedidos de LATE (10 cobrables con la tolerancia por defecto de 5) no se cobran; el consumo anterior (sin cuenta) sigue cobrándose
+    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 10 * 40 + 2 * 350);
     // el consumo nuevo va a la cuenta de la sesión
     await billing.addConsumption({ tenantId: T, userId: owner, sessionId, productId: "p-soda", quantity: 1 });
-    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 15 * 40 + 3 * 350);
+    expect((await billing.quotePlayground(T, sessionId, LATE)).totalCents).toBe(base - 10 * 40 + 3 * 350);
     expect(Number((await raw.execute(`SELECT COUNT(*) AS n FROM "AccountLine"`)).rows[0]!.n)).toBe(1);
     // la base protege las cuentas aunque el código falle: cargo incoherente, edición de un cargo y alta en una cuenta cerrada
     const acc = String((await raw.execute({ sql: `SELECT id FROM "Account" WHERE sessionId = ?`, args: [sessionId] })).rows[0]!.id);

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { requireModule, requirePermission } from "@/lib/rbac";
 import { tenantHasModule } from "@/lib/plans/modules";
 import { BillingError, addSessionExtra, closeEmptyAccount, getOpenSession, settleStandaloneAccount } from "@/lib/billing/service";
+import { addLineToAccount } from "@/lib/accounts/board";
 import { addEventLine, addStandaloneLine, closeEventAccount, closeEventAccountAndCharge, openStandaloneAccount, voidAccountLine } from "@/lib/accounts/service";
 import { parsePayment, promoFromForm } from "@/lib/billing/form";
 import { parseSoles } from "@/lib/billing/money";
@@ -67,14 +68,32 @@ export async function addAccountLineAction(form: FormData) {
   done(ACCOUNTS);
 }
 
+/**
+ * «Cargar consumo» desde el tablero de cuentas: producto del inventario o cargo libre, a la cuenta de un niño en la ludoteca, de un apoderado, de un grupo o de un evento. El tipo
+ * de cuenta lo decide el servidor (nunca el navegador) y de él dependen el módulo y el permiso que se exigen.
+ */
+export async function chargeAccountAction(form: FormData) {
+  const accountId = text(form, "accountId", 80).replace(/[^\w:-]/g, ""), back = text(form, "back", 80) === "caja" ? "/cash-register" : ACCOUNTS;
+  const { user, tenantId } = await requirePermission("playground:use");
+  const acc = accountId.startsWith("session:") ? { kind: "SESSION" } : await db.account.findFirst({ where: { id: accountId, tenantId }, select: { id: true, kind: true } });
+  if (!acc) done(back, "Cuenta no encontrada");
+  if (acc.kind === "EVENT") { await requireModule("RESERVATIONS"); await requirePermission("reservations:write"); } else await requireModule("PLAYGROUND");
+  const input = lineFromForm(form, user.tenant?.modules, back, false);
+  const r = await run(back, () => addLineToAccount({ tenantId, userId: user.id, accountId, input }));
+  if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "account.line.add", entity: "AccountLine", entityId: r.id, metadata: { kind: input.kind, account: r.kind } });
+  revalidatePath(ACCOUNTS); revalidatePath(LIVE); revalidatePath("/cash-register"); revalidatePath("/products");
+  doneOk(back, "Consumo cargado a la cuenta");
+}
+
 export async function settleAccountAction(form: FormData) {
   await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("cash:use");
+  const back = text(form, "back", 80) === "caja" ? "/cash-register" : ACCOUNTS;
   const pay = parsePayment(form);
-  if ("error" in pay) done(ACCOUNTS, pay.error);
-  if (!(await getOpenSession(tenantId))) done(ACCOUNTS, "No hay un turno de caja abierto: abre el turno para cobrar");
+  if ("error" in pay) done(back, pay.error);
+  if (!(await getOpenSession(tenantId))) done(back, "No hay un turno de caja abierto: abre el turno para cobrar");
   const accountId = id(form, "accountId");
-  const { saleId } = await run(ACCOUNTS, () => settleStandaloneAccount({ tenantId, userId: user.id, accountId, pay, idempotencyKey: text(form, "key", 64) || randomUUID(), promo: promoFromForm(form) }));
+  const { saleId } = await run(back, () => settleStandaloneAccount({ tenantId, userId: user.id, accountId, pay, idempotencyKey: text(form, "key", 64) || randomUUID(), promo: promoFromForm(form) }));
   await audit({ tenantId, actorId: user.id, action: "account.settle", entity: "Account", entityId: accountId, metadata: { saleId } });
   const warn = await issueAfterSale({ tenantId, userId: user.id, saleId, choice: voucherFromForm(form) });
   revalidatePath(ACCOUNTS); revalidatePath("/cash-register"); revalidatePath("/products");

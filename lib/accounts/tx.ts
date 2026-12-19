@@ -143,6 +143,25 @@ export async function closeAccountTx(tx: Tx, p: { tenantId: string; userId: stri
 
 export type { AccountKind };
 
+/**
+ * Comandas de cocina que cargaron a esta cuenta y aún NO se entregaron (recibidas, confirmadas, en preparación o listas). Una cuenta de ludoteca, apoderado, grupo o evento
+ * no se cierra mientras haya pedidos en camino: se entregan (o se cancelan) en Cocina. Las cuentas de mesa y de «cobrar ahora» no pasan por aquí.
+ */
+export async function pendingOrderNumbers(tx: Tx, tenantId: string, accountId: string): Promise<number[]> {
+  if (!(await tableExists("PosOrder", tx as never))) return [];
+  const rows = await tx.$queryRaw<{ number: number | bigint }[]>`
+    SELECT DISTINCT o."number" AS number FROM "PosOrder" o
+    JOIN "PosOrderItem" i ON i."orderId" = o."id" AND i."tenantId" = o."tenantId"
+    JOIN "AccountLine" l ON l."id" = i."accountLineId" AND l."tenantId" = i."tenantId"
+    WHERE o."tenantId" = ${tenantId} AND l."accountId" = ${accountId} AND l."voidedAt" IS NULL AND o."status" IN ('RECEIVED','CONFIRMED','PREPARING','READY')
+    ORDER BY o."number"`;
+  return rows.map((r) => Number(r.number));
+}
+export async function assertNoPendingOrders(tx: Tx, tenantId: string, accountId: string): Promise<void> {
+  const n = await pendingOrderNumbers(tx, tenantId, accountId);
+  if (n.length > 0) throw new BillingError(`Hay ${n.length === 1 ? "un pedido" : `${n.length} pedidos`} sin entregar en esta cuenta (#${n.slice(0, 5).join(", #")}): entrégalo${n.length === 1 ? "" : "s"} o cancélalo${n.length === 1 ? "" : "s"} en Cocina antes de cobrar`);
+}
+
 /** Motivo por el que una reserva no puede completarse ni cancelarse: su cuenta de consumos sigue abierta con cargos vigentes. null si no hay impedimento. */
 export async function eventAccountBlocker(tx: Pick<Tx, "account" | "accountLine">, tenantId: string, reservationId: string): Promise<string | null> {
   const acc = await tx.account.findFirst({ where: { tenantId, reservationId, status: "OPEN" }, select: { id: true } });

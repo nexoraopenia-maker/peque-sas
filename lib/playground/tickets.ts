@@ -5,7 +5,7 @@ import { tableExists } from "@/lib/db/schema";
 import { getTimeSettings } from "./settings";
 import { getOverageRule, getTicketSettings } from "./config";
 import type { Tx } from "@/lib/billing/service";
-import { PAPER_COLS, buildTerms, formatTicketTime, parseTerms, qrPayload, ticketCode, ticketLines, type TicketTerms, type TicketView } from "./ticket-pure";
+import { PAPER_COLS, buildTerms, formatTicketTime, normalizeTicketNote, parseTerms, qrPayload, ticketCode, ticketLines, type TicketTerms, type TicketView } from "./ticket-pure";
 import { qrMatrix } from "./qr";
 import { renderTicketPdf } from "./ticket-pdf";
 import { deliver, type Fetch } from "@/lib/whatsapp/service";
@@ -40,7 +40,7 @@ export async function ensureTicket(tenantId: string, userId: string, sessionId: 
   });
 }
 
-export type LoadedTicket = { view: TicketView; number: number; sessionId: string; childId: string; printCount: number; sentAt: Date | null; paperMm: 58 | 80; autoOpen: boolean };
+export type LoadedTicket = { view: TicketView; noteIsCustom: boolean; defaultNote: string | null; number: number; sessionId: string; childId: string; printCount: number; sentAt: Date | null; paperMm: 58 | 80; autoOpen: boolean };
 
 /** Datos del ticket para mostrarlo o imprimirlo. Todo se lee dentro del establecimiento de la sesión (nunca se confía en un id del navegador). */
 export async function loadTicket(tenantId: string, sessionId: string): Promise<LoadedTicket | null> {
@@ -56,9 +56,22 @@ export async function loadTicket(tenantId: string, sessionId: string): Promise<L
   const terms: TicketTerms = parseTerms(t.terms) ?? buildTerms({ rateName: "Tarifa", contractedMinutes: s.contractedMinutes, basePriceCents: s.basePriceCents, extraMinuteCents: s.extraMinuteCents, graceMinutes: 0, overage: { mode: "PER_MINUTE", blockMinutes: 15, blockPriceCents: null, rounding: "UP" } });
   const g = s.child.guardians[0]?.guardian;
   return {
+    noteIsCustom: s.notes != null, defaultNote: settings.footerMessage,
     number: t.number, sessionId, childId: s.childId, printCount: t.printCount, sentAt: t.sentAt, paperMm: settings.paperMm, autoOpen: settings.autoOpen,
-    view: { businessName: tenant.name, number: t.number, childName: s.child.fullName, guardianName: g?.fullName ?? null, braceletCode: s.braceletCode, checkInAt: s.checkInAt, contractedMinutes: s.contractedMinutes, workerName: s.checkedInBy.name, terms, footerMessage: settings.footerMessage, showTerms: settings.showTerms, showQr: settings.showQr, reprint: t.printCount },
+    view: { businessName: tenant.name, number: t.number, childName: s.child.fullName, guardianName: g?.fullName ?? null, braceletCode: s.braceletCode, checkInAt: s.checkInAt, contractedMinutes: s.contractedMinutes, workerName: s.checkedInBy.name, terms, footerMessage: s.notes ?? settings.footerMessage, showTerms: settings.showTerms, showQr: settings.showQr, reprint: t.printCount },
   };
+}
+
+/**
+ * Cambia la nota de ESTE ticket (null = volver a la nota por defecto de la configuración). La nota vive en `PlaygroundSession.notes`: el ticket y sus condiciones
+ * (tarifa, tolerancia, tiempos) son inmutables —lo exige un disparador de la 0026— y esto no los toca. Solo mientras el niño sigue en la ludoteca.
+ */
+export async function updateTicketNote(tenantId: string, sessionId: string, rawNote: unknown): Promise<{ ok: true; note: string | null } | { ok: false; error: string }> {
+  const n = normalizeTicketNote(rawNote);
+  if (!n.ok) return n;
+  if (!(await db.playgroundTicket.findFirst({ where: { tenantId, sessionId }, select: { id: true } }))) return { ok: false, error: "Este ingreso no tiene ticket" };
+  const r = await db.playgroundSession.updateMany({ where: { id: sessionId, tenantId, status: "OPEN" }, data: { notes: n.note } });
+  return r.count === 1 ? { ok: true, note: n.note } : { ok: false, error: "El niño ya salió: la nota de su ticket no se modifica" };
 }
 
 /** Registra una impresión o descarga; la reimpresión queda contada. Devuelve el número de reimpresión (0 = primera). */
