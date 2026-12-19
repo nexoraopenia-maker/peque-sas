@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, ExternalLink, Palette, UtensilsCrossed } from "lucide-react";
+import { BarChart3, ExternalLink, Palette, Upload, UtensilsCrossed } from "lucide-react";
 import { requireModule, requirePermission, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { getStorage, STORAGE_HINT } from "@/lib/storage";
@@ -55,6 +55,7 @@ export default async function MenuAdminPage({ searchParams }: { searchParams: Pr
         </div>
         <nav className="flex flex-wrap gap-2 text-sm" aria-label="Accesos de la carta">
           {s?.enabled && <Link href={`/carta/${s.slug}`} target="_blank" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 hover:bg-muted"><ExternalLink className="size-4" aria-hidden />Ver carta pública</Link>}
+          <Link href="/menu/import" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 hover:bg-muted" data-testid="menu-import-link"><Upload className="size-4" aria-hidden />Importar carta</Link>
           <Link href="/menu/stats" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 hover:bg-muted" data-testid="menu-stats-link"><BarChart3 className="size-4" aria-hidden />Estadísticas</Link>
           <Link href="/pos" className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 hover:bg-muted">Cafetería y mesas</Link>
         </nav>
