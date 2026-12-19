@@ -82,6 +82,7 @@ test("ludoteca: familia → tarifa → turno de caja → ingreso → cobro y sal
   await expect(page.getByText("Familia registrada")).toBeVisible();
 
   await page.goto("/playground");
+  await page.locator("details#ajustes").evaluate((d: HTMLDetailsElement) => { d.open = true; });   // tarifas, alertas y cuponeras van en una sección plegable
   // Dos formularios (tarifa y paquete) comparten etiquetas: se acota al de tarifas
   const rate = page.locator("form").filter({ has: page.getByRole("button", { name: "Crear tarifa" }) });
   await rate.getByLabel("Nombre").fill("Tarifa de prueba 45");

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { Search, UserPlus, Users } from "lucide-react";
+import { QuickRegister } from "./quick-register";
 import { checkInAction, searchChildrenAction, type ChildHit } from "@/actions/playground";
 import { isSearchable, pickDefaultRate } from "@/lib/search/pure";
 import { Alert } from "@/components/ui/alert";
@@ -19,7 +20,7 @@ export type CheckInZone = { id: string; label: string };
  * Registrar un ingreso en 3 acciones: (1) escribir para buscar (menor, apoderado, DNI o teléfono; sin listas de cientos de nombres),
  * (2) pulsar al menor, (3) «Registrar ingreso» con la tarifa y la pulsera ya sugeridas (se pueden cambiar). El servidor vuelve a validar todo.
  */
-export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRates = false }: { rates: CheckInRate[]; zones?: CheckInZone[]; autoFocus?: boolean; canManageRates?: boolean }) {
+export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRates = false, canRegister = false }: { rates: CheckInRate[]; zones?: CheckInZone[]; autoFocus?: boolean; canManageRates?: boolean; canRegister?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<ChildHit[]>([]);
@@ -36,6 +37,7 @@ export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRa
   const [reason, setReason] = useState("");
   const [ticketHref, setTicketHref] = useState<string | null>(null);
   const [warn, setWarn] = useState<string[]>([]);
+  const [registering, setRegistering] = useState<{ guardian: { id: string; name: string } | null; name: string } | null>(null);
   const [state, action, pending] = useActionState(checkInAction, undefined);
   const seq = useRef(0);
   const input = useRef<HTMLInputElement>(null);
@@ -71,6 +73,12 @@ export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRa
   const sel = rates.find((r) => r.id === rateId);
   const cm = Number(custom);
   const customHint = sel && custom !== "" && Number.isInteger(cm) && cm >= 5 && cm <= 480 ? `${cm} min por S/ ${((sel.priceCents * cm) / sel.minutes / 100).toFixed(2)} (proporcional a la tarifa elegida)` : "Déjalo vacío para usar el tiempo de la tarifa.";
+  const startNew = (guardian: { id: string; name: string } | null = null) => setRegistering({ guardian, name: guardian ? "" : (/\d/.test(query) ? "" : query.trim()) });
+  const registered = useCallback((child: ChildHit, message: string) => {
+    setRegistering(null); setQuery(""); setHits([]); setSearched(false); setDone(message);
+    if (child.inPlayground) return;
+    setZoneId(""); setCustom(""); setOverride(false); setReason(""); setPicked(child); setRateId(pickDefaultRate(rates, null) ?? "");
+  }, [rates]);
   const choose = (h: ChildHit) => { setZoneId(""); setCustom(""); setOverride(false); setReason(""); setPicked(h); setRateId(pickDefaultRate(rates, h.lastRateId) ?? ""); setDone(null); };
 
   if (rates.length === 0) {
@@ -87,20 +95,27 @@ export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRa
       {done && <Alert tone="success">✓ {done} Míralo en «Ver en vivo».{ticketHref && <> <Link href={ticketHref} className="font-medium underline" data-testid="ticket-link">Ver / imprimir ticket</Link>.</>}</Alert>}
       {warn.length > 0 && <Alert tone="warning" data-testid="admission-warnings">⚠ Ingreso permitido con advertencia: {warn.join(" · ")}.</Alert>}
 
-      {!picked ? (
+      {registering ? (
+        <QuickRegister guardian={registering.guardian} initialName={registering.name} onDone={registered} onCancel={() => { setRegistering(null); setTimeout(() => input.current?.focus(), 0); }} />
+      ) : !picked ? (
         <>
-          <Field label="Buscar menor, apoderado, DNI o teléfono" hint="Escribe al menos 2 letras o números. No importan las tildes ni las mayúsculas.">
+          <div className="flex flex-wrap items-end gap-2">
+          <Field label="Buscar menor, apoderado, DNI o teléfono" hint="Escribe al menos 2 letras o números. No importan las tildes ni las mayúsculas." className="min-w-64 flex-1">
             <Input ref={input} autoFocus={autoFocus} name="q" value={query} onChange={(e) => { const v = e.target.value; setQuery(v); setDone(null); if (!isSearchable(v)) { seq.current++; setHits([]); setTooShort(true); setSearched(false); setBusy(false); } }} autoComplete="off" inputMode="search"
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const first = hits.find((h) => !h.inPlayground); if (first) choose(first); } }} />
           </Field>
+          {canRegister && <Button type="button" variant="outline" size="lg" onClick={() => startNew()} data-testid="new-client"><UserPlus className="size-4" aria-hidden />Nuevo cliente</Button>}
+          </div>
           <div aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
-            {busy ? "Buscando…" : searched && hits.length === 0 && !tooShort ? "No hay coincidencias. Revisa la escritura o registra a la familia en «Familias»." : null}
+            {busy ? "Buscando…" : searched && hits.length === 0 && !tooShort ? (canRegister
+              ? <span>No hay coincidencias. <button type="button" className="font-medium text-foreground underline" onClick={() => startNew()} data-testid="register-from-search">Registrar a «{query.trim()}» como cliente nuevo</button></span>
+              : "No hay coincidencias. Revisa la escritura o pide que registren a la familia en «Familias».") : null}
           </div>
           {hits.length > 0 && (
             <ul aria-label="Resultados de la búsqueda" className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
               {hits.map((h) => (
-                <li key={h.id}>
-                  <button type="button" disabled={h.inPlayground} onClick={() => choose(h)} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60">
+                <li key={h.id} className="flex items-stretch">
+                  <button type="button" disabled={h.inPlayground} onClick={() => choose(h)} className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{h.name}</span>
                       <span className="block truncate text-sm text-muted-foreground">{h.guardians || "Sin apoderado"}</span>
@@ -110,6 +125,7 @@ export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRa
                       {h.inPlayground ? <Badge tone="info">Ya está dentro</Badge> : <Search aria-hidden className="size-4 text-muted-foreground" />}
                     </span>
                   </button>
+                  {canRegister && h.guardianId && <button type="button" onClick={() => startNew({ id: h.guardianId!, name: h.guardians.split(", ")[0] ?? "" })} className="flex shrink-0 items-center gap-1 border-l border-border px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Registrar un hermano o hermana de ${h.name}`}><Users className="size-4" aria-hidden />+ Hermano/a</button>}
                 </li>
               ))}
             </ul>

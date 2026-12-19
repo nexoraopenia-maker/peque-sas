@@ -28,6 +28,7 @@ import { extendSession } from "@/lib/playground/extend";
 import { formatSoles } from "@/lib/billing/money";
 import { parseTimeRules } from "@/lib/playground/time";
 import { saveTimeSettings } from "@/lib/playground/settings";
+import { QuickRegisterError, findGuardian, quickRegister, quickRegisterSchema } from "@/lib/playground/quick-register";
 
 type State = { error?: string; ok?: boolean } | undefined;
 
@@ -175,7 +176,7 @@ export async function createIncidentAction(_p: State, form: FormData): Promise<S
   return { ok: true };
 }
 
-export type ChildHit = { id: string; name: string; guardians: string; alerts: string | null; inPlayground: boolean; lastRateId: string | null };
+export type ChildHit = { id: string; name: string; guardians: string; alerts: string | null; inPlayground: boolean; lastRateId: string | null; guardianId?: string | null };
 export type ChildSearch = { hits: ChildHit[]; total: number; tooShort: boolean; bracelet: string };
 
 /**
@@ -193,7 +194,7 @@ export async function searchChildrenAction(q: string): Promise<ChildSearch> {
   const found = await searchChildIds(tenantId, text, { limit: 8 });
   if (!found || found.ids.length === 0) return { hits: [], total: 0, tooShort: false, bracelet };
   const [children, last] = await Promise.all([
-    tdb.child.findMany({ where: { id: { in: found.ids } }, select: { id: true, fullName: true, allergies: true, medicalAlerts: true, guardians: { select: { guardian: { select: { fullName: true } } }, take: 2 } } }),
+    tdb.child.findMany({ where: { id: { in: found.ids } }, select: { id: true, fullName: true, allergies: true, medicalAlerts: true, guardians: { select: { guardian: { select: { id: true, fullName: true } } }, take: 2 } } }),
     tdb.playgroundSession.findMany({ where: { childId: { in: found.ids } }, orderBy: { checkInAt: "desc" }, take: 60, select: { childId: true, rateId: true } }),
   ]);
   const byId = new Map(children.map((c) => [c.id, c]));
@@ -202,7 +203,7 @@ export async function searchChildrenAction(q: string): Promise<ChildSearch> {
   for (const l of last) if (!lastRate.has(l.childId)) lastRate.set(l.childId, l.rateId);
   const hits = found.ids.flatMap((id) => {
     const c = byId.get(id);
-    return c ? [{ id, name: c.fullName, guardians: c.guardians.map((g) => g.guardian.fullName).join(", "), alerts: [c.allergies, c.medicalAlerts].filter(Boolean).join(" · ") || null, inPlayground: inside.has(id), lastRateId: lastRate.get(id) ?? null }] : [];
+    return c ? [{ id, name: c.fullName, guardians: c.guardians.map((g) => g.guardian.fullName).join(", "), alerts: [c.allergies, c.medicalAlerts].filter(Boolean).join(" · ") || null, inPlayground: inside.has(id), guardianId: c.guardians[0]?.guardian.id ?? null, lastRateId: lastRate.get(id) ?? null }] : [];
   });
   return { hits, total: found.total, tooShort: false, bracelet };
 }
@@ -237,4 +238,33 @@ export async function saveTimeSettingsAction(form: FormData) {
   await audit({ tenantId, actorId: user.id, action: "playground.settings.update", entity: "PlaygroundSettings", entityId: tenantId, metadata: { ...p.rules, sound: form.get("soundEnabled") === "on" } });
   revalidatePath("/playground"); revalidatePath("/playground/live");
   doneOk("/playground", "Ajustes de tiempo guardados");
+}
+
+// ---------- Alta rápida desde el ingreso (V2-12) ----------
+export type QuickRegisterState = { error?: string; field?: string; child?: ChildHit; message?: string } | undefined;
+
+/** Menor + apoderado (+ autorizado para recoger) sin salir de recepción. Reutiliza al apoderado si ya existe; el ingreso se registra después con el flujo de siempre. */
+export async function quickRegisterChildAction(_p: QuickRegisterState, form: FormData): Promise<QuickRegisterState> {
+  await requireModule("PLAYGROUND");
+  const { user, tenantId } = await requirePermission("playground:use");
+  if (!userCan(user, "families:write")) return { error: "Tu usuario no puede registrar familias: pide a un administrador que lo haga en «Familias»" };
+  const parsed = quickRegisterSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) { const i = parsed.error.issues[0]; return { error: i?.message ?? "Revisa los datos", field: String(i?.path?.[0] ?? "") }; }
+  try {
+    const r = await quickRegister(tenantId, user.id, parsed.data);
+    revalidatePath("/families");
+    const message = r.reusedChild ? `${r.childName} ya estaba registrado con ${r.guardianName}: se usa su ficha.` : r.reusedGuardian ? `${r.childName} quedó registrado con ${r.guardianName} (apoderado que ya existía).` : `${r.childName} y ${r.guardianName} quedaron registrados.`;
+    const open = await tenantDb(tenantId).playgroundSession.findFirst({ where: { childId: r.childId, status: "OPEN" }, select: { id: true } });
+    return { message, child: { id: r.childId, name: r.childName, guardians: r.guardianName, alerts: r.alerts, inPlayground: !!open, lastRateId: null } };
+  } catch (e) {
+    if (e instanceof QuickRegisterError) return { error: e.message };
+    return { error: "No se pudo registrar: inténtalo de nuevo" };
+  }
+}
+
+/** «¿Ya está registrado?»: busca al apoderado por DNI o teléfono mientras se escribe el alta rápida. Devuelve solo nombre y menores (nada sensible). */
+export async function findGuardianAction(i: { dni?: string; phone?: string }): Promise<{ id: string; fullName: string; children: string[] } | null> {
+  await requireModule("PLAYGROUND");
+  const { tenantId } = await requirePermission("playground:use");
+  return findGuardian(tenantId, { dni: String(i?.dni ?? "").slice(0, 12), phone: String(i?.phone ?? "").slice(0, 20) });
 }
