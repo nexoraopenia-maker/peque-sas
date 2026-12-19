@@ -15,7 +15,7 @@ import { finalize, MAX_PHOTO_BYTES, MAX_ROWS, REPLACE_WORD, type AiItem } from "
  * El establecimiento sale SIEMPRE de la sesión; nada de lo que manda el navegador decide a qué establecimiento se escribe.
  * Estas acciones no redirigen: devuelven un estado para que la pantalla muestre el resultado o el error en su sitio.
  */
-async function guard() { await requireModule("POS"); return requirePermission("menu:manage"); }
+async function guard() { await requireModule("MENU"); return requirePermission("menu:manage"); }
 
 export type SheetState = { ok: true; rows: string[][]; sheet: string | null; format: "xlsx" | "xls" | "csv" } | { ok: false; error: string };
 export async function readMenuSheetAction(form: FormData): Promise<SheetState> {

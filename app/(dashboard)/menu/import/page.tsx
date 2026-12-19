@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;          // la lectura por foto con IA puede tardar (las Server Actions de la página heredan este tiempo)
 
 export default async function MenuImportPage() {
-  await requireModule("POS");
+  await requireModule("MENU");
   const { tenantId } = await requirePermission("menu:manage");
   const [idx, usage] = await Promise.all([importIndex(tenantId), photoUsage(tenantId)]);
   const aiEnabled = !!process.env.ANTHROPIC_API_KEY && usage.perHour > 0 && usage.perDay > 0;
