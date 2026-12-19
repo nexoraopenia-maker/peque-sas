@@ -64,14 +64,14 @@ test("(b) el buscador entiende apoderado, DNI, teléfono y tildes; marca a quien
   await q.fill("sebastian quispe k004");                         // sin tilde
   await expect(results.getByRole("button", { name: /Sebastián Quispe k004/ })).toBeVisible();
   await q.fill("apoderado huamán k018");                         // por apoderado
-  await expect(results.getByRole("button")).toHaveCount(1);
+  await expect(results.getByRole("listitem")).toHaveCount(1);
   await q.fill("10000005");                                      // por DNI
   await expect(results.getByRole("button", { name: /Isabella Quispe k005/ })).toBeVisible();
   await q.fill("910000009");                                     // por teléfono
   await expect(results.getByRole("button", { name: /Sofía Quispe k009/ })).toBeVisible();
   await q.fill("quispe");                                        // muchos: como máximo 8
   await expect(results.getByRole("button").first()).toBeVisible();
-  expect(await results.getByRole("button").count()).toBeLessThanOrEqual(8);
+  expect(await results.getByRole("listitem").count()).toBeLessThanOrEqual(8);
   await q.fill("mateo quispe k000");                             // ya está dentro (test anterior)
   const inside = results.getByRole("button", { name: /Mateo Quispe k000/ });
   await expect(inside).toBeDisabled();

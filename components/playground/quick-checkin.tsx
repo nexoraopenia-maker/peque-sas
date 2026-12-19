@@ -125,7 +125,7 @@ export function QuickCheckIn({ rates, zones = [], autoFocus = false, canManageRa
                       {h.inPlayground ? <Badge tone="info">Ya está dentro</Badge> : <Search aria-hidden className="size-4 text-muted-foreground" />}
                     </span>
                   </button>
-                  {canRegister && h.guardianId && <button type="button" onClick={() => startNew({ id: h.guardianId!, name: h.guardians.split(", ")[0] ?? "" })} className="flex shrink-0 items-center gap-1 border-l border-border px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Registrar un hermano o hermana de ${h.name}`}><Users className="size-4" aria-hidden />+ Hermano/a</button>}
+                  {canRegister && h.guardianId && <button type="button" onClick={() => startNew({ id: h.guardianId!, name: h.guardians.split(", ")[0] ?? "" })} className="flex shrink-0 items-center gap-1 border-l border-border px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Agregar hermano o hermana a la familia de ${h.guardians.split(", ")[0] ?? "este apoderado"}`}><Users className="size-4" aria-hidden />+ Hermano/a</button>}
                 </li>
               ))}
             </ul>

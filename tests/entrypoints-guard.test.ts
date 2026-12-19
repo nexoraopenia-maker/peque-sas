@@ -12,6 +12,7 @@ import { CORE_PERMISSIONS, PERMISSION_MODULE } from "@/lib/rbac/permissions";
  *  - Las rutas (route.ts) no pueden usar `hasPermission` (solo mira el rol): deben usar `userCan` (rol + módulo).
  */
 const CORE_ACTIONS: Record<string, string[]> = {
+  "actions/branding.ts": ["saveBrandColorsAction", "resetBrandColorsAction", "uploadLogoAction", "setLogoUrlAction", "removeLogoAction"],   // V2-12 marca blanca: configuración del núcleo
   "actions/cash.ts": ["openCashAction", "closeCashAction"],
   "actions/pos.ts": ["cashMovementAction", "refundSaleAction", "savePaymentMethodAction"],   // ingresos/retiros, devoluciones y medios de pago son de la caja (núcleo); el resto de las acciones exige el módulo POS
   "actions/families.ts": ["createFamilyAction"],

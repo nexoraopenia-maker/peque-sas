@@ -68,7 +68,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
             <section key={c.key} className={cn("flex flex-col gap-3 rounded-2xl border border-t-4 border-border bg-muted/30 p-3", c.tone)} aria-label={c.title} data-testid={`kitchen-col-${c.key}`}>
               <h2 className="flex items-center justify-between gap-2 font-semibold">
                 <span className="flex items-center gap-2"><c.icon className="size-5" aria-hidden />{c.title}</span>
-                <span className="flex gap-1 text-xs font-medium"><Badge>{list.length} comanda{list.length === 1 ? "" : "s"}</Badge><Badge>{list.reduce((s, o) => s + items(o), 0)} ítems</Badge></span>
+                <span className="flex shrink-0 gap-1 text-xs font-medium whitespace-nowrap"><Badge>{list.length} comanda{list.length === 1 ? "" : "s"}</Badge><Badge>{(() => { const n = list.reduce((s, o) => s + items(o), 0); return `${n} ítem${n === 1 ? "" : "s"}`; })()}</Badge></span>
               </h2>
               {list.length === 0 && (
                 <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/60 p-6 text-center" data-testid="kitchen-empty">
@@ -96,8 +96,8 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
                     <ul className="space-y-2">
                       {o.items.map((i) => (
                         <li key={i.id} className="flex gap-2 text-base">
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background tabular-nums" aria-label={`${i.quantity} unidades`}>{i.quantity}</span>
-                          <span className="min-w-0"><span className="font-semibold">{i.description}</span>
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background tabular-nums" aria-hidden>{i.quantity}</span>
+                          <span className="min-w-0"><span className="font-semibold"><span className="sr-only">{i.quantity} × </span>{i.description}</span>
                             {i.options.length > 0 && <span className="block text-sm" data-testid="kitchen-options">{i.options.map((op, k) => <span key={k} className={op.isRemoval ? "mr-2 font-semibold text-danger-fg" : "mr-2 text-muted-foreground"}>{op.isRemoval ? "✕ " : "+ "}{op.text}</span>)}</span>}
                             {kitchenNote(i.notes, i.options.length > 0) && <span className="mt-0.5 block rounded bg-warning/15 px-1.5 py-0.5 text-sm font-medium text-warning-fg" data-testid="kitchen-note">⚠ {kitchenNote(i.notes, i.options.length > 0)}</span>}</span>
                         </li>

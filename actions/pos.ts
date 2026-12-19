@@ -248,7 +248,8 @@ export async function saveTableGeometryAction(tableId: string, g: { xCm: number;
   const { user, tenantId } = await requirePermission("pos:manage");
   try { await saveTableGeometry(tenantId, user.id, String(tableId).replace(/[^\w-]/g, "").slice(0, 64), g); }
   catch (e) { return floorFail(e); }
-  revalidatePath("/pos/tables"); revalidatePath(POS);
+  // sin revalidar: el plano ya tiene el estado en el cliente y las páginas son dinámicas. Revalidar aquí traía un estado intermedio del servidor que
+  // pisaba los movimientos siguientes (teclado o arrastres rápidos)
   return { ok: true, message: "Guardado" };
 }
 

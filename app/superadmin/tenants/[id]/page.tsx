@@ -52,7 +52,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
           </div>
         )}
         <section className="grid gap-x-6 gap-y-1 rounded-xl border border-border bg-card p-4 text-sm sm:grid-cols-2">
-          <p>Tipo: <b>{t.businessType}</b> · Alta: {when(t.createdAt)}</p>
+          <p>Estado: <b>{status}</b> · Tipo: {t.businessType} · Alta: {when(t.createdAt)}</p>
           <p>Plan: <b>{t.plan.name}</b> · {t.plan.maxUsers} usuarios · {t.plan.storageMb} MB · bot {t.plan.botMonthlyReplies}/mes</p>
           <p className="sm:col-span-2">Módulos: {modules}</p>
           {(t.legalName || t.ruc || t.address || t.phone) && <p className="sm:col-span-2">Negocio: {[t.legalName, t.ruc && `RUC ${t.ruc}`, t.address, t.phone].filter(Boolean).join(" · ")}</p>}
@@ -66,7 +66,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </header>
 
       <div id="plan" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Plan, vencimiento y cobros</h2><p className="text-xs text-muted-foreground">Cambiar de plan nunca borra datos históricos.</p></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Plan, vencimiento y cobros</p><p className="text-xs text-muted-foreground">Cambiar de plan nunca borra datos históricos.</p></div>
       <section className="flex flex-wrap gap-3 rounded-lg border border-border p-3 text-sm">
         <PlanChangeForm tenantId={t.id} currentPlan={t.plan.name} currentModules={active} activeUsers={d.users.filter((u) => u.isActive).length}
           plans={plans.filter((p) => p.id !== t.planId).map((p) => ({ id: p.id, name: p.name, isDemo: p.isDemo, priceCents: p.priceCents, maxUsers: p.maxUsers, modules: sortModules(moduleSet(p.modules)) }))} />
@@ -104,7 +104,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </div>
 
       <div id="modulos" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Módulos</h2></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Módulos</p></div>
       <section aria-labelledby="mods" className="space-y-3 rounded-lg border border-border p-4 text-sm">
         <h2 id="mods" className="text-base font-semibold">Módulos del cliente</h2>
         <p className="text-muted-foreground">Lo que el cliente ve y puede usar. Al desactivar un módulo se oculta del menú y el servidor responde 403, pero <b>los datos se conservan</b>: al volver a activarlo todo sigue ahí. El cambio rige desde la siguiente petición del cliente. Núcleo siempre activo: dashboard, familias y caja.</p>
@@ -129,7 +129,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </div>
 
       <div id="usuarios" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Usuarios y acceso</h2><p className="text-xs text-muted-foreground">Restablecer la contraseña del propietario o reenviar su invitación.</p></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Usuarios y acceso</p><p className="text-xs text-muted-foreground">Restablecer la contraseña del propietario o reenviar su invitación.</p></div>
       <section className="rounded-lg border border-border p-3 text-sm">
         <h2 className="mb-1 font-semibold">Usuarios</h2>
         {d.users.map((u) => <p key={u.id} className="flex flex-wrap justify-between gap-2"><span>{u.name} · {u.email}</span><span className="text-muted-foreground">{u.role}{u.isActive ? "" : " · inactivo"}{u.mustChangePassword ? " · cambio de contraseña pendiente" : ""}</span></p>)}
@@ -139,12 +139,12 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </div>
 
       <div id="soporte" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Soporte</h2><p className="text-xs text-muted-foreground">Entrar como el cliente: con motivo, por tiempo limitado, de solo lectura por defecto y auditado.</p></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Soporte</p><p className="text-xs text-muted-foreground">Entrar como el cliente: con motivo, por tiempo limitado, de solo lectura por defecto y auditado.</p></div>
       <SupportSection tenantId={t.id} users={eligible.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role }))} blocked={supportBlocked} sessions={sessions} />
       </div>
 
       <div id="datos" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Datos y exportación</h2></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Datos y exportación</p></div>
       <section id="exportar" aria-labelledby="exp" className="space-y-3 rounded-lg border border-border p-4 text-sm">
         <h2 id="exp" className="text-base font-semibold">Exportar datos del cliente</h2>
         <p className="text-muted-foreground">Descarga un archivo JSON con los datos del establecimiento (familias, menores, ventas, reservas, inventario, gastos, usuarios sin contraseñas…). <b>Nunca</b> incluye credenciales, tokens, mensajes de WhatsApp ni PDF/XML. Contiene datos personales de familias y menores (Ley 29733): queda registrado quién lo descargó y por qué.</p>
@@ -155,8 +155,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </section>
       </div>
       {convertPreview && (
-      <div id="convertir-grupo" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Convertir en cuenta real</h2></div>
+      <div className="scroll-mt-16 space-y-3">
       {convertPreview && (
         <section id="convertir" aria-labelledby="conv" className="space-y-3 rounded-lg border border-border p-4 text-sm">
           <h2 id="conv" className="text-base font-semibold">Convertir en cuenta real</h2>
@@ -168,7 +167,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       )}
 
       <div id="critica" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-danger/40 pb-1"><h2 className="text-lg font-semibold text-danger-fg">Zona crítica</h2><p className="text-xs text-muted-foreground">Acciones que cortan el acceso del cliente. Quedan auditadas.</p></div>
+        <div className="border-b border-danger/40 pb-1"><p className="text-xs font-bold tracking-wide uppercase text-danger-fg">Zona crítica</p><p className="text-xs text-muted-foreground">Acciones que cortan el acceso del cliente. Quedan auditadas.</p></div>
       <section className="flex flex-wrap gap-3 rounded-lg border border-danger/40 bg-danger/5 p-3 text-sm" data-testid="critical-zone">
         {t.status === "SUSPENDED" ? (
           <form action={reactivateTenantAction}><input type="hidden" name="tenantId" value={t.id} /><Button size="sm">Reactivar acceso</Button></form>
@@ -183,7 +182,7 @@ export default async function TenantDetail({ params, searchParams }: { params: P
       </div>
 
       <div id="historial" className="scroll-mt-16 space-y-3">
-        <div className="border-b border-border pb-1"><h2 className="text-lg font-semibold">Historial</h2></div>
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Historial</p></div>
       <section className="rounded-lg border border-border p-3 text-sm">
         <h2 className="mb-1 font-semibold">Historial de acciones de SuperAdmin</h2>
         {d.events.map((e) => <p key={e.id} className="flex justify-between gap-2"><span>{e.action}</span><span className="text-muted-foreground">{when(e.createdAt)}</span></p>)}

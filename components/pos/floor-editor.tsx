@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export type EditorTable = { id: string; name: string; zone: string | null; capacity: number; shape: string; isActive: boolean; busy: boolean; layout: Layout };
 const SHAPE = { SQUARE: "Cuadrada", ROUND: "Redonda", RECT: "Rectangular" } as const;
-const ZONE_COLORS = ["#0ea5e9", "#22c55e", "#f59e0b", "#a855f7", "#ef4444", "#14b8a6", "#ec4899", "#64748b"];
+const ZONE_COLORS = ["#0ea5e9", "#22c55e", "#a855f7", "#14b8a6", "#ec4899", "#6366f1", "#84cc16", "#64748b"];   // sin ámbar ni rojo: el rojo es solo «con cuenta abierta»
 const zoneColor = (z: string | null, zones: string[]) => (z ? ZONE_COLORS[zones.indexOf(z) % ZONE_COLORS.length] : "#94a3b8");
 const m = (cm: number) => `${(cm / 100).toLocaleString("es-PE", { maximumFractionDigits: 2 })} m`;
 
@@ -31,12 +31,24 @@ export function FloorEditor({ floor, tables: initial, ready, hint }: { floor: Fl
   const current = tables.find((t) => t.id === selected) ?? null;
 
   const update = (id: string, l: Layout) => setTables((ts) => ts.map((t) => (t.id === id ? { ...t, layout: l } : t)));
+  // Guardado serializado por mesa: si llega otro movimiento mientras uno viaja, solo se recuerda el ÚLTIMO y se envía al terminar
+  // (así una respuesta antigua nunca queda como valor final en el servidor).
+  const inflight = React.useRef(new Set<string>());
+  const pending = React.useRef(new Map<string, { t: EditorTable; l: Layout }>());
   const persist = (t: EditorTable, l: Layout) => {
     setStatus({ text: `Guardando ${t.name}…` });
+    if (inflight.current.has(t.id)) { pending.current.set(t.id, { t, l }); return; }
+    inflight.current.add(t.id);
     start(async () => {
-      const r = await saveTableGeometryAction(t.id, l);
-      if (r?.ok) setStatus({ text: `${t.name}: guardada ✓` });
-      else { setStatus({ text: r?.error ?? "No se pudo guardar", error: true }); update(t.id, t.layout); }
+      let job: { t: EditorTable; l: Layout } | undefined = { t, l };
+      while (job) {
+        const r = await saveTableGeometryAction(job.t.id, job.l);
+        const next = pending.current.get(job.t.id); pending.current.delete(job.t.id);
+        if (!r?.ok) { setStatus({ text: r?.error ?? "No se pudo guardar", error: true }); update(job.t.id, job.t.layout); break; }
+        if (!next) setStatus({ text: `${job.t.name}: guardada ✓` });
+        job = next;
+      }
+      inflight.current.delete(t.id);
     });
   };
   const pointToCm = (e: { clientX: number; clientY: number }) => {
@@ -75,7 +87,7 @@ export function FloorEditor({ floor, tables: initial, ready, hint }: { floor: Fl
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
-      <section className="space-y-2" aria-label="Plano del salón">
+      <section className="min-w-0 space-y-2" aria-label="Plano del salón">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="font-medium" data-testid="floor-scale">{scaleLabel(floor)}</p>
           <div className="flex flex-wrap items-center gap-3">
@@ -96,11 +108,11 @@ export function FloorEditor({ floor, tables: initial, ready, hint }: { floor: Fl
                   className={cn("absolute flex cursor-grab flex-col items-center justify-center border-2 text-[11px] leading-tight font-bold shadow-sm transition-shadow active:cursor-grabbing focus-visible:outline-none",
                     t.shape === "ROUND" ? "rounded-full" : "rounded-md", selected === t.id ? "z-10 shadow-lg ring-4 ring-primary/40" : "hover:shadow-md", !t.isActive && "border-dashed opacity-50")}
                   style={{ left: `${(l.xCm / floor.widthCm) * 100}%`, top: `${(l.yCm / floor.depthCm) * 100}%`, width: `${(l.widthCm / floor.widthCm) * 100}%`, height: `${(l.depthCm / floor.depthCm) * 100}%`,
-                    transform: `translate(-50%, -50%) rotate(${l.rotation}deg)`, borderColor: t.busy ? "#f59e0b" : color, background: `color-mix(in oklab, ${color} 16%, var(--color-card))` }}>
+                    transform: `translate(-50%, -50%) rotate(${l.rotation}deg)`, borderColor: t.busy ? "#dc2626" : color, background: `color-mix(in oklab, ${color} 16%, var(--color-card))` }}>
                   <span style={{ transform: `rotate(${-l.rotation}deg)` }} className="pointer-events-none flex flex-col items-center">
                     <span>{t.name}</span><span className="flex items-center gap-0.5 font-normal opacity-80"><Users className="size-2.5" aria-hidden />{t.capacity}</span>
                   </span>
-                  {t.busy && <span className="pointer-events-none absolute -top-2 -right-2 size-3 rounded-full bg-amber-500 ring-2 ring-card" aria-hidden />}
+                  {t.busy && <span className="pointer-events-none absolute -top-2 -right-2 size-3 rounded-full bg-red-600 ring-2 ring-card" aria-hidden />}
                 </button>
               );
             })}
@@ -110,10 +122,10 @@ export function FloorEditor({ floor, tables: initial, ready, hint }: { floor: Fl
             </div>
           </div>
         </div>
-        {zones.length > 0 && <div className="flex flex-wrap gap-2 text-xs" aria-label="Zonas">{zones.map((z) => <span key={z} className="inline-flex items-center gap-1"><span className="size-3 rounded-sm" style={{ background: zoneColor(z, zones) }} />{z}</span>)}<span className="inline-flex items-center gap-1"><span className="size-3 rounded-full bg-amber-500" />Con cuenta abierta</span></div>}
+        {zones.length > 0 && <div className="flex flex-wrap gap-2 text-xs" aria-label="Zonas">{zones.map((z) => <span key={z} className="inline-flex items-center gap-1"><span className="size-3 rounded-sm" style={{ background: zoneColor(z, zones) }} />{z}</span>)}<span className="inline-flex items-center gap-1"><span className="size-3 rounded-full bg-red-600" />Con cuenta abierta</span></div>}
       </section>
 
-      <aside className="space-y-4" aria-label="Edición">
+      <aside className="min-w-0 space-y-4" aria-label="Edición">
         {current ? <TablePanel key={current.id + current.layout.xCm + current.layout.yCm + current.layout.rotation} t={current} ready={ready} hint={hint} onRotate={(deg) => { const next = place({ ...current.layout, rotation: normRotation(current.layout.rotation + deg, 15) }, floor, false); update(current.id, next); persist(current, next); }} />
           : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Toca una mesa del plano para editar su nombre, zona, capacidad, forma, medidas y rotación.</p>}
         <details className="rounded-xl border border-border p-4" open={tables.length === 0}>

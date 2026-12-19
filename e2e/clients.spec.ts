@@ -149,6 +149,9 @@ test("(c) convertir una demo en cuenta real: confirmación con cifras, borra sol
   await page.getByLabel("Nombre comercial").fill(name);
   await page.getByLabel("Correo empresarial del administrador").fill(`${s.tag}-democonv@example.test`);
   await page.getByLabel("Nombre del administrador").fill("Admin Demo");
+  // V2-12: los usuarios de ejemplo se eligen explícitamente (por defecto ninguno)
+  const extra = page.getByTestId("demo-extra-users");
+  for (const r of ["Recepción", "Docente", "Administración"]) { await expect(extra.getByLabel(r)).not.toBeChecked(); await extra.getByLabel(r).check(); }
   await page.getByRole("button", { name: "Crear demo" }).click();
   await expect(page.getByText(/Demo creada/)).toBeVisible();
   await page.getByRole("link", { name: "Ver establecimiento" }).click();
