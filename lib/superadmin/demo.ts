@@ -30,9 +30,9 @@ export async function createDemoTenant(actorId: string, raw: unknown, now = new 
 
   const tenantId = randomUUID(), short = tenantId.slice(0, 8);
   const has = (m: string) => (d.modules as string[]).includes(m);
-  // Usuarios: administrador (OWNER) + empleados hasta el límite de usuarios del plan demo
+  // Usuarios: administrador (OWNER) + SOLO los usuarios extra que eligió el SuperAdmin (por defecto ninguno)
   const staff = [{ role: "OWNER" as const, name: d.adminName, email: d.adminEmail, password: d.password ?? generateTempPassword() },
-    ...DEMO_EMPLOYEES.slice(0, d.maxUsers - 1).map((e) => ({ role: e.role, name: e.name, email: `${e.role.toLowerCase()}.${short}@demo.example.test`, password: generateTempPassword() }))];
+    ...DEMO_EMPLOYEES.filter((e) => d.extraRoles.includes(e.role)).map((e) => ({ role: e.role, name: e.name, email: `${e.role.toLowerCase()}.${short}@demo.example.test`, password: generateTempPassword() }))];
   const hashes = await Promise.all(staff.map((s) => hashPassword(s.password)));
   const planName = `Demo – ${d.name.slice(0, 40)} – ${short}`;
   const modules = d.modules;

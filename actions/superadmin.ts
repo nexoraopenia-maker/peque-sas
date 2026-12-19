@@ -83,7 +83,7 @@ export async function createDemoAction(_p: DemoState, form: FormData): Promise<D
     const created = await createDemoTenant(admin.id, {
       name: text(form, "name"), businessType: text(form, "businessType"), adminEmail: text(form, "adminEmail"), adminName: text(form, "adminName"), password: text(form, "password"),
       modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), expiresAt: text(form, "expiresAt"), maxUsers: text(form, "maxUsers"),
-      storageMb: text(form, "storageMb"), botMonthlyReplies: text(form, "botMonthlyReplies"),
+      storageMb: text(form, "storageMb"), botMonthlyReplies: text(form, "botMonthlyReplies"), extraRoles: form.getAll("extraRoles").map(String),
     });
     revalidatePath(DASH);
     return { created };

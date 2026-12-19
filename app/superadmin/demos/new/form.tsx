@@ -37,6 +37,12 @@ export function DemoForm({ defaultExpiry }: { defaultExpiry: string }) {
       <label className={label}>Vence (máx. 90 días)<Input name="expiresAt" type="date" required defaultValue={defaultExpiry} /></label>
       <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-medium">Módulos habilitados</legend><ModulePicker initial={templateModules("LUDOTECA_GUARDERIA") ?? []} /></fieldset>
       <label className={label}>Usuarios máx. (3–20)<Input name="maxUsers" type="number" min={3} max={20} defaultValue={5} /></label>
+      <fieldset className="sm:col-span-2 rounded-lg border border-border p-3" data-testid="demo-extra-users"><legend className="px-1 text-sm font-medium">Usuarios extra de la demo (opcional)</legend>
+        <p className="mb-2 text-xs text-muted-foreground">Siempre se crea el administrador. Marca solo los usuarios de ejemplo que quieras mostrar; por defecto no se crea ninguno.</p>
+        <div className="flex flex-wrap gap-4">
+          {[["RECEPTION", "Recepción"], ["TEACHER", "Docente"], ["ADMIN", "Administración"]].map(([v, l]) => <label key={v} className="flex items-center gap-2 text-sm"><input type="checkbox" name="extraRoles" value={v} /> {l}</label>)}
+        </div>
+      </fieldset>
       <label className={label}>Almacenamiento (MB)<Input name="storageMb" type="number" min={50} max={5000} defaultValue={200} /></label>
       <label className={label}>Respuestas del bot / mes<Input name="botMonthlyReplies" type="number" min={0} max={5000} defaultValue={300} /></label>
       {s?.error && <p role="alert" className="text-sm text-danger-fg sm:col-span-2">{s.error}</p>}

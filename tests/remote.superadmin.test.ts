@@ -120,7 +120,7 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
   }, 120000);
 
   it("demo: crea establecimiento completo con datos ficticios, usuarios limitados por plan y contraseñas con hash", async () => {
-    const input = demoIn({ maxUsers: 4, password: "clave-definida-12345", whatsappEnabled: true });
+    const input = demoIn({ maxUsers: 4, password: "clave-definida-12345", whatsappEnabled: true, extraRoles: ["RECEPTION", "TEACHER", "ADMIN"] });   // usuarios extra elegidos explícitamente
     const r = await createDemoTenant(SA, input);
     created.push(r.tenantId);
     const t = await db.tenant.findFirstOrThrow({ where: { id: r.tenantId }, include: { plan: true } });
@@ -128,7 +128,7 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     expect(t.plan).toMatchObject({ isDemo: true, maxUsers: 4, storageMb: 200, botMonthlyReplies: 300, whatsappEnabled: false });   // se deriva del módulo WHATSAPP
     expect(t.demoExpiresAt!.getTime()).toBeGreaterThan(Date.now());
     const users = await db.user.findMany({ where: { tenantId: r.tenantId }, orderBy: { role: "asc" } });
-    expect(users.map((u) => u.role).sort()).toEqual(["ADMIN", "OWNER", "RECEPTION", "TEACHER"]);          // límite de 4 usuarios
+    expect(users.map((u) => u.role).sort()).toEqual(["ADMIN", "OWNER", "RECEPTION", "TEACHER"]);          // los 3 extra elegidos + el administrador
     expect(users.every((u) => u.mustChangePassword && u.isActive)).toBe(true);
     expect(r.credentials).toHaveLength(4);
     for (const c of r.credentials) { const u = users.find((x) => x.email === c.email)!; expect(await verifyPassword(c.password, u.passwordHash)).toBe(true); expect(u.passwordHash).not.toContain(c.password); }
@@ -151,13 +151,16 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     const r = await createDemoTenant(SA, demoIn({ modules: ["WHATSAPP"], maxUsers: 3 })) /* sin INVENTORY ni PLAYGROUND ni DAYCARE: no se siembra nada de eso (Fase 3) */;
     created.push(r.tenantId);
     expect([await db.enrollment.count({ where: { tenantId: r.tenantId } }), await db.playgroundRate.count({ where: { tenantId: r.tenantId } }), await db.product.count({ where: { tenantId: r.tenantId } })]).toEqual([0, 0, 0]);
-    expect(r.credentials).toHaveLength(3); expect(r.credentials[0]!.password.length).toBeGreaterThanOrEqual(16);
+    expect(r.credentials).toHaveLength(1); expect(r.credentials[0]!.password.length).toBeGreaterThanOrEqual(16);   // V2-12: sin usuarios extra elegidos, solo el administrador
+    expect(await db.user.count({ where: { tenantId: r.tenantId, role: { not: "OWNER" } } })).toBe(0);
     const plansBefore = await db.plan.count({ where: { name: { contains: tag } } }), tenantsBefore = await db.tenant.count({ where: { name: { startsWith: `${tag} Demo` } } });
     const dup = demoIn({ adminEmail: r.credentials[0]!.email });
     await expect(createDemoTenant(SA, dup)).rejects.toThrow(/ya está registrado/);                       // correo repetido
     await expect(createDemoTenant(SA, demoIn({ expiresAt: limaDate(new Date(Date.now() - 2 * 86_400_000)) }))).rejects.toThrow(/futura/);
     await expect(createDemoTenant(SA, demoIn({ expiresAt: limaDate(new Date(Date.now() + 120 * 86_400_000)) }))).rejects.toThrow(/90/);
     await expect(createDemoTenant(SA, demoIn({ password: "corta" }))).rejects.toThrow(/12 caracteres/);
+    await expect(createDemoTenant(SA, demoIn({ maxUsers: 3, extraRoles: ["RECEPTION", "TEACHER", "ADMIN"] }))).rejects.toThrow(/límite de usuarios/);   // más extras que el límite
+    await expect(createDemoTenant(SA, demoIn({ extraRoles: ["OWNER"] }))).rejects.toThrow();                                                           // nunca otro propietario por aquí
     await expect(createDemoTenant(SA, demoIn({ modules: [] }))).rejects.toThrow(/módulo/);
     await expect(createDemoTenant(SA, demoIn({ modules: ["HACK"] }))).rejects.toThrow();
     expect([await db.plan.count({ where: { name: { contains: tag } } }), await db.tenant.count({ where: { name: { startsWith: `${tag} Demo` } } })]).toEqual([plansBefore, tenantsBefore]);
@@ -202,7 +205,7 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     expect(rows.find((x) => x.id === B)).toMatchObject({ tokensMonth: 50 });                             // el mes viejo no cuenta
     expect(rows.find((x) => x.id === created[0])).toMatchObject({ status: "ACTIVE" });
     const demo = rows.find((x) => x.id === created[1])!;
-    expect(demo).toMatchObject({ status: "DEMO", demoExpired: false, users: 3, maxUsers: 3 });
+    expect(demo).toMatchObject({ status: "DEMO", demoExpired: false, users: 1, maxUsers: 3 });
     // demo vencida
     await db.tenant.update({ where: { id: created[1]! }, data: { demoExpiresAt: new Date(Date.now() - 3600_000) } });
     expect((await listTenants(SA)).find((x) => x.id === created[1])!.demoExpired).toBe(true);

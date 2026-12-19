@@ -23,7 +23,8 @@ const ALLMODS = ["PLAYGROUND", "DAYCARE", "TEACHER_BOARD", "SUBSCRIPTIONS", "RES
 let SA = "", SAoff = "", paidPlan = "", paidSmall = "", freePlan = "", seq = 0;
 const email = (n: string) => `${tag}-${n}-${++seq}@example.test`;
 const tomorrow = limaDate(new Date(Date.now() + 10 * 86_400_000));
-const demoIn = (over: Record<string, unknown> = {}) => ({ name: `${tag} Demo ${++seq}`, businessType: "ludoteca_guarderia", adminEmail: email("adm"), adminName: "Admin Demo", modules: ["PLAYGROUND", "DAYCARE", "INVENTORY", "RESERVATIONS"], expiresAt: tomorrow, maxUsers: 5, ...over });
+// V2-12: los usuarios extra de la demo son opcionales (por defecto ninguno); estas pruebas de conversión los piden explícitamente
+const demoIn = (over: Record<string, unknown> = {}) => ({ extraRoles: ["RECEPTION", "TEACHER", "ADMIN"], name: `${tag} Demo ${++seq}`, businessType: "ludoteca_guarderia", adminEmail: email("adm"), adminName: "Admin Demo", modules: ["PLAYGROUND", "DAYCARE", "INVENTORY", "RESERVATIONS"], expiresAt: tomorrow, maxUsers: 5, ...over });
 const clientIn = (over: Record<string, unknown> = {}) => ({ name: `${tag} Cliente ${++seq}`, businessType: "ludoteca", ownerName: "Dueña", ownerEmail: email("own"), planId: paidPlan, ...over });
 const modsOf = async (id: string) => ((await db.tenant.findFirstOrThrow({ where: { id } })).modules as string[]).slice().sort();
 

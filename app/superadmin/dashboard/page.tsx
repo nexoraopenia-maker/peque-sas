@@ -29,7 +29,13 @@ export default async function SuperAdminDashboard({ searchParams }: { searchPara
   const label = "block text-sm";
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Panel global</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Panel global</h1>
+        <div className="flex flex-wrap gap-2" data-testid="sa-create">
+          <Link href="/superadmin/clients/new" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">+ Nuevo cliente (cuenta real)</Link>
+          <Link href="/superadmin/demos/new" className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">+ Nueva demo</Link>
+        </div>
+      </div>
       <ErrorBanner message={q.e} /><OkBanner message={q.ok} />
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map(([k, v]) => <div key={k} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>)}

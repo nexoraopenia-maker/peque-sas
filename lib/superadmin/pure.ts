@@ -29,7 +29,9 @@ export const demoSchema = z.object({
   botMonthlyReplies: z.coerce.number().int().min(0).max(5000).default(300),
   whatsappEnabled: z.boolean().default(false),
   automationsEnabled: z.boolean().default(false),
-});
+  // Usuarios EXTRA además del administrador: los elige el SuperAdmin (por defecto ninguno)
+  extraRoles: z.array(z.enum(["RECEPTION", "TEACHER", "ADMIN"])).default([]).transform((r) => [...new Set(r)]),
+}).refine((d) => d.extraRoles.length <= d.maxUsers - 1, { message: "Hay más usuarios extra que el límite de usuarios de la demo", path: ["extraRoles"] });
 export type DemoInput = z.infer<typeof demoSchema>;
 
 /** Fecha de vencimiento: futura (desde mañana) y a lo sumo MAX_DEMO_DAYS días. */
@@ -91,7 +93,7 @@ export const DEMO_PACKAGES = [
   { name: "Cuponera 1200", minutes: 1200, priceCents: 38000 },
 ] as const;
 export const DEMO_SPACES = [{ name: "Sala de cumpleaños (demo)", capacity: 25 }, { name: "Salón de eventos (demo)", capacity: 50 }] as const;
-/** Empleados de la demo: se crean tantos como permita el límite de usuarios (el administrador ya cuenta). */
+/** Usuarios extra que el SuperAdmin puede elegir al crear una demo (ninguno por defecto; el administrador siempre se crea). */
 export const DEMO_EMPLOYEES = [
   { role: "RECEPTION", name: "Recepción Demo" }, { role: "TEACHER", name: "Profesora Demo" }, { role: "ADMIN", name: "Administración Demo" },
 ] as const;
