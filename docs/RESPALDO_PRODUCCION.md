@@ -20,7 +20,7 @@ Variables presentes en Production: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `AU
 | Dato | Valor |
 |---|---|
 | Fecha y hora (UTC) | 2026-12-18 14:44:37 (lectura de la instantánea en ~21 s) |
-| Ubicación | `/Users/pooljosueinfantasquispe/peque-sas-backups/produccion/` (fuera del repositorio; directorio `0700`, archivos `0600`). **Desde la tarde del 18/12 solo existe CIFRADO** (ver §6): `20261218T144437Z.tar.enc` |
+| Ubicación | `~/peque-sas-backups/produccion/` (fuera del repositorio; directorio `0700`, archivos `0600`). **Desde la tarde del 18/12 solo existe CIFRADO** (ver §6): `20261218T144437Z.tar.enc` |
 | Método | Una **transacción de lectura única** sobre Turso (instantánea consistente de todas las tablas) → `backup.db` (SQLite con el esquema exacto y todas las filas) y `backup.sql` (volcado de texto reproducible). Herramienta: `scripts/db-backup.mjs` |
 | Contenido | **Completo**: 78 tablas (77 de la aplicación + `_app_migrations`), **342 filas**, 250 objetos de esquema (tablas, índices y disparadores de inmutabilidad), las **25 migraciones** registradas con su checksum. Incluye credenciales cifradas y hashes de contraseña **reales**; por eso no está en el repositorio ni se comparte. |
 | Tamaño | `backup.db` 1 458 176 bytes · `backup.sql` 190 139 bytes · `manifest.json` 11 604 bytes |

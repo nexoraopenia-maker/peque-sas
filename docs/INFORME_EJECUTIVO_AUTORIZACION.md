@@ -30,7 +30,7 @@
 | 7 | Integraciones externas sin cuenta real (WhatsApp, Anthropic, Nubefact, Mercado Pago, Resend, S3/R2) | Según uso | Siguen desactivadas; no bloquean la migración |
 
 ## 3. Comandos exactos (no ejecutados)
-Desde `~/peque-sas-v2-7` (rama `v2-10-integracion`, árbol limpio). `P="/Users/pooljosueinfantasquispe/peque sas/.env.prod.local"`. `SHA=$(git rev-parse --short HEAD)`.
+Desde `~/peque-sas-v2-7` (rama `v2-10-integracion`, árbol limpio). `P="<repositorio principal>/.env.prod.local"`. `SHA=$(git rev-parse --short HEAD)`.
 ### 3.0 Ventana y aviso
 - Ventana propuesta: fuera del horario de atención (Lima), **90 min**, sin eventos ese día; congelación de despliegues y variables desde 1 h antes.
 - Aviso (≥ 24 h antes): «El [día] entre las [hora] y las [hora] haremos una actualización de PequesSaaS. No se espera interrupción. Si ves algo raro (pantalla en blanco, un cobro que no se guarda), avisa enseguida a [contacto] y anota la hora. Evita cerrar caja en esa franja.» Inicio / fin / incidencia: plantillas en el runbook §9.
