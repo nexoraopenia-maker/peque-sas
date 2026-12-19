@@ -12,7 +12,7 @@ import type { Kind, ProductInput } from "./catalog-types";
 
 export type CatalogRow = {
   id: string; name: string; sku: string | null; unit: string; priceCents: number; stock: number; minStock: number; isActive: boolean;
-  kind: Kind; sellable: boolean; categoryId: string | null; categoryName: string | null; description: string | null; imageKey: string | null;
+  kind: Kind; sellable: boolean; categoryId: string | null; categoryName: string | null; categorySort: number; description: string | null; imageKey: string | null;
   unitCostMilli: number | null; costCents: number | null; costFromRecipe: boolean; margin: Margin | null;
   availability: Availability; availabilityUntil: Date | null; availabilityNote: string | null; effective: Effective;
   stockMode: "OWN" | "RECIPE"; hasRecipe: boolean; makeable: number | null; low: boolean; configured: boolean;
@@ -27,7 +27,8 @@ export async function loadCatalog(tenantId: string, opts: { includeInactive?: bo
   const products = await q.product.findMany({ where: { tenantId, ...(opts.includeInactive ? {} : { isActive: true }) }, orderBy: { name: "asc" }, take: 5000 });
   const ready = await inventoryReady(q);
   const details = ready ? new Map((await q.productDetail.findMany({ where: { tenantId } })).map((d) => [d.productId, d])) : new Map();
-  const cats = ready ? new Map((await q.productCategory.findMany({ where: { tenantId } })).map((c) => [c.id, c.name])) : new Map<string, string>();
+  const catRows = ready ? await q.productCategory.findMany({ where: { tenantId } }) : [];
+  const cats = new Map(catRows.map((c) => [c.id, c.name])), catSort = new Map(catRows.map((c) => [c.id, c.sortOrder]));
   const recipes = ready ? await q.recipe.findMany({ where: { tenantId, isActive: true }, include: undefined }) : [];
   const items = ready && recipes.length ? await q.recipeItem.findMany({ where: { tenantId, recipeId: { in: recipes.map((r) => r.id) } } }) : [];
   const stocks = new Map(products.map((p) => [p.id, p.stock]));
@@ -46,7 +47,7 @@ export async function loadCatalog(tenantId: string, opts: { includeInactive?: bo
       const availability = (d?.availability ?? "AVAILABLE") as Availability;
       return {
         id: p.id, name: p.name, sku: p.sku, unit: p.unit, priceCents: p.priceCents, stock: p.stock, minStock: p.minStock, isActive: p.isActive,
-        kind: (d?.kind ?? "FINISHED") as Kind, sellable: d?.sellable ?? true, categoryId: d?.categoryId ?? null, categoryName: d?.categoryId ? cats.get(d.categoryId) ?? null : null,
+        kind: (d?.kind ?? "FINISHED") as Kind, sellable: d?.sellable ?? true, categoryId: d?.categoryId ?? null, categoryName: d?.categoryId ? cats.get(d.categoryId) ?? null : null, categorySort: d?.categoryId ? catSort.get(d.categoryId) ?? 0 : 9999,
         description: d?.description ?? null, imageKey: d?.imageKey ?? null, unitCostMilli, costCents: cost, costFromRecipe: !!rc && rc.complete, margin: margin(p.priceCents, cost),
         availability, availabilityUntil: d?.availabilityUntil ?? null, availabilityNote: d?.availabilityNote ?? null,
         effective: effectiveAvailability({ manual: availability, until: d?.availabilityUntil ?? null, now, stockMode, stock: p.stock, makeable }),

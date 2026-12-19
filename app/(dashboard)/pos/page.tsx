@@ -6,7 +6,7 @@ import { formatSoles } from "@/lib/billing/money";
 import { getOpenSession } from "@/lib/billing/service";
 import { posReady } from "@/lib/pos/payments";
 import { POS_HINT } from "@/lib/pos/tables";
-import { tableMap } from "@/lib/pos/tabs";
+import { chargeTargets, tableMap } from "@/lib/pos/tabs";
 import { orderProducts } from "@/lib/pos/orders";
 import { ORDER_LABEL, SERVICE_LABEL, TABLE_STATE_LABEL } from "@/lib/pos/orders-pure";
 import { pendingQrOrders, staffDishes } from "@/lib/menu/service";
@@ -28,9 +28,9 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
   const { tenantId } = await requirePermission("pos:use");
   const { e, ok, mesa, nuevo } = await searchParams;
   const ready = await posReady();
-  const [map, products, cash, qr, dishes] = await Promise.all([tableMap(tenantId), ready ? orderProducts(tenantId) : [], getOpenSession(tenantId), pendingQrOrders(tenantId), ready ? staffDishes(tenantId) : []]);
-  const sel = map.tables.find((t) => t.id === mesa) ?? null;
   const kind = nuevo === "TAKEAWAY" || nuevo === "COUNTER" ? nuevo : null;
+  const [map, products, cash, qr, dishes, targets] = await Promise.all([tableMap(tenantId), ready ? orderProducts(tenantId) : [], getOpenSession(tenantId), pendingQrOrders(tenantId), ready ? staffDishes(tenantId) : [], kind ? chargeTargets(tenantId, user.tenant?.modules) : []]);
+  const sel = map.tables.find((t) => t.id === mesa) ?? null;
   const canManage = userCan(user, "pos:manage");
   return (
     <div className="space-y-5">
@@ -108,7 +108,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
           {kind && (
             <section className="space-y-2 rounded-lg border border-border p-4" data-testid="new-order-panel">
               <h2 className="font-semibold">{SERVICE_LABEL[kind]}</h2>
-              <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} kind={kind} submitLabel="Enviar comanda a cocina" />
+              <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} kind={kind} targets={targets} submitLabel="Enviar comanda a cocina" />
             </section>
           )}
 

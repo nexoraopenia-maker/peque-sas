@@ -10,7 +10,7 @@ import { needPos } from "./tables";
 import { tableExists } from "@/lib/db/schema";
 import { composeItemNote, freeNoteOf, type ConfiguredItem } from "@/lib/menu/order-rows";
 import { posReady } from "./payments";
-import { loadOpenTab, openTabTx } from "./tabs";
+import { chargeTabToTx, loadOpenTab, openTabTx, type ChargeTarget } from "./tabs";
 
 /**
  * Comandas (migración 0028). Una comanda es una ronda de pedido sobre la cuenta de una mesa, de «para llevar» o de mostrador.
@@ -66,13 +66,18 @@ export type CreateOrderInput = {
   service?: { kind: ServiceKind; tableId?: string | null; customerName?: string | null; guests?: number | null };
   /** false = queda RECIBIDA (por ejemplo un pedido que llega por QR) hasta que el personal la confirme */
   confirm?: boolean; source?: "POS" | "QR";
+  /**
+   * «Cargar a cuenta» (V2-16): la comanda va a la cocina y sus ítems quedan en la cuenta de un menor con sesión abierta o de un evento, en la MISMA transacción (si algo falla no
+   * queda nada a medias). No se genera ninguna venta: el consumo se cobra una sola vez, con la salida o el cierre del evento. Solo para pedidos nuevos (para llevar o mostrador).
+   */
+  chargeTo?: ChargeTarget;
 };
 
 /**
  * Registra una comanda. Sobre una cuenta existente (`accountId`), sobre la cuenta abierta de una mesa (`service.tableId`; si la mesa tiene varias cuentas hay que elegir una)
  * o abriendo una cuenta nueva (para llevar / mostrador / mesa libre). Idempotente por clave: un doble envío no duplica la comanda ni el descuento de inventario.
  */
-export async function createOrder(i: CreateOrderInput): Promise<{ orderId: string; number: number; accountId: string; duplicate: boolean }> {
+export async function createOrder(i: CreateOrderInput): Promise<{ orderId: string; number: number; accountId: string; duplicate: boolean; chargedTo: string | null }> {
   await needPos();
   const key = i.idempotencyKey.trim();
   if (key.length < 8 || key.length > 80) throw new BillingError("Clave de operación inválida");
@@ -83,10 +88,12 @@ export async function createOrder(i: CreateOrderInput): Promise<{ orderId: strin
     if (it.configured && (!Number.isSafeInteger(it.configured.unitPriceCents) || it.configured.unitPriceCents < 0 || it.configured.options.length > 60)) throw new BillingError("El plato armado no es válido: vuelve a armarlo");
   }
   const notes = validateNote(i.notes, 200);
+  if (i.chargeTo && (i.accountId || i.service?.kind === "TABLE")) throw new BillingError("«Cargar a cuenta» solo aplica a pedidos para llevar o de mostrador; una mesa o cuenta existente se pasa desde su cuenta");
+  if (i.chargeTo && i.confirm === false) throw new BillingError("Un pedido por confirmar no se puede cargar a una cuenta");
   try {
     return await transact(async (tx) => {
       const dup = await tx.posOrder.findFirst({ where: { tenantId: i.tenantId, idempotencyKey: key } });
-      if (dup) return { orderId: dup.id, number: dup.number, accountId: dup.accountId, duplicate: true };
+      if (dup) return { orderId: dup.id, number: dup.number, accountId: dup.accountId, duplicate: true, chargedTo: null };
       let accountId = i.accountId ?? null;
       if (accountId) await loadOpenTab(tx, i.tenantId, accountId);
       else {
@@ -113,12 +120,15 @@ export async function createOrder(i: CreateOrderInput): Promise<{ orderId: strin
         await tx.posOrderItemOption.createMany({ data: optionRows });
       }
       if (i.confirm !== false) await confirmOrderTx(tx, { tenantId: i.tenantId, userId: i.userId, orderId: order.id });
-      return { orderId: order.id, number: order.number, accountId: accountId!, duplicate: false };
+      const moved = i.chargeTo ? await chargeTabToTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: accountId!, target: i.chargeTo }) : null;
+      // la cocina ve a quién va el pedido («Mostrador · → Mateo»): el origen queda en la propia comanda aunque la cuenta de pedido ya se haya cerrado
+      if (moved) await tx.tabInfo.updateMany({ where: { tenantId: i.tenantId, accountId: accountId! }, data: { customerName: `→ ${moved.label}`.slice(0, 60) } });
+      return { orderId: order.id, number: order.number, accountId: moved?.destId ?? accountId!, duplicate: false, chargedTo: moved?.label ?? null };
     });
   } catch (e) {
     if (isUnique(e)) {          // otra solicitud con la misma clave ganó la carrera
       const dup = await db.posOrder.findFirst({ where: { tenantId: i.tenantId, idempotencyKey: key } });
-      if (dup) return { orderId: dup.id, number: dup.number, accountId: dup.accountId, duplicate: true };
+      if (dup) return { orderId: dup.id, number: dup.number, accountId: dup.accountId, duplicate: true, chargedTo: null };
     }
     throw e;
   }
@@ -260,5 +270,5 @@ export async function orderProducts(tenantId: string) {
   const rows = await sellableProducts(tenantId);
   return rows
     .filter((r) => (r.stockMode === "RECIPE" ? (r.makeable ?? 0) > 0 : r.stock > 0))
-    .map((r) => ({ id: r.id, name: r.name, priceCents: r.priceCents, category: r.categoryName, stock: r.stockMode === "RECIPE" ? null : r.stock, makeable: r.stockMode === "RECIPE" ? r.makeable ?? 0 : null }));
+    .map((r) => ({ id: r.id, name: r.name, priceCents: r.priceCents, category: r.categoryName, categorySort: r.categorySort, stock: r.stockMode === "RECIPE" ? null : r.stock, makeable: r.stockMode === "RECIPE" ? r.makeable ?? 0 : null }));
 }

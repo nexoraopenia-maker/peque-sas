@@ -7,6 +7,8 @@ import { getTimeSettings, saveTimeSettings } from "@/lib/playground/settings";
 import { checkoutPlayground, openCashSession, quotePlayground } from "@/lib/billing/service";
 import { addStandaloneLine, sessionAccounts } from "@/lib/accounts/service";
 import { ticketLines } from "@/lib/playground/ticket-pure";
+import { cancelOrder, createOrder, kitchenBoard } from "@/lib/pos/orders";
+import { orderProducts } from "@/lib/pos/orders";
 
 // V2-16: circuito unificado Ludoteca + Cuentas + Cafetería + Caja (RUN_REMOTE_TESTS=1), base de pruebas.
 const run = process.env.RUN_REMOTE_TESTS === "1" ? describe : describe.skip;
@@ -30,12 +32,16 @@ run("V2-16: circuito Ludoteca + Cuentas + Caja (base de pruebas)", () => {
     await openCashSession(A, uA, 5000);
   }, 120000);
   afterAll(async () => {
-    const w = { where: { tenantId: { in: [A, B] } } };
-    for (const m of ["accountLine", "account", "stockConsumption", "stockMovementDetail", "stockMovement", "salePayment", "saleArea", "saleItem", "sale", "playgroundTicket", "playgroundTicketSettings", "playgroundSettings", "playSessionZone", "playCapacityException", "playgroundSession", "playgroundRate", "product", "cashRegisterSession", "child", "auditLog"] as const) {
-      await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w).catch(() => undefined);
+    // limpieza genérica: todas las tablas con tenantId, en varias pasadas (una sentencia que falla por una clave foránea se reintenta cuando sus dependientes ya se borraron)
+    const ids = [A, B];
+    const tables = (await db.$queryRawUnsafe<{ name: string }[]>(`SELECT m.name AS name FROM sqlite_master m JOIN pragma_table_info(m.name) p ON p.name = 'tenantId' WHERE m.type = 'table' AND m.name <> 'Tenant'`)).map((r) => r.name);
+    let pending = tables;
+    for (let pass = 0; pass < 8 && pending.length; pass++) {
+      const failed: string[] = [];
+      for (const t of pending) { try { await db.$executeRawUnsafe(`DELETE FROM "${t}" WHERE "tenantId" IN (${ids.map(() => "?").join(",")})`, ...ids); } catch { failed.push(t); } }
+      pending = failed;
     }
-    await db.user.deleteMany({ where: { tenantId: { in: [A, B] } } });
-    await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });
+    await db.tenant.deleteMany({ where: { id: { in: ids } } }); await db.plan.deleteMany({ where: { id: planId } });
   }, 120000);
 
   it("al registrar el ingreso se abre SOLA la cuenta de consumo del niño: una sola por sesión, con su nombre, sin cargos y lista para cargar", async () => {
@@ -128,5 +134,76 @@ run("V2-16: circuito Ludoteca + Cuentas + Caja (base de pruebas)", () => {
     await expect(db.$executeRaw`UPDATE "PlaygroundTicket" SET "terms" = '{}' WHERE "tenantId" = ${A} AND "sessionId" = ${r.sessionId}`).rejects.toThrow(/no se edita/);
     await db.playgroundSession.updateMany({ where: { id: r.sessionId }, data: { status: "CLOSED", checkOutAt: new Date(), amountCents: 0, checkedOutById: uA } });
     expect(await updateTicketNote(A, r.sessionId, "tarde")).toMatchObject({ ok: false, error: expect.stringContaining("ya salió") });
+  }, 120000);
+
+  // ---------- Cafetería: «Cargar a cuenta» ----------
+  const mkOrder = (tenant: string, productId: string, qty = 2, extra: Record<string, unknown> = {}) => ({ tenantId: tenant, userId: tenant === A ? uA : uB, items: [{ productId, quantity: qty }], idempotencyKey: `k-${tag}-${++n}-${Math.random().toString(36).slice(2)}`, service: { kind: "COUNTER" as const }, ...extra });
+  const stock = async (id: string) => (await db.product.findFirstOrThrow({ where: { id } })).stock;
+
+  it("Cargar a cuenta: la comanda va a cocina y queda en la cuenta del niño, en UNA transacción, sin venta y sin descontar dos veces", async () => {
+    const child = await mkChild(A), r = await admit(A, child.id);
+    if (!r.ok) throw new Error("ingreso");
+    const p = await db.product.create({ data: { tenantId: A, name: `jugo-${n}`, stock: 10, priceCents: 300 } });
+    const sales0 = await db.sale.count({ where: { tenantId: A } });
+    const o = await createOrder(mkOrder(A, p.id, 2, { chargeTo: { type: "SESSION", id: r.sessionId } }));
+    expect(o.duplicate).toBe(false); expect(o.chargedTo).toBe(child.fullName);
+    expect(await stock(p.id)).toBe(8);                                                                       // descontado UNA vez
+    const acc = await db.account.findFirstOrThrow({ where: { tenantId: A, sessionId: r.sessionId } });
+    const lines = await db.accountLine.findMany({ where: { tenantId: A, accountId: acc.id, voidedAt: null } });
+    expect(lines).toHaveLength(1); expect(lines[0]).toMatchObject({ quantity: 2, totalCents: 600 });
+    const tab = await db.tabInfo.findFirstOrThrow({ where: { tenantId: A, accountId: (await db.posOrder.findFirstOrThrow({ where: { id: o.orderId } })).accountId } });
+    expect((await db.account.findFirstOrThrow({ where: { id: tab.accountId } })).status).toBe("CLOSED");       // la cuenta de pedido se cierra sola
+    expect(tab.customerName).toBe(`→ ${child.fullName}`);
+    expect(await db.sale.count({ where: { tenantId: A } })).toBe(sales0);                                      // no hay venta: no se cobra dos veces
+    // cocina: la comanda aparece, con su origen
+    const card = (await kitchenBoard(A)).find((c) => c.id === o.orderId);
+    expect(card).toBeTruthy(); expect(card!.place).toContain(`→ ${child.fullName}`); expect(["RECEIVED", "CONFIRMED"]).toContain(card!.status);
+    // el mismo envío repetido no duplica nada
+    const again = await createOrder({ ...mkOrder(A, p.id, 2, { chargeTo: { type: "SESSION", id: r.sessionId } }), idempotencyKey: (await db.posOrder.findFirstOrThrow({ where: { id: o.orderId } })).idempotencyKey });
+    expect(again.duplicate).toBe(true); expect(await stock(p.id)).toBe(8);
+    // al salir, el niño paga tarifa + consumo de la comanda, en una sola venta
+    await openCashSession(A, uA, 0).catch(() => undefined);
+    const out = await checkoutPlayground({ tenantId: A, userId: uA, sessionId: r.sessionId, pay: cash, pickup: { kind: "GUARDIAN", refId: "x", name: "Mamá" } });
+    expect(out.totalCents).toBe(2000 + 600);
+  }, 180000);
+
+  it("cancelar la comanda cargada devuelve el stock y deja la cuenta sin ese cargo", async () => {
+    const r = await admit(A); if (!r.ok) throw new Error("ingreso");
+    const p = await db.product.create({ data: { tenantId: A, name: `queque-${n}`, stock: 5, priceCents: 400 } });
+    const o = await createOrder(mkOrder(A, p.id, 3, { chargeTo: { type: "SESSION", id: r.sessionId } }));
+    expect(await stock(p.id)).toBe(2);
+    await cancelOrder({ tenantId: A, userId: uA, orderId: o.orderId, reason: "Se equivocaron de pedido", canAuthorize: false });
+    expect(await stock(p.id)).toBe(5);
+    const acc = await db.account.findFirstOrThrow({ where: { tenantId: A, sessionId: r.sessionId } });
+    expect(await db.accountLine.count({ where: { tenantId: A, accountId: acc.id, voidedAt: null } })).toBe(0);
+  }, 180000);
+
+  it("si el destino no sirve (otro establecimiento, módulo no contratado, niño que ya salió, mesa) NO queda nada a medias: ni comanda, ni stock descontado", async () => {
+    const p = await db.product.create({ data: { tenantId: A, name: `galleta-x-${n}`, stock: 9, priceCents: 200 } });
+    const ajena = await admit(B); if (!ajena.ok) throw new Error("ingreso B");
+    const before = await db.posOrder.count({ where: { tenantId: A } });
+    await expect(createOrder(mkOrder(A, p.id, 1, { chargeTo: { type: "SESSION", id: ajena.sessionId } }))).rejects.toThrow(/Sesión abierta no encontrada/);
+    await expect(createOrder(mkOrder(A, p.id, 1, { chargeTo: { type: "EVENT", id: "no-existe" } }))).rejects.toThrow(/reservas y eventos no está contratado/);
+    const cerrada = await admit(A); if (!cerrada.ok) throw new Error("ingreso");
+    await db.playgroundSession.updateMany({ where: { id: cerrada.sessionId }, data: { status: "CLOSED", checkOutAt: new Date(), amountCents: 0, checkedOutById: uA } });
+    await expect(createOrder(mkOrder(A, p.id, 1, { chargeTo: { type: "SESSION", id: cerrada.sessionId } }))).rejects.toThrow(/Sesión abierta no encontrada/);
+    await expect(createOrder(mkOrder(A, p.id, 1, { chargeTo: { type: "SESSION", id: cerrada.sessionId }, service: { kind: "TABLE", tableId: "x" } }))).rejects.toThrow(/solo aplica a pedidos para llevar o de mostrador/);
+    expect(await db.posOrder.count({ where: { tenantId: A } })).toBe(before);
+    expect(await stock(p.id)).toBe(9);
+  }, 180000);
+
+  it("las categorías llegan ordenadas como las definió el administrador (sortOrder) y las inactivas no estorban", async () => {
+    const t = await db.tenant.create({ data: { name: `${tag}-cat`, businessType: "t", planId, modules: ["INVENTORY", "POS"] } });
+    try {
+      const mkCat = (name: string, sortOrder: number) => db.productCategory.create({ data: { tenantId: t.id, name, sortOrder } });
+      const [pasteles, helados, bebidas] = [await mkCat("Pasteles", 2), await mkCat("Helados", 1), await mkCat("Bebidas", 3)];
+      for (const [name, cat] of [["Torta", pasteles], ["Cono", helados], ["Chicha", bebidas]] as const) {
+        const prod = await db.product.create({ data: { tenantId: t.id, name, stock: 5, priceCents: 500 } });
+        await db.productDetail.create({ data: { tenantId: t.id, productId: prod.id, categoryId: cat.id } });
+      }
+      const rows = await orderProducts(t.id);
+      const order = [...new Map(rows.map((r) => [r.category, r.categorySort])).entries()].sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0)).map(([c]) => c);
+      expect(order).toEqual(["Helados", "Pasteles", "Bebidas"]);
+    } finally { for (const m of ["productDetail", "product", "productCategory"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany({ where: { tenantId: t.id } }); await db.tenant.deleteMany({ where: { id: t.id } }); }
   }, 120000);
 });

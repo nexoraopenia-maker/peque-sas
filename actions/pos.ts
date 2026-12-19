@@ -51,9 +51,15 @@ export async function createOrderAction(form: FormData) {
   const kind: ServiceKind = kindRaw === "TAKEAWAY" || kindRaw === "COUNTER" ? kindRaw : "TABLE";
   const back = accountId ? tabUrl(accountId) : tableId ? `${POS}?mesa=${tableId}` : POS;
   const raw = itemsFromForm(form, back);
-  const r = await run(back, async () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items: await priceStaffItems(tenantId, raw), notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
+  // «Cargar a cuenta» (1 toque): el valor es «SESSION:<id>» o «EVENT:<id>»; el destino se valida en el servidor contra el establecimiento y los módulos contratados
+  const mode = text(form, "mode");
+  const [ctype, cid] = text(form, "chargeTo", 90).split(":");
+  if (mode === "CHARGE" && !((ctype === "SESSION" || ctype === "EVENT") && cid)) done(back, "Elige el niño o el evento al que se carga el pedido");
+  const chargeTo = mode === "CHARGE" ? { type: ctype as "SESSION" | "EVENT", id: String(cid).replace(/[^\w-]/g, "") } : undefined;
+  const r = await run(back, async () => createOrder({ tenantId, userId: user.id, accountId, ...(chargeTo ? { chargeTo } : {}), service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items: await priceStaffItems(tenantId, raw), notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
   if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: raw.length, configured: raw.filter((x) => x.selections !== undefined).length } });
   refresh();
+  if (r.chargedTo) { revalidatePath("/playground/accounts"); revalidatePath("/playground/live"); doneOk(POS, `Comanda #${r.number} enviada a cocina y cargada a la cuenta de ${r.chargedTo.replace(/^Evento · /, "")}: se cobra con su salida o el cierre`); }
   doneOk(tabUrl(r.accountId), r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`);
 }
 
