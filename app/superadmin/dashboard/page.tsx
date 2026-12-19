@@ -46,28 +46,29 @@ export default async function SuperAdminDashboard({ searchParams }: { searchPara
         <div className="flex items-center justify-between"><h2 className="font-semibold">Establecimientos</h2><Link href="/superadmin/demos/new" className="text-sm underline">+ Nueva demo</Link></div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="p-2">Nombre</th><th>Estado</th><th>Plan</th><th>Alta</th><th>Vence demo</th><th>Usuarios</th><th>Ventas mes</th><th>Tokens mes</th><th>Almac.</th></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="p-2">Nombre</th><th>Estado</th><th>Plan</th><th>Alta</th><th>Vence demo</th><th>Usuarios</th><th>Ventas mes</th><th>Tokens mes</th><th>Almac.</th><th><span className="sr-only">Acciones</span></th></tr></thead>
             <tbody>
               {tenants.map((t) => (
                 <tr key={t.id} className="border-t border-border">
                   <td className="p-2"><Link href={`/superadmin/tenants/${t.id}`} className="underline">{t.name}</Link></td>
                   <td className={t.status === "SUSPENDED" || t.demoExpired ? "text-danger-fg" : t.status === "DEMO" ? "text-warning-fg" : "text-success-fg"}>{t.demoExpired ? "Demo vencida" : STATUS[t.status]}</td>
                   <td>{t.planName}</td><td>{day(t.createdAt)}</td><td>{day(t.demoExpiresAt)}</td><td>{t.users}/{t.maxUsers}</td><td>{nf.format(t.salesMonth)}</td><td>{nf.format(t.tokensMonth)}</td><td>{mb(t.storageBytes)}/{t.storageMb} MB</td>
+                  <td className="p-2 text-right"><Link href={`/superadmin/tenants/${t.id}#editar`} className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted" aria-label={`Editar ${t.name}`} data-testid="tenant-edit-link">Editar</Link></td>
                 </tr>
               ))}
-              {tenants.length === 0 && <tr><td className="p-2 text-muted-foreground" colSpan={9}>Sin establecimientos.</td></tr>}
+              {tenants.length === 0 && <tr><td className="p-2 text-muted-foreground" colSpan={10}>Sin establecimientos.</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">Planes</h2>
+      <section id="planes" className="scroll-mt-16 space-y-2">
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Planes</h2><a href="#nuevo-plan" className="text-sm underline">+ Nuevo plan</a></div>
         <ul className="divide-y divide-border rounded-lg border border-border text-sm">
-          {plans.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 p-2"><span>{p.name}{p.isDemo ? " (demo)" : ""}</span><span className="text-muted-foreground">{p.priceCents > 0 ? `S/ ${(p.priceCents / 100).toFixed(2)} / ${p.billingPeriodDays} días` : "gratis"} · {p.maxUsers} usuarios · {p.storageMb} MB · bot {p.botMonthlyReplies}/mes · {p._count.tenants} establecimientos</span></li>)}
+          {plans.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 p-2"><span>{p.name}{p.isDemo ? " (demo)" : " · real"}</span><span className="text-muted-foreground">{p.priceCents > 0 ? `S/ ${(p.priceCents / 100).toFixed(2)} / ${p.billingPeriodDays} días` : "gratis"} · {p.maxUsers} usuarios · {p.storageMb} MB · bot {p.botMonthlyReplies}/mes · {p._count.tenants} establecimientos</span><Link href={`/superadmin/plans/${p.id}`} className="rounded-md border border-border px-2 py-0.5 text-xs font-medium hover:bg-muted" aria-label={`Editar plan ${p.name}`} data-testid="plan-edit-link">Editar</Link></li>)}
           {plans.length === 0 && <li className="p-2 text-muted-foreground">Sin planes. Crea uno para poder asignarlo.</li>}
         </ul>
-        <form action={createPlanAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
+        <form id="nuevo-plan" action={createPlanAction} className="scroll-mt-16 grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
           <h3 className="font-semibold sm:col-span-4">Nuevo plan</h3>
           <label className={label}>Nombre<Input name="name" required maxLength={60} /></label>
           <label className={label}>Usuarios máx.<Input name="maxUsers" type="number" min={1} defaultValue={5} required /></label>

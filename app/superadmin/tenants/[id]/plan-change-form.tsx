@@ -24,6 +24,7 @@ export function PlanChangeForm({ tenantId, currentPlan, currentModules, activeUs
   const diff = plan ? diffModules(currentModules, plan.modules) : null;
   const problems = plan ? [...explainSet(plan.modules), ...(activeUsers > plan.maxUsers ? [`El plan admite ${plan.maxUsers} usuarios y el establecimiento tiene ${activeUsers} activos: desactiva usuarios antes de bajar de plan.`] : [])] : [];
 
+  if (plans.length === 0) return <p className="text-sm text-muted-foreground" data-testid="no-plans">No hay otro plan al que cambiar: crea uno en <a href="/superadmin/dashboard#nuevo-plan" className="underline">Nuevo plan</a>.</p>;
   return (
     <form id={formId} action={changePlanAction} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="tenantId" value={tenantId} />

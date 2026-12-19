@@ -8,6 +8,7 @@ import { createDemoTenant, type DemoResult } from "@/lib/superadmin/demo";
 import { createClient, reissueOwnerInvite, type ClientResult } from "@/lib/superadmin/onboarding";
 import { setTenantModules } from "@/lib/superadmin/modules";
 import { convertDemoToReal } from "@/lib/superadmin/convert";
+import { createPlanFromTenant, previewPlanUpdate, updatePlan, updateTenantProfile } from "@/lib/superadmin/plans";
 import { moduleLabel } from "@/lib/plans/modules";
 import { MODULE_KEYS } from "@/lib/superadmin/pure";
 import { done, doneOk } from "@/lib/utils/flow";
@@ -134,4 +135,44 @@ export async function convertDemoAction(form: FormData) {
   const r = await guard(detail(t), () => convertDemoToReal({ actorId: admin.id, tenantId: t, planId: text(form, "planId").replace(/[^\w-]/g, "") }));
   revalidatePath(DASH); revalidatePath(detail(t)); revalidatePath("/superadmin/clients");
   doneOk(detail(t), `Demo convertida en cuenta real (plan ${r.planName}). Se borraron ${r.families} familias de ejemplo, ${r.children} menores, ${r.products} productos y ${r.staff} usuarios de ejemplo${r.deactivatedStaff ? ` (${r.deactivatedStaff} se desactivaron por tener actividad real)` : ""}.`);
+}
+
+// ---------- Edición de planes y de establecimientos (V2-13) ----------
+const planRaw = (form: FormData) => ({
+  name: text(form, "name"), modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), maxUsers: text(form, "maxUsers"), storageMb: text(form, "storageMb"),
+  botMonthlyReplies: text(form, "botMonthlyReplies"), price: text(form, "price") || "0", billingPeriodDays: text(form, "billingPeriodDays") || "30",
+});
+const planPath = (planId: string) => `/superadmin/plans/${planId}`;
+export type PlanPreviewState = { error?: string; preview?: Awaited<ReturnType<typeof previewPlanUpdate>> } | undefined;
+
+/** Paso 1 de «Editar plan»: vista previa del impacto (no escribe nada). */
+export async function previewPlanUpdateAction(_p: PlanPreviewState, form: FormData): Promise<PlanPreviewState> {
+  const admin = await requireSuperAdmin();
+  try { return { preview: await previewPlanUpdate(admin.id, text(form, "planId").replace(/[^\w-]/g, ""), planRaw(form)) }; }
+  catch (e) { if (e instanceof BillingError) return { error: e.message }; throw e; }
+}
+
+/** Paso 2: guardar (el servidor vuelve a validar todo; si algo cambió desde la vista previa, lo rechaza con el motivo). */
+export async function updatePlanAction(form: FormData) {
+  const admin = await requireSuperAdmin();
+  const planId = text(form, "planId").replace(/[^\w-]/g, "");
+  if (form.get("confirm") !== "on") done(planPath(planId), "Confirma que revisaste el impacto antes de guardar");
+  const r = await guard(planPath(planId), () => updatePlan(admin.id, planId, planRaw(form)));
+  revalidatePath(DASH);
+  doneOk(planPath(planId), r.changed ? `Plan actualizado${r.tenants ? ` (afecta a ${r.tenants} establecimiento${r.tenants === 1 ? "" : "s"})` : ""}` : "Sin cambios");
+}
+
+/** Crea un plan REAL con los módulos y límites actuales de la demo (para poder convertirla aunque no haya planes reales). */
+export async function createPlanFromTenantAction(form: FormData) {
+  const admin = await requireSuperAdmin(); const t = id(form);
+  await guard(`${detail(t)}#convertir`, () => createPlanFromTenant(admin.id, t, { name: text(form, "name"), price: text(form, "price") || "0", billingPeriodDays: text(form, "billingPeriodDays") || "30" }));
+  revalidatePath(DASH); revalidatePath(detail(t)); doneOk(detail(t), "Plan real creado con la configuración de esta demo: ya puedes elegirlo para convertirla");
+}
+
+export async function updateTenantProfileAction(form: FormData) {
+  const admin = await requireSuperAdmin(); const t = id(form);
+  const limit = (k: string) => (form.has(k) ? text(form, k) : undefined);
+  await guard(detail(t), () => updateTenantProfile(admin.id, t, { name: text(form, "name"), legalName: text(form, "legalName"), ruc: text(form, "ruc"), address: text(form, "address"), phone: text(form, "phone"),
+    maxUsers: limit("maxUsers"), storageMb: limit("storageMb"), botMonthlyReplies: limit("botMonthlyReplies") }));
+  revalidatePath(DASH); revalidatePath(detail(t)); doneOk(detail(t), "Datos del establecimiento actualizados");
 }

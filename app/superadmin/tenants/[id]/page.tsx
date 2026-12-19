@@ -18,6 +18,10 @@ import { PlanChangeForm } from "./plan-change-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { db } from "@/lib/db";
+import { createPlanFromTenantAction, updateTenantProfileAction } from "@/actions/superadmin";
 
 export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
@@ -38,7 +42,9 @@ export default async function TenantDetail({ params, searchParams }: { params: P
   const supportBlocked = t.status === "SUSPENDED" ? "El establecimiento está suspendido: reactívalo antes de entrar como cliente." : expired ? "La demo está vencida: extiende su vencimiento antes de entrar como cliente." : eligible.length === 0 ? "Ningún usuario activó su cuenta todavía: no hay una sesión que ver." : null;
   const status = expired ? "Demo vencida" : t.status === "SUSPENDED" ? "Suspendido" : t.status === "DEMO" ? "Demo" : "Activo";
   const tone = expired || t.status === "SUSPENDED" ? "danger" : t.status === "DEMO" ? "warning" : "success";
-  const NAV = [["resumen", "Resumen"], ["plan", "Plan y cobros"], ["modulos", "Módulos"], ["usuarios", "Usuarios y acceso"], ["soporte", "Soporte"], ["datos", "Datos y exportación"], ...(convertPreview ? [["convertir", "Convertir en real"]] : []), ["critica", "Zona crítica"], ["historial", "Historial"]] as const;
+  const planShared = await db.tenant.count({ where: { planId: t.planId } });
+  const realPlans = plans.filter((p) => !p.isDemo);
+  const NAV = [["resumen", "Resumen"], ["editar", "Editar datos"], ["plan", "Plan y cobros"], ["modulos", "Módulos"], ["usuarios", "Usuarios y acceso"], ["soporte", "Soporte"], ["datos", "Datos y exportación"], ...(convertPreview ? [["convertir", "Convertir en real"]] : []), ["critica", "Zona crítica"], ["historial", "Historial"]] as const;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <p className="text-sm"><Link href="/superadmin/dashboard" className="underline">← Panel</Link></p>
@@ -64,6 +70,26 @@ export default async function TenantDetail({ params, searchParams }: { params: P
           {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium hover:bg-muted ${id === "critica" ? "border-danger/40 text-danger-fg" : "border-border"}`}>{label}</a>)}
         </nav>
       </header>
+
+      <div id="editar" className="scroll-mt-16 space-y-3">
+        <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Editar datos</p><p className="text-xs text-muted-foreground">Nombre, datos del negocio y límites. Pide confirmación y queda auditado (valor anterior y nuevo).</p></div>
+        <form action={updateTenantProfileAction} className="grid gap-3 rounded-lg border border-border p-3 text-sm sm:grid-cols-2" data-testid="tenant-edit-form">
+          <input type="hidden" name="tenantId" value={t.id} />
+          <Field label="Nombre comercial"><Input name="name" required minLength={3} maxLength={80} defaultValue={t.name} /></Field>
+          <Field label="Razón social"><Input name="legalName" maxLength={120} defaultValue={t.legalName ?? ""} /></Field>
+          <Field label="RUC"><Input name="ruc" inputMode="numeric" maxLength={11} defaultValue={t.ruc ?? ""} /></Field>
+          <Field label="Teléfono"><Input name="phone" maxLength={20} defaultValue={t.phone ?? ""} /></Field>
+          <Field label="Dirección" className="sm:col-span-2"><Input name="address" maxLength={200} defaultValue={t.address ?? ""} /></Field>
+          {planShared === 1 ? (
+            <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-3"><legend className="mb-1 text-xs font-medium text-muted-foreground">Límites (su plan «{t.plan.name}» es exclusivo de este establecimiento)</legend>
+              <Field label="Usuarios máx."><Input name="maxUsers" type="number" min={1} max={500} defaultValue={t.plan.maxUsers} /></Field>
+              <Field label="Almacenamiento (MB)"><Input name="storageMb" type="number" min={10} defaultValue={t.plan.storageMb} /></Field>
+              <Field label="Respuestas del bot / mes"><Input name="botMonthlyReplies" type="number" min={0} defaultValue={t.plan.botMonthlyReplies} /></Field>
+            </fieldset>
+          ) : <p className="text-xs text-muted-foreground sm:col-span-2">Límites: los define el plan «{t.plan.name}», compartido por {planShared} establecimientos. <Link href={`/superadmin/plans/${t.planId}`} className="underline">Editar el plan</Link> o cámbialo de plan abajo.</p>}
+          <ConfirmSubmit message={`¿Guardar los datos de «${t.name}»? Queda auditado.`} size="sm" className="sm:col-span-2 sm:w-fit" data-testid="tenant-edit-save">Guardar datos</ConfirmSubmit>
+        </form>
+      </div>
 
       <div id="plan" className="scroll-mt-16 space-y-3">
         <div className="border-b border-border pb-1"><p className="text-xs font-bold tracking-wide uppercase text-muted-foreground">Plan, vencimiento y cobros</p><p className="text-xs text-muted-foreground">Cambiar de plan nunca borra datos históricos.</p></div>
@@ -160,7 +186,20 @@ export default async function TenantDetail({ params, searchParams }: { params: P
         <section id="convertir" aria-labelledby="conv" className="space-y-3 rounded-lg border border-border p-4 text-sm">
           <h2 id="conv" className="text-base font-semibold">Convertir en cuenta real</h2>
           <p className="text-muted-foreground">Pasa esta demo a un cliente de verdad <b>sin perder su configuración</b>: se conservan módulos, tarifas, paquetes, espacios, ajustes y el propietario, y se borran solo los datos ficticios de la demo (familias, productos y usuarios de ejemplo). Antes de confirmar verás las cifras exactas.</p>
-          <ConvertDemoForm tenantId={t.id} preview={convertPreview} plans={plans.filter((p) => !p.isDemo).map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, maxUsers: p.maxUsers }))} />
+          {realPlans.length > 0
+            ? <ConvertDemoForm tenantId={t.id} preview={convertPreview} plans={realPlans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, maxUsers: p.maxUsers }))} />
+            : <Alert tone="warning" data-testid="no-real-plans">Todavía no hay planes reales (solo de demo): para convertir esta demo, crea uno aquí con su configuración actual o en <Link href="/superadmin/dashboard#nuevo-plan" className="underline">Nuevo plan</Link>.</Alert>}
+          <details className="rounded-lg border border-border p-3" open={realPlans.length === 0} data-testid="plan-from-demo">
+            <summary className="cursor-pointer font-medium">Crear un plan real con la configuración de esta demo</summary>
+            <form action={createPlanFromTenantAction} className="mt-3 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="tenantId" value={t.id} />
+              <Field label="Nombre del plan real"><Input name="name" required minLength={2} maxLength={60} placeholder="ej. Ludoteca Plus" /></Field>
+              <Field label="Precio (S/ por periodo)"><Input name="price" inputMode="decimal" required defaultValue="0" className="w-28" /></Field>
+              <Field label="Días del periodo"><Input name="billingPeriodDays" type="number" min={1} max={366} defaultValue={30} className="w-24" /></Field>
+              <Button size="sm" variant="outline">Crear plan real</Button>
+            </form>
+            <p className="mt-2 text-xs text-muted-foreground">Copia sus módulos activos ({active.length}) y sus límites ({t.plan.maxUsers} usuarios, {t.plan.storageMb} MB, bot {t.plan.botMonthlyReplies}/mes). Luego podrás ajustarlo en «Editar plan».</p>
+          </details>
         </section>
       )}
       </div>
