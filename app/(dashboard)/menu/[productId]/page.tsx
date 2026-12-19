@@ -6,7 +6,7 @@ import { formatSoles } from "@/lib/billing/money";
 import { loadProduct } from "@/lib/menu/service";
 import { presetsFor } from "@/lib/menu/presets";
 import { addConflictAction, deleteGroupAction, deleteOptionAction, removeConflictAction, saveGroupAction, saveOptionAction } from "@/actions/menu";
-import { Configurator } from "@/components/menu/configurator";
+import { StepConfigurator } from "@/components/menu/step-configurator";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Button } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -36,7 +36,7 @@ export default async function MenuProductPage({ params, searchParams }: { params
       <ErrorBanner message={e} /><OkBanner message={ok} />
 
       <section className="space-y-2" aria-label="Vista previa"><h2 className="font-semibold">Vista previa (lo que verá el cliente)</h2>
-        <div className="rounded-lg border border-border p-3"><Configurator name={lp.product.name} template={lp.template} config={lp.config} groups={lp.groups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, allowHalves: g.allowHalves, options: g.options.map((o) => ({ id: o.id, name: o.name, priceCents: o.priceCents, includedQuantity: o.includedQuantity, maxQuantity: o.maxQuantity, isRequired: o.isRequired, isAvailable: o.isAvailable, presetKey: o.presetKey })) }))} /></div></section>
+        <div className="rounded-lg border border-border p-3"><StepConfigurator bleed={false} name={lp.product.name} template={lp.template} config={lp.config} groups={lp.groups.map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, allowHalves: g.allowHalves, options: g.options.map((o) => ({ id: o.id, name: o.name, priceCents: o.priceCents, includedQuantity: o.includedQuantity, maxQuantity: o.maxQuantity, isRequired: o.isRequired, isAvailable: o.isAvailable, presetKey: o.presetKey })) }))} /></div></section>
 
       <section className="space-y-3" aria-label="Grupos y opciones"><h2 className="font-semibold">Grupos y opciones</h2>
         <form action={saveGroupAction} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3" data-testid="new-group-form"><input type="hidden" name="productId" value={productId} />

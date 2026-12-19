@@ -33,7 +33,17 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 };
 const price = async (page: Page) => (await page.getByTestId("cfg-price").innerText()).trim();
-const opt = (page: Page, group: string, name: string) => page.getByTestId("cfg-group").filter({ hasText: group }).getByTestId("cfg-option").filter({ hasText: name }).first();
+// V2-14: el configurador va por pasos y con tarjetas: «show» abre el paso del grupo y «pick» pulsa la tarjeta solo si hace falta
+const group = (page: Page, g: string) => page.getByTestId("cfg-group").filter({ has: page.getByRole("heading", { name: g, exact: true }) });
+const opt = (page: Page, g: string, name: string) => group(page, g).getByTestId("cfg-option").filter({ hasText: name }).first();
+// El POS conserva el configurador compacto (lista con casillas): para el personal es más rápido
+const optPos = (page: Page, g: string, name: string) => page.getByTestId("cfg-group").filter({ hasText: g }).getByTestId("cfg-option").filter({ hasText: name }).first();
+async function show(page: Page, g: string) { if (!(await group(page, g).count())) await page.locator(`[data-testid=cfg-steps] [data-groups*="|${g}|"]`).click(); await expect(group(page, g)).toBeVisible(); }
+async function pick(page: Page, g: string, name: string, on = true, force = false) {
+  await show(page, g);
+  const b = opt(page, g, name).locator("button[aria-pressed]");   // el botón principal de la tarjeta (el nombre puede llevar detalle: «Grande (16 oz)»)
+  if (((await b.getAttribute("aria-pressed")) === "true") !== on) await b.click(force ? { force: true, timeout: 1500 } : undefined);
+}
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const scale = async (page: Page) => Number(await page.getByTestId("stage-size").getAttribute("data-scale"));
 
@@ -77,18 +87,18 @@ test("malteada: el dibujo y el precio cambian con cada elección y el tamaño es
   await expect(page.getByTestId("view-3D")).toHaveCount(0);                                         // sin modelo 3D para esta plantilla: solo 2.5D
   expect(await price(page)).toBe("S/ 9.00"); expect(await scale(page)).toBe(0.8);                     // chica
   const svgBefore = await page.getByTestId("stage-SHAKE").innerHTML();
-  await opt(page, "Tamaño", "Grande").locator("input").check();
+  await pick(page, "Tamaño", "Grande");
   expect(await price(page)).toBe("S/ 13.00"); expect(await scale(page)).toBe(1);
-  await opt(page, "Sabor", "Chocolate").locator("input").check();
+  await pick(page, "Sabor", "Chocolate");
   expect(await price(page)).toBe("S/ 14.00");
-  await opt(page, "Crema", "Chantilly").locator("input").check();
-  await opt(page, "Salsa", "Caramelo").locator("input").check();
-  await opt(page, "Toppings", "Grageas").locator("input").check();
-  await opt(page, "Extra", "Cereza").locator("input").check();
+  await pick(page, "Crema", "Chantilly");
+  await pick(page, "Salsa", "Caramelo");
+  await pick(page, "Toppings", "Grageas");
+  await pick(page, "Extra", "Cereza");
   expect(await price(page)).toBe("S/ 18.50");
   expect(await page.getByTestId("stage-SHAKE").innerHTML()).not.toBe(svgBefore);                    // el dibujo cambió
   await expect(page.getByTestId("stage-SHAKE").locator("path[fill='#ffffff']").first()).toBeVisible();   // la crema chantilly
-  await opt(page, "Sabor", "Fresa").locator("input").check({ force: true }).catch(() => {});
+  await pick(page, "Sabor", "Fresa", true, true).catch(() => undefined);
   await expect(page.getByTestId("cfg-lines")).toContainText("Chocolate");
   await shot(page, "malteada"); expect(await noOverflow(page)).toBe(true);
 });
@@ -97,27 +107,28 @@ test("postre y bebida: base, helado, frutas y la incompatibilidad Hielo/Caliente
   await openDish(page, "Postre armable");
   await expect(page.getByTestId("stage-DESSERT")).toBeVisible();
   expect(await price(page)).toBe("S/ 10.00");
-  await opt(page, "Base", "Cheesecake").locator("input").check(); expect(await price(page)).toBe("S/ 12.00");
-  await opt(page, "Helado", "Vainilla").locator("input").check();
+  await pick(page, "Base", "Cheesecake"); expect(await price(page)).toBe("S/ 12.00");
+  await pick(page, "Helado", "Vainilla");
   await page.getByRole("button", { name: "Más Vainilla" }).click();                                 // 2 bolas = 2 × 2.50
   expect(await price(page)).toBe("S/ 17.00");
-  await opt(page, "Salsas", "Caramelo").locator("input").check(); await opt(page, "Frutas", "Fresas").locator("input").check(); await opt(page, "Toppings", "Crema chantilly").locator("input").check();
+  await pick(page, "Salsas", "Caramelo"); await pick(page, "Frutas", "Fresas"); await pick(page, "Toppings", "Crema chantilly");
   expect(await price(page)).toBe("S/ 21.50");
-  await opt(page, "Porción", "Para compartir").locator("input").check(); expect(await price(page)).toBe("S/ 27.50"); expect(await scale(page)).toBe(1);
+  await pick(page, "Porción", "Para compartir"); expect(await price(page)).toBe("S/ 27.50"); expect(await scale(page)).toBe(1);
   await shot(page, "postre");
   await openDish(page, "Bebida especial");
   await expect(page.getByTestId("stage-DRINK")).toBeVisible();
   expect(await price(page)).toBe("S/ 6.00");
+  await show(page, "Servicio");
   await expect(opt(page, "Servicio", "Caliente")).toContainText("No va con Hielo");              // el hielo viene de serie
-  await opt(page, "Extras", "Hielo").locator("input").uncheck();                                   // «Sin Hielo»
+  await pick(page, "Extras", "Hielo", false);                                   // «Sin Hielo»
   await expect(page.getByTestId("cfg-lines")).toContainText("Sin Hielo");
-  await opt(page, "Servicio", "Caliente").locator("input").check();
-  await opt(page, "Bebida", "Chocolate caliente").locator("input").check(); expect(await price(page)).toBe("S/ 7.50");
-  await opt(page, "Extras", "Crema chantilly").locator("input").check(); await opt(page, "Jarabe", "Caramelo").locator("input").check();
+  await pick(page, "Servicio", "Caliente");
+  await pick(page, "Bebida", "Chocolate caliente"); expect(await price(page)).toBe("S/ 7.50");
+  await pick(page, "Extras", "Crema chantilly"); await pick(page, "Jarabe", "Caramelo");
   expect(await price(page)).toBe("S/ 10.50");
   await shot(page, "bebida-caliente");
-  await opt(page, "Servicio", "Frío").locator("input").check(); await opt(page, "Extras", "Hielo").locator("input").check({ force: true }).catch(() => {});
-  await opt(page, "Bebida", "Maracuyá").locator("input").check(); await opt(page, "Adornos", "Rodaja de limón").locator("input").check();
+  await pick(page, "Servicio", "Frío"); await pick(page, "Extras", "Hielo", true, true).catch(() => undefined);
+  await pick(page, "Bebida", "Maracuyá"); await pick(page, "Adornos", "Rodaja de limón");
   await shot(page, "bebida-fria"); expect(await noOverflow(page)).toBe(true);
 });
 
@@ -136,9 +147,9 @@ test("hamburguesa y pizza: la vista 3D se ofrece, se carga bajo demanda, cambia 
   await expect(page.locator("[data-testid=stage-3d] canvas")).toBeVisible();
   await page.waitForTimeout(1500);
   await shot(page, "hamburguesa-3d-base");
-  await opt(page, "Proteína", "Carne de res").locator("input").check({ force: true });
+  await pick(page, "Proteína", "Carne de res", true, true);
   await page.getByRole("button", { name: "Más Carne de res" }).click();
-  await opt(page, "Extras", "Tocino").locator("input").check();
+  await pick(page, "Extras", "Tocino");
   await page.waitForTimeout(800);
   await shot(page, "hamburguesa-3d-doble");
   expect(await price(page)).toBe("S/ 28.00");
@@ -149,7 +160,7 @@ test("hamburguesa y pizza: la vista 3D se ofrece, se carga bajo demanda, cambia 
   await openDish(page, "Pizza personal armable");
   await page.getByTestId("view-3D").click();
   await expect(page.locator("[data-testid=stage-3d] canvas")).toBeVisible();
-  await opt(page, "Ingredientes", "Pepperoni").locator("input").check();
+  await pick(page, "Ingredientes", "Pepperoni");
   await page.getByRole("button", { name: "Mitad izq." }).first().click();
   await page.waitForTimeout(1500);
   await shot(page, "pizza-3d-mitad");
@@ -165,9 +176,9 @@ test("POS del personal: arma una hamburguesa, la envía, cocina ve las opciones 
   const dialog = page.getByTestId("arm-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId("cfg-price")).toHaveText("S/ 18.00");
-  await opt(dialog.page(), "Extras", "Tocino").locator("input").check();
+  await optPos(dialog.page(), "Extras", "Tocino").locator("input").check();
   await dialog.getByRole("button", { name: "Más Tocino" }).click();                               // 2 tocinos = +8.00
-  await opt(dialog.page(), "Vegetales", "Cebolla").locator("input").uncheck();                    // «Sin Cebolla»
+  await optPos(dialog.page(), "Vegetales", "Cebolla").locator("input").uncheck();                    // «Sin Cebolla»
   await expect(dialog.getByTestId("cfg-price")).toHaveText("S/ 26.00");
   await shot(page, "pos-armar");
   await dialog.getByTestId("cfg-add").click();

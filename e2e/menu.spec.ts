@@ -23,7 +23,15 @@ async function login(page: Page, who: { email: string; password: string }) {
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const price = async (page: Page) => (await page.getByTestId("cfg-price").innerText()).trim();
-const opt = (page: Page, group: string, name: string) => page.getByTestId("cfg-group").filter({ hasText: group }).getByTestId("cfg-option").filter({ hasText: name }).first();
+// V2-14: el configurador va por pasos y con tarjetas: «show» abre el paso del grupo y «pick» pulsa la tarjeta solo si hace falta
+const group = (page: Page, g: string) => page.getByTestId("cfg-group").filter({ has: page.getByRole("heading", { name: g, exact: true }) });
+const opt = (page: Page, g: string, name: string) => group(page, g).getByTestId("cfg-option").filter({ hasText: name }).first();
+async function show(page: Page, g: string) { if (!(await group(page, g).count())) await page.locator(`[data-testid=cfg-steps] [data-groups*="|${g}|"]`).click(); await expect(group(page, g)).toBeVisible(); }
+async function pick(page: Page, g: string, name: string, on = true, force = false) {
+  await show(page, g);
+  const b = opt(page, g, name).locator("button[aria-pressed]");   // el botón principal de la tarjeta (el nombre puede llevar detalle: «Grande (16 oz)»)
+  if (((await b.getAttribute("aria-pressed")) === "true") !== on) await b.click(force ? { force: true, timeout: 1500 } : undefined);
+}
 
 test("el dueño publica la carta: ajustes, dirección pública, carta de ejemplo y códigos QR", async ({ page }) => {
   await login(page, S().ev);
@@ -129,16 +137,16 @@ test("el cliente (sin sesión) arma una hamburguesa, ve el precio al instante y 
   await expect(page.getByTestId("carta-product-title")).toHaveText("Hamburguesa armable");
   await expect(page.getByTestId("stage-BURGER")).toBeVisible();
   expect(await price(page)).toBe("S/ 18.00");
-  await opt(page, "Extras", "Tocino").getByLabel("Tocino").check();
+  await pick(page, "Extras", "Tocino");
   expect(await price(page)).toBe("S/ 22.00");
   await opt(page, "Extras", "Tocino").getByRole("button", { name: "Más Tocino" }).click();
   expect(await price(page)).toBe("S/ 26.00");
-  await opt(page, "Vegetales", "Cebolla").getByLabel("Cebolla").uncheck();                      // quitar lo incluido no cambia el precio
+  await pick(page, "Vegetales", "Cebolla", false);                      // quitar lo incluido no cambia el precio
   expect(await price(page)).toBe("S/ 26.00");
   await expect(page.getByTestId("cfg-lines")).toContainText("Sin Cebolla");
-  await opt(page, "Extras", "Cebolla caramelizada").getByLabel("Cebolla caramelizada").check();   // ya sin cebolla no hay conflicto
+  await pick(page, "Extras", "Cebolla caramelizada");   // ya sin cebolla no hay conflicto
   expect(await price(page)).toBe("S/ 27.50");
-  await opt(page, "Extras", "Cebolla caramelizada").getByLabel("Cebolla caramelizada").uncheck();
+  await pick(page, "Extras", "Cebolla caramelizada", false);
   await page.getByRole("button", { name: "Más unidades" }).click();
   await expect(page.getByTestId("cfg-add")).toContainText("S/ 52.00");
   await page.getByTestId("cfg-add").click();
@@ -161,29 +169,29 @@ test("otros configuradores: helado y waffle cambian el dibujo y el precio; la pi
   await page.getByTestId("carta-item").filter({ hasText: "Helado artesanal" }).getByTestId("carta-open").click();
   await expect(page.getByTestId("stage-ICE_CREAM")).toBeVisible();
   expect(await price(page)).toBe("S/ 4.00");
-  await opt(page, "Sabores", "Vainilla").getByLabel("Vainilla").check();
-  await opt(page, "Sabores", "Chocolate").getByLabel("Chocolate").check();
+  await pick(page, "Sabores", "Vainilla");
+  await pick(page, "Sabores", "Chocolate");
   expect(await price(page)).toBe("S/ 9.00");
   await opt(page, "Sabores", "Chocolate").getByRole("button", { name: "Más Chocolate" }).click();
   expect(await price(page)).toBe("S/ 11.50");
   const circles = await page.getByTestId("stage-ICE_CREAM").locator("svg circle").count();
   expect(circles).toBeGreaterThanOrEqual(3);                                              // tres bolas dibujadas
-  await opt(page, "Sabores", "Fresa").getByLabel("Fresa").check();                        // el máximo del grupo son 3 sabores distintos: sigue permitido (3)
-  await opt(page, "Sabores", "Lúcuma").getByLabel("Lúcuma").check({ force: true }).catch(() => undefined);
+  await pick(page, "Sabores", "Fresa");                        // el máximo del grupo son 3 sabores distintos: sigue permitido (3)
+  await pick(page, "Sabores", "Lúcuma", true, true).catch(() => undefined);
   await expect(opt(page, "Sabores", "Lúcuma")).toContainText("Máximo 3");
   await page.goto(`/carta/${slug}`);
   await page.getByTestId("carta-item").filter({ hasText: "Waffle armable" }).getByTestId("carta-open").click();
   await expect(page.getByTestId("stage-WAFFLE")).toBeVisible(); expect(await price(page)).toBe("S/ 14.00");
-  await opt(page, "Frutas", "Fresas").getByLabel("Fresas").check(); expect(await price(page)).toBe("S/ 16.00");
+  await pick(page, "Frutas", "Fresas"); expect(await price(page)).toBe("S/ 16.00");
   await page.goto(`/carta/${slug}`);
   await page.getByTestId("carta-item").filter({ hasText: "Pizza personal" }).getByTestId("carta-open").click();
   await expect(page.getByTestId("stage-PIZZA")).toBeVisible(); expect(await price(page)).toBe("S/ 24.00");
-  await opt(page, "Ingredientes", "Pepperoni").getByLabel("Pepperoni").check(); expect(await price(page)).toBe("S/ 28.00");
+  await pick(page, "Ingredientes", "Pepperoni"); expect(await price(page)).toBe("S/ 28.00");
   await opt(page, "Ingredientes", "Pepperoni").getByRole("button", { name: "Mitad izq." }).click(); expect(await price(page)).toBe("S/ 26.00");     // mitad: la mitad del extra
   await page.goto(`/carta/${slug}`);
   await page.getByTestId("carta-item").filter({ hasText: "Café especial" }).getByTestId("carta-open").click();
   await expect(page.getByTestId("configurator")).toBeVisible(); await expect(page.locator("[data-testid^=stage-]")).toHaveCount(0);
-  expect(await price(page)).toBe("S/ 8.00"); await opt(page, "Tamaño", "Grande").getByLabel("Grande").check(); expect(await price(page)).toBe("S/ 11.00");
+  expect(await price(page)).toBe("S/ 8.00"); await pick(page, "Tamaño", "Grande"); expect(await price(page)).toBe("S/ 11.00");
 });
 
 test("el personal ve el pedido por QR, lo confirma y la cocina y el inventario lo reflejan; también puede rechazarlo", async ({ page }) => {

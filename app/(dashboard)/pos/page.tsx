@@ -51,7 +51,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
               <ul className="space-y-0.5">{o.items.map((i) => <li key={i.id}>{i.quantity} × {i.description} — {formatSoles(i.unitPriceCents)}{i.options.length > 0 && <span className="block pl-4 text-xs text-muted-foreground">{i.options.map((p) => `${p.isRemoval ? "✕ " : "+ "}${p.name}${!p.isRemoval && p.quantity > 1 ? ` ×${p.quantity}` : ""}${p.priceCents > 0 ? ` (+${formatSoles(p.priceCents)})` : ""}`).join(" · ")}</span>}</li>)}</ul>
               <div className="flex flex-wrap items-end gap-2">
                 <form action={advanceOrderAction}><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="expect" value="RECEIVED" /><input type="hidden" name="back" value="/pos" /><Button size="sm" data-testid="qr-confirm">Confirmar el pedido #{o.number}</Button></form>
-                <form action={cancelOrderAction} className="flex items-end gap-1"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="back" value="/pos" /><label className="text-xs">Motivo del rechazo<Input name="reason" required minLength={3} maxLength={120} className="h-8 w-48 text-xs" /></label><Button size="sm" variant="outline">Rechazar el pedido #{o.number}</Button></form>
+                <form action={cancelOrderAction} className="flex flex-wrap items-end gap-1"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="back" value="/pos" /><label className="text-xs">Motivo del rechazo<Input name="reason" required minLength={3} maxLength={120} className="h-8 w-48 text-xs" /></label><Button size="sm" variant="outline">Rechazar el pedido #{o.number}</Button></form>
               </div>
             </li>))}</ul>
         </section>

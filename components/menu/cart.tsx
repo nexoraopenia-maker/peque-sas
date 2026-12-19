@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { placeQrOrderAction } from "@/actions/menu-public";
-import { Configurator, type CfgGroup } from "@/components/menu/configurator";
+import { type CfgGroup } from "@/components/menu/configurator";
+import { StepConfigurator } from "@/components/menu/step-configurator";
 import type { EngineConfig, Selection } from "@/lib/menu/engine";
 import type { Template } from "@/lib/menu/presets";
 
@@ -30,7 +31,7 @@ export function RememberTable({ slug, tableId }: { slug: string; tableId: string
 
 export function ProductConfigurator({ slug, productId, name, template, config, groups, accent, accentText, orderable }: { slug: string; productId: string; name: string; template: Template; config: EngineConfig; groups: CfgGroup[]; accent: string; accentText: string; orderable: boolean }) {
   const router = useRouter();
-  return <Configurator name={name} template={template} config={config} groups={groups} accent={accent} accentText={accentText} addLabel={orderable ? "Agregar a mi pedido" : "Agregar"}
+  return <StepConfigurator name={name} template={template} config={config} groups={groups} accent={accent} accentText={accentText} addLabel={orderable ? "Agregar a mi pedido" : "Agregar"}
     onAdd={orderable ? (r) => { const cur = read(slug), k = JSON.stringify(r.selections); const same = cur.find((l) => l.productId === productId && JSON.stringify(l.selections) === k); write(slug, same ? cur.map((l) => (l === same ? { ...l, quantity: Math.min(20, l.quantity + r.quantity) } : l)) : [...cur, { productId, name, quantity: r.quantity, unitCents: r.unitPriceCents, summary: r.summary, selections: r.selections }]); router.push(`/carta/${slug}/pedido`); } : undefined} />;
 }
 

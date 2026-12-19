@@ -61,8 +61,11 @@ function IceCreamArt({ choices, still }: { choices: VisualChoice[]; still: boole
   const s = iceCreamStack(choices);
   const top = 135 - Math.max(0, s.scoops.length - 1) * 48;
   const cone = s.container.shape === "container" && s.container.key !== "ic-cup";
+  // con 3 o más bolas (o una cereza encima) la torre sale del lienzo: se amplía el viewBox hacia arriba y el dibujo se encoge entero, sin cortarse
+  const highest = s.scoops.length ? top - (s.fruits.some((x) => x.key === "ic-cherry") ? 56 : 48) : 0;
+  const extra = Math.max(0, 6 - highest);
   return (
-    <svg viewBox="0 0 200 300" className="absolute inset-0 h-full w-full" aria-hidden>
+    <svg viewBox={`0 ${-extra} 200 ${300 + extra}`} className="absolute inset-0 h-full w-full" aria-hidden>
       <ellipse cx="100" cy="292" rx="52" ry="6" fill="rgb(0 0 0 / 0.45)" />
       {cone ? (
         <g>
