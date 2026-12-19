@@ -34,7 +34,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
   const canManage = userCan(user, "pos:manage");
   return (
     <div className="space-y-5">
-      <AutoRefresh seconds={20} />
+      <AutoRefresh seconds={20} showStatus />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Cafetería y mesas</h1>
         <p className="flex flex-wrap gap-3 text-sm underline"><Link href="/kitchen">Pantalla de cocina</Link>{canManage && <Link href="/pos/tables">Configurar mesas</Link>}<Link href="/cash-register/areas">Caja por áreas</Link></p>

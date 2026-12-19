@@ -221,7 +221,10 @@ export async function optionTexts(tenantId: string, itemIds: string[]): Promise<
 export const kitchenNote = (notes: string | null, hasOptions: boolean) => (hasOptions ? freeNoteOf(notes) : notes);
 export type KitchenCard = {
   id: string; number: number; status: OrderStatus; source: string; createdAt: Date; sinceAt: Date; waitMin: number; notes: string | null;
-  place: string; serviceKind: ServiceKind | null; items: { id: string; description: string; quantity: number; notes: string | null; options: { text: string; isRemoval: boolean }[] }[];
+  place: string; serviceKind: ServiceKind | null;
+  /** Nombre de la cuenta (niño o evento) a la que se cargó el pedido con «Cargar a cuenta»; null si es un pedido de mesa, para llevar o de mostrador que se cobra aparte */
+  chargedTo?: string | null;
+  items: { id: string; description: string; quantity: number; notes: string | null; options: { text: string; isRemoval: boolean }[] }[];
 };
 export const KITCHEN_STATUSES: OrderStatus[] = ["RECEIVED", "CONFIRMED", "PREPARING", "READY"];
 
@@ -247,7 +250,7 @@ export async function kitchenBoard(tenantId: string, now = new Date()): Promise<
     const since = o.status === "RECEIVED" ? o.createdAt : (o.status === "CONFIRMED" ? o.confirmedAt : o.status === "PREPARING" ? o.preparingAt : o.readyAt) ?? o.createdAt;
     const who = info?.customerName ? ` · ${info.customerName}` : "";
     return { id: o.id, number: o.number, status: o.status as OrderStatus, source: o.source, createdAt: o.createdAt, sinceAt: since, waitMin: waitMinutes(o.createdAt, now), notes: o.notes,
-      place: place + who, serviceKind: kind, items: items.filter((x) => x.orderId === o.id && !(x.accountLineId && voided.has(x.accountLineId))).map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes, options: optsOf(x.id) })) };
+      place: place + who, serviceKind: kind, chargedTo: info?.customerName?.startsWith("→") ? info.customerName.slice(1).trim() : null, items: items.filter((x) => x.orderId === o.id && !(x.accountLineId && voided.has(x.accountLineId))).map((x) => ({ id: x.id, description: x.description, quantity: x.quantity, notes: x.notes, options: optsOf(x.id) })) };
   });
 }
 

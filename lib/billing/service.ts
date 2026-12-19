@@ -13,7 +13,7 @@ import { extendedMinutesFor } from "@/lib/playground/extension-read";
 import { takeStock } from "@/lib/inventory/take";
 import { tableExists } from "@/lib/db/schema";
 import { getTimeSettings } from "@/lib/playground/settings";
-import { closeAccountTx, liveLinesTx, sessionAccountTx, addLineTx, sessionChargeItems } from "@/lib/accounts/tx";
+import { assertNoPendingOrders, closeAccountTx, liveLinesTx, sessionAccountTx, addLineTx, sessionChargeItems } from "@/lib/accounts/tx";
 import { chargedCents } from "@/lib/accounts/pure";
 import { listMethods } from "@/lib/pos/payments";
 import { legacyLines, resolvePayment, type PayLine, type PayLineInput } from "@/lib/pos/payments-pure";
@@ -400,7 +400,7 @@ export async function checkoutPlayground(i: {
     });
     if (r.count !== 1) throw new BillingError("La sesión ya estaba cerrada");
     // La cuenta de consumo se cierra con el cobro (si cambió mientras se cobraba, se aborta TODO el cobro)
-    if (q.accountId) await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: q.accountId, saleId, expectedCents: q.accountCents ?? 0 });
+    if (q.accountId) { await assertNoPendingOrders(tx, i.tenantId, q.accountId); await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: q.accountId, saleId, expectedCents: q.accountCents ?? 0 }); }
     // Bitácora inmutable de retiros (migración 0022), en la MISMA transacción: no puede haber salida sin su registro ni al revés
     await recordPickupEvent({ tenantId: i.tenantId, childId: session.childId, source: "PLAYGROUND", refId: session.id, outcome: "RELEASED", personKind: i.pickup.kind === "GUARDIAN" ? "GUARDIAN" : "AUTHORIZED",
       personRefId: i.pickup.refId, personName: i.pickup.name, verification: i.pickup.verification ?? "NONE", recordedById: i.userId }, tx as never);
@@ -428,6 +428,7 @@ export async function settleStandaloneAccount(i: { tenantId: string; userId: str
     if (lines.length === 0) throw new BillingError("La cuenta no tiene cargos: ciérrala sin cobro");
     const items: ItemInput[] = lines.map((l) => ({ kind: "PRODUCT", description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, totalCents: l.totalCents, ...(l.productId ? { productId: l.productId } : {}) }));
     const { saleId, totalCents } = await createSaleWithPromos(tx, { tenantId: i.tenantId, userId: i.userId, kind: "POS", pay: i.pay, items, childId: acc.childId ?? undefined, preferredGuardianId: acc.guardianId, idempotencyKey: i.idempotencyKey, promo: i.promo });
+    if (i.tab !== true) await assertNoPendingOrders(tx, i.tenantId, acc.id);      // una cuenta de apoderado o grupo no se cierra con pedidos en camino (la de mesa o «cobrar ahora» sí)
     await closeAccountTx(tx, { tenantId: i.tenantId, userId: i.userId, accountId: acc.id, saleId, expectedCents: chargedCents(lines) });
     return { saleId, totalCents };
   });

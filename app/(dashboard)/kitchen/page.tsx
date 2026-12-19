@@ -38,7 +38,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
   const canPos = userCan(user, "pos:use"), canMenu = userCan(user, "menu:manage");
   return (
     <div className="space-y-4">
-      <AutoRefresh seconds={5} />
+      <AutoRefresh seconds={5} showStatus />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="flex items-center gap-2 text-2xl font-bold"><ChefHat className="size-7" aria-hidden />Cocina</h1>
         {canPos && <Link href="/pos" className="text-sm underline">Cafetería y mesas</Link>}
@@ -59,7 +59,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground">Se actualiza cada 5 segundos. Verde: menos de 10 min · ámbar: 10–19 min · rojo: 20 min o más.</p>
+      <p className="text-xs text-muted-foreground">Verde: menos de 10 min · ámbar: 10–19 min · rojo: 20 min o más.</p>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {COLUMNS.map((c) => {
@@ -90,7 +90,7 @@ export default async function KitchenPage({ searchParams }: { searchParams: Prom
                       <div><p className="text-2xl leading-none font-extrabold tabular-nums">#{o.number}</p><p className="mt-1 text-sm font-medium">{o.place}</p></div>
                       <div className="flex flex-col items-end gap-1">
                         <Badge tone={URG[u]} className="gap-1 text-sm"><Timer className="size-3.5" aria-hidden />{o.waitMin} min · {URG_LABEL[u]}</Badge>
-                        <span className="flex gap-1">{o.source === "QR" && <Badge tone="info" className="gap-1"><QrCode className="size-3" aria-hidden />QR</Badge>}<Badge>{items(o)} ítem{items(o) === 1 ? "" : "s"}</Badge></span>
+                        <span className="flex gap-1">{o.source === "QR" && <Badge tone="info" className="gap-1"><QrCode className="size-3" aria-hidden />QR</Badge>}{o.chargedTo && <Badge tone="info" data-testid="kitchen-account">Cuenta de {o.chargedTo}</Badge>}<Badge>{items(o)} ítem{items(o) === 1 ? "" : "s"}</Badge></span>
                       </div>
                     </header>
                     <ul className="space-y-2">
