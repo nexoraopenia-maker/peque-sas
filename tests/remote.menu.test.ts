@@ -138,8 +138,8 @@ run("V2-6: carta QR y configuradores (base de pruebas)", () => {
     const lp = await dish("Helado artesanal");
     const ok = [{ productId: lp.product.id, quantity: 1, selections: [...defaultSelection(lp.config), { id: opt(lp, "Sabores", "Vainilla"), quantity: 1 }] }];
     await expect(order(ok, { honeypot: "http://spam" })).rejects.toThrow(/No se pudo registrar/);
-    await expect(order(ok, { customerName: "A" })).rejects.toThrow(/tu nombre/);
-    await expect(order(ok, { phone: "12" })).rejects.toThrow(/teléfono válido/);
+    await expect(order(ok, { customerName: "   " })).rejects.toThrow(/tu nombre/);
+    await expect(order(ok, { phone: "12" })).rejects.toThrow(/teléfono no es válido/);         // opcional, pero si se escribe debe ser válido
     await expect(order(ok, { idempotencyKey: "x" })).rejects.toThrow(/Pedido inválido/);
     await expect(order([])).rejects.toThrow(/vacío/);
     await expect(order(Array.from({ length: 21 }, () => ok[0]!))).rejects.toThrow(/Máximo 20/);
@@ -168,6 +168,11 @@ run("V2-6: carta QR y configuradores (base de pruebas)", () => {
     const same = phone();
     for (let i = 0; i < 3; i++) await order(ok, { phone: same });
     await expect(order(ok, { phone: same })).rejects.toThrow(/varios pedidos/);
+    // mínima fricción: SOLO el nombre (o un identificador corto) es obligatorio; sin teléfono entra igual a «Pedidos QR por confirmar»
+    const bare = await order(ok, { customerName: "Mesa 4", phone: "", notes: "" });
+    const pb = (await pendingQrOrders(A)).find((x) => x.id === bare.orderId)!;
+    expect(pb).toMatchObject({ status: "RECEIVED", source: "QR", notes: "Pedido por QR · Mesa 4" });
+    expect(bare.duplicate).toBe(false);
   }, 120000);
 
   it("confirmar el pedido: el plato entra a la cuenta con el precio del servidor, descuenta receta base e insumos de las opciones UNA vez, la cocina ve las opciones y cancelar devuelve el inventario exacto", async () => {

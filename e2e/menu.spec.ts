@@ -155,7 +155,9 @@ test("el cliente (sin sesión) arma una hamburguesa, ve el precio al instante y 
   await expect(page.getByTestId("cart-total")).toHaveText("S/ 52.00");
   // datos incompletos
   await page.getByTestId("cart-send").click();
-  await page.getByLabel("Tu nombre").fill("Lucía Prueba"); await page.getByLabel("Tu teléfono").fill("987654321"); await page.getByLabel("Comentarios (opcional)").fill("sin prisa");
+  await expect(page.getByLabel("Tu teléfono (opcional)")).toBeHidden();       // lo opcional va plegado: solo el nombre a la vista
+  await page.getByLabel("Tu nombre").fill("Lucía Prueba");
+  await page.getByText("Más datos (opcional)").click(); await page.getByLabel("Comentarios (opcional)").fill("sin prisa");   // sin teléfono
   await page.getByTestId("cart-send").click();
   await expect(page.getByTestId("thanks")).toBeVisible();
   orderNumber = (await page.getByTestId("thanks-number").innerText()).replace("#", "");
@@ -215,7 +217,7 @@ test("el personal ve el pedido por QR, lo confirma y la cocina y el inventario l
   await page.goto(`/carta/${slug}`);
   await page.getByTestId("carta-item").filter({ hasText: "Café especial" }).getByTestId("carta-open").click();
   await page.getByTestId("cfg-add").click();
-  await page.getByLabel("Tu nombre").fill("Mario Mesa"); await page.getByLabel("Tu teléfono").fill("987000111"); await page.getByTestId("cart-send").click();
+  await page.getByLabel("Tu nombre").fill("Mario Mesa"); await page.getByText("Más datos (opcional)").click(); await page.getByLabel("Tu teléfono (opcional)").fill("987000111"); await page.getByTestId("cart-send").click();
   await expect(page.getByTestId("thanks")).toBeVisible();
   const n2 = (await page.getByTestId("thanks-number").innerText()).replace("#", "");
   await login(page, S().ev);
@@ -237,7 +239,7 @@ test("permisos, módulo opcional, carta inexistente y vistas móviles sin desbor
   expect((await page.goto("/carta/Mal Slug"))?.status()).toBe(404);
   await page.setViewportSize({ width: 390, height: 800 });
   for (const u of [`/carta/${slug}`, `/carta/${slug}/pedido`]) { await page.goto(u); expect(await noOverflow(page), u).toBe(true); }
-  await page.goto(`/carta/${slug}`); await page.getByTestId("carta-item").filter({ hasText: "Pizza personal" }).getByTestId("carta-open").click(); expect(await noOverflow(page)).toBe(true);
+  await page.goto(`/carta/${slug}`); await page.getByTestId("carta-item").filter({ hasText: "Pizza personal" }).getByTestId("carta-open").click(); await page.waitForURL(/\/p\//); expect(await noOverflow(page)).toBe(true);   // esperar la ficha: en WebKit (Safari) el siguiente goto chocaba con esta navegación
   await login(page, S().ev);
   for (const u of ["/menu", "/menu?tab=apariencia"]) { await page.goto(u); expect(await noOverflow(page), u).toBe(true); }
 });
