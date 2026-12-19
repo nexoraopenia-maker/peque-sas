@@ -16,7 +16,12 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   use: { baseURL: `http://localhost:${PORT}`, locale: "es-PE", timezoneId: "America/Lima", trace: "retain-on-failure", screenshot: "only-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // chromium: escritorio (todas las pruebas). ipad: WebKit —el motor de Safari— con el tamaño y el táctil de un iPad, SOLO para las pruebas de tablet (*.tablet.spec.ts):
+  // npx playwright test --project=ipad. Es un emulador del motor, no un iPad real: la prueba en el dispositivo sigue siendo necesaria (ver docs/CIRCUITO_LUDOTECA.md).
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /.*\.tablet\.spec\.ts/ },
+    { name: "ipad", use: { ...devices["iPad (gen 7)"] }, testMatch: /.*\.tablet\.spec\.ts/ },
+  ],
   webServer: {
     command: `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,

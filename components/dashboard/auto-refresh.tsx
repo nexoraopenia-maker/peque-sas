@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 /**
  * Refresca los datos del servidor (el tiempo se calcula allá con marcas de tiempo guardadas). Pensado para tablets: Safari/iPadOS congela los temporizadores de una pestaña oculta
  * o con la pantalla bloqueada y puede devolver una página vieja desde su caché de «atrás/adelante», así que además del intervalo se actualiza al volver a ver la pantalla
- * (visibilitychange), al recuperar el foco, al restaurarse la página (pageshow) y al volver la conexión. Con `showStatus` muestra la hora de la última actualización y, si pasó
+ * (visibilitychange), al restaurarse la página (pageshow) y al volver la conexión. Con `showStatus` muestra la hora de la última actualización y, si pasó
  * demasiado, un aviso con botón para actualizar a mano: nunca se deja una pantalla de cocina vieja sin que se note.
  */
 export function AutoRefresh({ seconds = 30, showStatus = false }: { seconds?: number; showStatus?: boolean }) {
@@ -14,14 +14,17 @@ export function AutoRefresh({ seconds = 30, showStatus = false }: { seconds?: nu
   const [last, setLast] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
   const wasPending = useRef(false);
-  const refresh = useCallback(() => { if (typeof document !== "undefined" && document.visibilityState === "hidden") return; start(() => router.refresh()); }, [router]);
+  const busy = useRef(false);
+  useEffect(() => { busy.current = pending; }, [pending]);
+  // Una actualización a la vez: si la anterior sigue en camino no se lanza otra (varias en vuelo, al navegar, hacen que Next recargue la página vieja)
+  const refresh = useCallback(() => { if (typeof document !== "undefined" && document.visibilityState === "hidden") return; if (busy.current) return; busy.current = true; start(() => router.refresh()); }, [router]);
   useEffect(() => {
     const id = setInterval(refresh, seconds * 1000);
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) refresh(); };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", refresh); window.addEventListener("online", refresh); window.addEventListener("pageshow", onShow);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", refresh); window.removeEventListener("online", refresh); window.removeEventListener("pageshow", onShow); };
+    window.addEventListener("online", refresh); window.addEventListener("pageshow", onShow);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", refresh); window.removeEventListener("pageshow", onShow); };
   }, [refresh, seconds]);
   useEffect(() => { if (wasPending.current && !pending) setLast(Date.now()); wasPending.current = pending; }, [pending]);
   useEffect(() => { const t0 = setTimeout(() => { setLast(Date.now()); setNow(Date.now()); }, 0); const t = setInterval(() => setNow(Date.now()), 5000); return () => { clearTimeout(t0); clearInterval(t); }; }, []);

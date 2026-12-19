@@ -46,7 +46,7 @@ run("Fase 2b: búsqueda de familias y ampliación de tiempo", () => {
   afterAll(async () => {
     const w = { where: { tenantId: { in: [A, B] } } };
     await db.auditLog.deleteMany({ where: { OR: [{ tenantId: { in: [A, B] } }, { actorId: { in: [uA, uB] } }] } });
-    for (const m of ["pickupEvent", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "prepaidLedger", "playgroundExtension", "accountLine", "account", "playgroundConsumption", "playgroundSession", "cashRegisterSession", "playgroundRate", "childGuardian", "child", "guardian"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
+    for (const m of ["pickupEvent", "saleRefund", "cashMovement", "salePayment", "saleArea", "saleItem", "sale", "prepaidLedger", "playgroundExtension", "playgroundSettings", "accountLine", "account", "playgroundConsumption", "playgroundSession", "cashRegisterSession", "playgroundRate", "childGuardian", "child", "guardian"] as const) await (db[m] as unknown as { deleteMany: (a: object) => Promise<unknown> }).deleteMany(w);
     await db.user.deleteMany(w); await db.tenant.deleteMany({ where: { id: { in: [A, B] } } }); await db.plan.deleteMany({ where: { id: planId } });
   }, 120_000);
 
