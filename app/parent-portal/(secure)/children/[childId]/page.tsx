@@ -4,6 +4,7 @@ import { tenantHasModule } from "@/lib/plans/modules";
 import { NoticeList } from "@/components/portal/notice-list";
 import { ChildNav } from "@/components/portal/child-nav";
 import { limaDate } from "@/lib/utils/date";
+import { getTimeSettings } from "@/lib/playground/settings";
 import { elapsedMs, formatDuration, light, remainingMs } from "@/lib/playground/time";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
   const mine = await requireMyChild({ id: g.id, tenantId: g.tenantId }, childId); // 404 si no es tu hijo
   const [o, log, news, notices] = await Promise.all([childOverview(mine), dayLog(mine, limaDate()), recentNews(mine), childNotices(mine, { memberships: tenantHasModule(g.tenant.modules, "MEMBERSHIPS"), workshops: tenantHasModule(g.tenant.modules, "WORKSHOPS") })]);
   const now = new Date();
+  const warnMin = o.openPlayground ? (await getTimeSettings(g.tenantId)).warningMinutes : undefined;   // el mismo aviso previo que ve recepción
   const p = o.profile;
   return (
     <div className="space-y-5">
@@ -25,7 +27,7 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
       <section className="space-y-1 rounded-lg border border-border p-4 text-sm">
         <h2 className="font-semibold">Estado actual</h2>
         {o.openPlayground ? (
-          <p>🎈 En ludoteca desde las {tm(o.openPlayground.checkInAt)} · transcurrido {formatDuration(elapsedMs(o.openPlayground, now))} · {DOT[light(o.openPlayground, now)]}
+          <p>🎈 En ludoteca desde las {tm(o.openPlayground.checkInAt)} · transcurrido {formatDuration(elapsedMs(o.openPlayground, now))} · {DOT[light(o.openPlayground, now, warnMin)]}
             {remainingMs(o.openPlayground, now) > 0 ? ` · restan ${formatDuration(remainingMs(o.openPlayground, now))}` : ""}</p>
         ) : <p className="text-muted-foreground">No está en la ludoteca.</p>}
         {o.enrollment ? (

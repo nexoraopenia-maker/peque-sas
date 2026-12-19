@@ -239,7 +239,7 @@ export async function saveTimeSettingsAction(form: FormData) {
     throw e;
   }
   await audit({ tenantId, actorId: user.id, action: "playground.settings.update", entity: "PlaygroundSettings", entityId: tenantId, metadata: { ...p.rules, sound: form.get("soundEnabled") === "on" } });
-  revalidatePath("/playground"); revalidatePath("/playground/live");
+  revalidatePath("/playground"); revalidatePath("/playground/live"); revalidatePath("/dashboard"); revalidatePath("/cash-register"); revalidatePath("/playground/tickets", "layout");
   doneOk("/playground", "Ajustes de tiempo guardados");
 }
 
