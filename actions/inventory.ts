@@ -79,39 +79,42 @@ export async function setCategoryActiveAction(form: FormData) {
 }
 
 /** Sube la foto de un producto al almacenamiento S3 compatible. Valida los BYTES (JPG, PNG o WebP, hasta 2 MB) y guarda bajo la carpeta del establecimiento. */
+/** Las fotos también se cambian desde el panel de edición de la carta (/menu): solo se admite volver allí o a Inventario, nunca a una dirección arbitraria. */
+const imageBack = (form: FormData) => (form.get("back") === "/menu" ? "/menu" : HOME);
+
 export async function uploadProductImageAction(form: FormData) {
   const { user, tenantId } = await guard();
-  const id = String(form.get("id") ?? "");
+  const id = String(form.get("id") ?? ""), back = imageBack(form);
   const storage = getStorage();
-  if (!storage) done(HOME, STORAGE_HINT);
+  if (!storage) done(back, STORAGE_HINT);
   const file = form.get("image");
-  if (!(file instanceof File) || file.size === 0) done(HOME, "Elige una imagen");
+  if (!(file instanceof File) || file.size === 0) done(back, "Elige una imagen");
   const bytes = new Uint8Array(await (file as File).arrayBuffer());
   const v = validateImage(bytes);
-  if (!v.ok) done(HOME, v.error);
-  if (!(await db.product.findFirst({ where: { id, tenantId }, select: { id: true } }))) done(HOME, "Producto no encontrado");
+  if (!v.ok) done(back, v.error);
+  if (!(await db.product.findFirst({ where: { id, tenantId }, select: { id: true } }))) done(back, "Producto no encontrado");
   const key = productImageKey(tenantId, id, randomUUID(), v.kind.ext);
   try {
     await storage!.put(key, bytes, v.kind.mime);
     const prev = await setImageKey(tenantId, user.id, id, key);
     if (prev && keyBelongsTo(tenantId, prev) && prev !== key) await storage!.delete(prev).catch(() => undefined);
-  } catch (e) { if (e instanceof Error && e.message === "MIGRATION_PENDING") done(HOME, PENDING); done(HOME, e instanceof Error ? e.message : "No se pudo guardar la imagen"); }
+  } catch (e) { if (e instanceof Error && e.message === "MIGRATION_PENDING") done(back, PENDING); done(back, e instanceof Error ? e.message : "No se pudo guardar la imagen"); }
   await audit({ tenantId, actorId: user.id, action: "product.image.upload", entity: "Product", entityId: id, metadata: { bytes: bytes.length, mime: v.kind.mime } });
-  refresh();
-  doneOk(HOME, "Foto guardada");
+  refresh(); revalidatePath("/menu");
+  doneOk(back, "Foto guardada");
 }
 
 export async function removeProductImageAction(form: FormData) {
   const { user, tenantId } = await guard();
-  const id = String(form.get("id") ?? "");
+  const id = String(form.get("id") ?? ""), back = imageBack(form);
   try {
     const prev = await setImageKey(tenantId, user.id, id, null);
     const storage = getStorage();
     if (prev && storage && keyBelongsTo(tenantId, prev)) await storage.delete(prev).catch(() => undefined);
-  } catch (e) { fail(HOME, e); }
+  } catch (e) { fail(back, e); }
   await audit({ tenantId, actorId: user.id, action: "product.image.remove", entity: "Product", entityId: id });
-  refresh();
-  doneOk(HOME, "Foto quitada");
+  refresh(); revalidatePath("/menu");
+  doneOk(back, "Foto quitada");
 }
 
 export async function registerMovementAction(form: FormData) {

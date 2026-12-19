@@ -21,7 +21,7 @@ export default async function CartaLayout({ children, params }: { children: Reac
         {m.settings.tagline && <p className="text-sm opacity-90">{m.settings.tagline}</p>}
       </header>
       <main className="mx-auto max-w-5xl space-y-4 p-4 pb-24">{children}</main>
-      <footer className="px-4 pb-6 text-center text-xs text-muted-foreground">{m.settings.contactPhone ? `Teléfono: ${m.settings.contactPhone} · ` : ""}Las imágenes son ilustraciones de referencia. Precios en soles.</footer>
+      <footer className="px-4 pb-6 text-center text-xs text-muted-foreground">{m.settings.contactPhone ? `Teléfono: ${m.settings.contactPhone} · ` : ""}Los dibujos e ilustraciones son de referencia; el plato real puede verse distinto. Precios en soles.</footer>
     </div>
   );
 }

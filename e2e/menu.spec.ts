@@ -31,7 +31,7 @@ test("el dueño publica la carta: ajustes, dirección pública, carta de ejemplo
   const tf = page.getByTestId("new-table-form");
   await tf.getByLabel("Nombre o número").fill("QR1"); await tf.getByRole("button", { name: "Crear mesa" }).click();
   await expect(page.getByText("Mesa creada")).toBeVisible();
-  await page.goto("/menu");
+  await page.goto("/menu?tab=apariencia");
   const f = page.getByTestId("menu-settings-form");
   await f.getByLabel(/Dirección pública/).fill("Mal Slug"); await f.getByLabel("Título de la carta").fill("Heladería E2E"); await f.getByLabel("Carta publicada").check(); await f.getByLabel("Recibir pedidos por QR").check();
   await f.getByRole("button", { name: "Guardar ajustes" }).click();
@@ -44,14 +44,79 @@ test("el dueño publica la carta: ajustes, dirección pública, carta de ejemplo
   await expect(page.getByText(/Carta de ejemplo creada/)).toBeVisible();
   // el establecimiento puede tener otros productos de pruebas anteriores: se verifican los 8 platos de ejemplo
   for (const dish of ["Hamburguesa armable", "Pizza personal armable", "Helado artesanal", "Waffle armable", "Malteada armable", "Postre armable", "Bebida especial", "Café especial"]) await expect(page.getByTestId("menu-product-row").filter({ hasText: dish })).toHaveCount(1);
+  // cada plato configurable se ve dibujado con su composición de partida (sin fotos subidas)
+  await expect(page.getByTestId("menu-product-row").filter({ hasText: "Helado artesanal" }).getByTestId("product-drawing")).toBeVisible();
+  await expect(page.getByTestId("menu-product-row").filter({ hasText: "Café especial" }).getByTestId("product-illustration")).toBeVisible();
+  // pestaña «Apariencia y QR»
+  await page.getByTestId("menu-tab-apariencia").click();
   await expect(page.getByTestId("qr-section")).toContainText(`/carta/${slug}`);
   await expect(page.getByRole("img", { name: "Código QR de la carta" })).toBeVisible(); await expect(page.getByRole("img", { name: "Código QR de la mesa QR1" })).toBeVisible();
-  // constructor: vista previa con las mismas reglas
-  await page.getByTestId("menu-product-row").filter({ hasText: "Hamburguesa armable" }).getByRole("link", { name: "Opciones y vista previa" }).click();
+  // constructor: desde el panel «Editar» → vista previa con las mismas reglas
+  await page.getByTestId("menu-tab-productos").click();
+  await page.getByRole("button", { name: "Editar Hamburguesa armable" }).click();
+  await page.getByTestId("drawer").getByRole("link", { name: "Opciones y vista previa" }).click();
   await expect(page.getByTestId("menu-product-title")).toContainText("Hamburguesa armable");
   await expect(page.getByTestId("group-card")).toHaveCount(6);
   await expect(page.getByTestId("cfg-price")).toHaveText("S/ 18.00");
   await expect(page.getByTestId("conflict-row")).toHaveCount(1);
+});
+
+test("lista de productos: buscador, categorías, estados, interruptor Publicado y panel de edición; la carta pública muestra imágenes", async ({ page }) => {
+  await login(page, S().ev);
+  await page.goto("/menu");
+  await expect(page.getByTestId("menu-tab-productos")).toHaveAttribute("aria-current", "page");
+  const rows = page.getByTestId("menu-product-row");
+  // buscador instantáneo (sin tildes ni mayúsculas)
+  await page.getByTestId("menu-search").fill("cafe especial");
+  await expect(rows).toHaveCount(1); await expect(rows.first()).toContainText("Café especial");
+  await page.getByTestId("menu-search").fill("zzz-no-existe");
+  await expect(rows).toHaveCount(0); await page.getByRole("button", { name: "Quitar filtros" }).click();
+  // chips de categoría
+  await page.getByTestId("menu-category-chips").getByRole("button", { name: /^Helados/ }).click();
+  await expect(rows.filter({ hasText: "Helado artesanal" })).toHaveCount(1); await expect(rows.filter({ hasText: "Hamburguesa armable" })).toHaveCount(0);
+  await page.getByTestId("menu-category-chips").getByRole("button", { name: /^Todas/ }).click();
+  // interruptor «Publicado»: guarda solo y el filtro «Publicados» lo refleja
+  const cafe = rows.filter({ hasText: "Café especial" });
+  const sw = cafe.getByRole("switch", { name: "Publicado: Café especial" });
+  const before = await sw.getAttribute("aria-checked");
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+  await expect(cafe.getByTestId("publish-status")).toHaveText(/Guardado|Publicado|Oculto/);
+  await page.reload();
+  await expect(rows.filter({ hasText: "Café especial" }).getByRole("switch")).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+  await rows.filter({ hasText: "Café especial" }).getByRole("switch").click();                       // se deja como estaba
+  await expect(rows.filter({ hasText: "Café especial" }).getByRole("switch")).toHaveAttribute("aria-checked", before ?? "true");
+  await expect(rows.filter({ hasText: "Café especial" }).getByTestId("publish-status")).toHaveText(/Guardado/);
+  // panel de edición: «Mitades» solo con la plantilla de pizza
+  await page.getByRole("button", { name: "Editar Pizza personal armable" }).click();
+  const drawer = page.getByTestId("drawer");
+  await expect(drawer.getByLabel(/Mitades \(pizza\)/)).toBeVisible();
+  await drawer.getByLabel("Plantilla de Pizza personal armable").selectOption("ICE_CREAM");
+  await expect(drawer.getByLabel(/Mitades \(pizza\)/)).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Cerrar panel" }).click();
+  await expect(drawer).toHaveCount(0);
+  // oferta desde el panel → insignia y filtro «En oferta»; luego se quita
+  await page.getByRole("button", { name: "Editar Café especial" }).click();
+  await drawer.getByLabel("Etiqueta de oferta de Café especial").fill("Nuevo");
+  await drawer.getByLabel("Precio de oferta de Café especial (S/)").fill("7.50");
+  await drawer.getByTestId("panel-save").click();
+  await expect(drawer.getByTestId("panel-status")).toHaveText("Cambios guardados");
+  await drawer.getByRole("button", { name: "Cerrar panel" }).click();
+  await page.getByTestId("menu-status-promo").click();
+  await expect(rows.filter({ hasText: "Café especial" })).toContainText("Nuevo");
+  await expect(rows.filter({ hasText: "Café especial" })).toContainText("S/ 7.50");
+  await page.getByTestId("menu-status-all").click();
+  await page.getByRole("button", { name: "Editar Café especial" }).click();
+  await drawer.getByLabel("Etiqueta de oferta de Café especial").fill(""); await drawer.getByLabel("Precio de oferta de Café especial (S/)").fill("");
+  await drawer.getByTestId("panel-save").click();
+  await expect(drawer.getByTestId("panel-status")).toHaveText("Cambios guardados");
+  // carta pública: el helado se ve armado (dibujo), el café con su ilustración; barra de categorías
+  await page.context().clearCookies();
+  await page.goto(`/carta/${slug}`);
+  await expect(page.getByTestId("carta-categories")).toBeVisible();
+  await expect(page.getByTestId("carta-item").filter({ hasText: "Helado artesanal" }).getByTestId("product-drawing")).toBeVisible();
+  await expect(page.getByTestId("carta-item").filter({ hasText: "Café especial" }).getByRole("img", { name: "Ilustración de Café especial" })).toBeVisible();
+  await expect(page.getByTestId("carta-item").filter({ hasText: "Café especial" })).toContainText("S/ 8.00");
 });
 
 test("el cliente (sin sesión) arma una hamburguesa, ve el precio al instante y envía su pedido", async ({ page }) => {
@@ -165,5 +230,5 @@ test("permisos, módulo opcional, carta inexistente y vistas móviles sin desbor
   for (const u of [`/carta/${slug}`, `/carta/${slug}/pedido`]) { await page.goto(u); expect(await noOverflow(page), u).toBe(true); }
   await page.goto(`/carta/${slug}`); await page.getByTestId("carta-item").filter({ hasText: "Pizza personal" }).getByTestId("carta-open").click(); expect(await noOverflow(page)).toBe(true);
   await login(page, S().ev);
-  for (const u of ["/menu"]) { await page.goto(u); expect(await noOverflow(page), u).toBe(true); }
+  for (const u of ["/menu", "/menu?tab=apariencia"]) { await page.goto(u); expect(await noOverflow(page), u).toBe(true); }
 });

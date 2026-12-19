@@ -12,6 +12,9 @@ import { posReady } from "@/lib/pos/payments";
 import { consumptionOf, defaultSelection, evaluate, openingSelection, summarize, type EngineConfig, type EngineGroup, type Selection } from "./engine";
 import { TEMPLATES_0032, isTemplate, presetOf, type Template } from "./presets";
 import { composeItemNote, orderOptionRows, type ConfiguredItem } from "./order-rows";
+import { showcaseSelection, visualChoices, type VisualChoice } from "./composition";
+import { illustrationFor, illustrationUrl } from "./illustrations";
+import { getStorage } from "@/lib/storage";
 
 /** Carta digital y configuradores (migración 0031). Sin ella la carta no existe y el resto del sistema sigue igual. */
 export const menuReady = (q?: unknown) => tableExists("MenuSettings", q as never);
@@ -79,6 +82,15 @@ export async function saveMenuProduct(tenantId: string, userId: string, productI
   const data = { visible: i.visible, featured: i.featured, template: i.template, allowHalves: i.allowHalves && i.template === "PIZZA", promoLabel: label, promoPriceCents: promo };
   await db.menuProduct.upsert({ where: { tenantId_productId: { tenantId, productId } }, create: { tenantId, productId, ...data }, update: data });
   await audit({ tenantId, actorId: userId, action: "menu.product", entity: "Product", entityId: productId, metadata: { visible: i.visible, template: i.template } });
+}
+
+/** Interruptor rápido «Publicado» de la lista: cambia solo la visibilidad y conserva plantilla, destacado y oferta (si el producto aún no estaba en la carta, entra con los valores por defecto). */
+export async function setMenuVisible(tenantId: string, userId: string, productId: string, visible: boolean) {
+  await need();
+  const p = (await loadCatalog(tenantId)).rows.find((r) => r.id === productId);
+  if (!p || p.kind !== "FINISHED" || !p.sellable) throw new BillingError("Producto no encontrado");
+  await db.menuProduct.upsert({ where: { tenantId_productId: { tenantId, productId } }, create: { tenantId, productId, visible }, update: { visible } });
+  await audit({ tenantId, actorId: userId, action: "menu.product.visible", entity: "Product", entityId: productId, metadata: { visible } });
 }
 
 // ---------- Grupos, opciones e incompatibilidades ----------
@@ -216,7 +228,28 @@ export async function publicMenu(slug: string) {
   const items = cfg.flatMap((c) => { const r = rows.find((x) => x.id === c.productId); return r && r.kind === "FINISHED" && r.sellable && r.effective.state !== "HIDDEN" ? [{ id: r.id, name: r.name, description: r.description, priceCents: c.promoPriceCents ?? r.priceCents, listPriceCents: r.priceCents, promoLabel: c.promoPriceCents != null ? (c.promoLabel ?? "Oferta") : c.promoLabel, featured: c.featured, template: (isTemplate(c.template) ? c.template : "GENERIC") as Template, categoryId: r.categoryId, categoryName: r.categoryName, available: r.effective.state === "AVAILABLE" && (r.stockMode === "RECIPE" ? (r.makeable ?? 0) > 0 : r.stock > 0), configurable: false }] : []; });
   const withOptions = new Set((await db.menuGroup.groupBy({ by: ["productId"], where: { tenantId: s.tenantId } })).map((g) => g.productId));
   for (const it of items) it.configurable = withOptions.has(it.id);
-  return { settings: s, tenantName: tenant.name, items, categories: cats.map((c) => ({ id: c.id, name: c.name })) };
+  const visuals = await defaultVisuals(s.tenantId, items.filter((i) => i.configurable && i.template !== "GENERIC").map((i) => i.id));
+  const photos = !!getStorage();
+  const withArt = items.map((i) => ({ ...i, hasPhoto: photos && !!rows.find((r) => r.id === i.id)?.imageKey, illustration: illustrationUrl(illustrationFor(i)), visual: visuals.get(i.id) ?? null }));
+  return { settings: s, tenantName: tenant.name, items: withArt, categories: cats.map((c) => ({ id: c.id, name: c.name })) };
+}
+
+/**
+ * Dibujo de cada plato configurable con su composición de muestra, para la tarjeta de la carta y la lista de /menu: así el helado, la hamburguesa o el waffle se ven
+ * «armados» desde la lista. Dos consultas para todos los productos; las opciones desactivadas no se dibujan.
+ */
+export async function defaultVisuals(tenantId: string, productIds: readonly string[]): Promise<Map<string, VisualChoice[]>> {
+  const out = new Map<string, VisualChoice[]>();
+  if (productIds.length === 0) return out;
+  const groups = await db.menuGroup.findMany({ where: { tenantId, productId: { in: [...productIds] } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+  const options = await db.menuOption.findMany({ where: { tenantId, groupId: { in: groups.map((g) => g.id) } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
+  for (const pid of productIds) {
+    const eg = groups.filter((g) => g.productId === pid).map((g) => ({ id: g.id, name: g.name, minSelect: g.minSelect, maxSelect: g.maxSelect, allowHalves: false,
+      options: options.filter((o) => o.groupId === g.id).map((o) => ({ id: o.id, name: o.name, priceCents: o.priceCents, includedQuantity: o.includedQty, maxQuantity: o.maxQty, isRequired: o.isRequired, isAvailable: o.isActive, presetKey: o.presetKey })) }));
+    const choices = visualChoices(eg, showcaseSelection(eg));
+    if (choices.length) out.set(pid, choices);
+  }
+  return out;
 }
 
 // ---------- Pedido por QR (público) ----------

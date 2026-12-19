@@ -45,7 +45,7 @@ async function openDish(page: Page, name: string) {
 
 test("el dueño publica la carta con las tres plantillas nuevas", async ({ page }) => {
   await login(page, S().ev);
-  await page.goto("/menu");
+  await page.goto("/menu?tab=apariencia");
   const f = page.getByTestId("menu-settings-form");
   await f.getByLabel(/Dirección pública/).fill(slug); await f.getByLabel("Título de la carta").fill("Food Experience E2E");
   await f.getByLabel("Carta publicada").check(); await f.getByLabel("Recibir pedidos por QR").check();
@@ -55,11 +55,20 @@ test("el dueño publica la carta con las tres plantillas nuevas", async ({ page 
   page.once("dialog", (d) => d.accept());
   await page.getByTestId("seed-demo").click();
   await expect(page.getByText(/carta de ejemplo (creada|ya existía)/i)).toBeVisible();
-  const row = page.getByTestId("menu-product-row").filter({ hasText: "Malteada armable" });
-  await expect(row.getByLabel("Plantilla de Malteada armable")).toHaveValue("SHAKE");
-  await expect(page.getByTestId("menu-product-row").filter({ hasText: "Postre armable" }).getByLabel("Plantilla de Postre armable")).toHaveValue("DESSERT");
-  await expect(page.getByTestId("menu-product-row").filter({ hasText: "Bebida especial" }).getByLabel("Plantilla de Bebida especial")).toHaveValue("DRINK");
-  expect(await row.getByLabel("Plantilla de Malteada armable").locator("option").allTextContents()).toEqual(expect.arrayContaining([expect.stringMatching(/Malteada/), expect.stringMatching(/Postre/), expect.stringMatching(/Bebida/)]));
+  // la plantilla se ve y se cambia en el panel «Editar» de cada producto
+  const drawer = page.getByTestId("drawer");
+  const templateOf = async (dish: string) => {
+    await page.getByRole("button", { name: `Editar ${dish}` }).click();
+    const sel = drawer.getByLabel(`Plantilla de ${dish}`);
+    const value = await sel.inputValue(); const options = await sel.locator("option").allTextContents();
+    await drawer.getByRole("button", { name: "Cerrar panel" }).click(); await expect(drawer).toHaveCount(0);
+    return { value, options };
+  };
+  const shake = await templateOf("Malteada armable");
+  expect(shake.value).toBe("SHAKE");
+  expect(shake.options).toEqual(expect.arrayContaining([expect.stringMatching(/Malteada/), expect.stringMatching(/Postre/), expect.stringMatching(/Bebida/)]));
+  expect((await templateOf("Postre armable")).value).toBe("DESSERT");
+  expect((await templateOf("Bebida especial")).value).toBe("DRINK");
 });
 
 test("malteada: el dibujo y el precio cambian con cada elección y el tamaño escala el vaso", async ({ page }) => {

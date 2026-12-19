@@ -1,5 +1,20 @@
 import { presetOf, type FoodPreset } from "./presets";
-import type { Selection } from "./engine";
+import { openingSelection, type EngineGroup, type Selection } from "./engine";
+
+/**
+ * Composición de MUESTRA para la ilustración de la tarjeta (no es lo que se cobra ni con lo que se abre el plato): lo incluido de serie y, en cada grupo que
+ * quedaría vacío, su primera opción disponible con dibujo. Así un helado se ve con su bola, su salsa y su topping, y no como un cono vacío.
+ */
+export function showcaseSelection(groups: readonly (Omit<EngineGroup, "options"> & { options: (EngineGroup["options"][number] & { presetKey: string | null })[] })[]): Selection[] {
+  const sel = openingSelection({ basePriceCents: 0, halfFactor: 0.5, groups: [...groups], conflicts: [] });
+  const chosen = new Set(sel.map((s) => s.id));
+  for (const g of groups) {
+    if (g.options.some((o) => chosen.has(o.id))) continue;
+    const first = g.options.find((o) => o.isAvailable && presetOf(o.presetKey));
+    if (first) sel.push({ id: first.id, quantity: 1 });
+  }
+  return sel;
+}
 
 /**
  * Dónde va cada ingrediente en el dibujo (V2-6; adaptado del compositor de Nexara). Lo comparten la carta pública y la pantalla del personal.
