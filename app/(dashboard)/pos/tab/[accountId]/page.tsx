@@ -101,7 +101,7 @@ export default async function TabPage({ params, searchParams }: { params: Promis
       {open && (
         <section className="space-y-2" aria-label="Agregar comanda">
           <h2 className="font-semibold">Agregar comanda</h2>
-          <OrderBuilder products={products} dishes={dishes} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" />
+          <OrderBuilder products={products} dishes={dishes} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" cashOpen={!!cash} />
         </section>
       )}
 

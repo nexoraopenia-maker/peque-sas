@@ -17,7 +17,7 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.getByLabel("Correo").fill(who.email);
   await page.getByLabel("Contraseña").fill(who.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/(dashboard|pos)(\/|\?|$)/);   // el mozo (recepción sin caja) entra directo a /pos (V2-17: /inicio)
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const search = async (page: Page, q: string) => { const f = page.getByTestId("enroll-panel").locator("form").first(); await f.getByLabel(/Buscar niño/).fill(q); await f.getByRole("button", { name: "Buscar niño" }).click(); };

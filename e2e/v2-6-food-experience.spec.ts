@@ -23,7 +23,7 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.getByLabel("Correo").fill(who.email);
   await page.getByLabel("Contraseña").fill(who.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page).toHaveURL(/\/(dashboard|pos)(\/|\?|$)/);   // el mozo (recepción sin caja) entra directo a /pos (V2-17: /inicio)
 }
 /** Captura el escenario del plato (el dibujo) y la página completa, para revisarlos a ojo. */
 const shot = async (page: Page, name: string) => {
