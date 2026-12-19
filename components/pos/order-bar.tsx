@@ -27,8 +27,8 @@ export function OrderBar({ count, totalCents, secondaryLabel, cashOpen = true, c
       <div className="flex flex-wrap items-center justify-end gap-2">
         {chargeable && (
           <div className="flex items-center gap-2" data-testid="order-modes" role="group" aria-label="Cargar el pedido a una cuenta">
-            <label className="sr-only" htmlFor="order-charge-to">Cuenta (niño o evento)</label>
-            <select id="order-charge-to" name="chargeTo" defaultValue="" className="h-11 max-w-[14rem] rounded-md border border-input bg-background px-2 text-sm" data-testid="charge-to">
+            <span id="order-charge-to-label" className="sr-only">Cuenta (niño o evento)</span>
+            <select id="order-charge-to" aria-labelledby="order-charge-to-label" name="chargeTo" defaultValue="" className="h-11 max-w-[14rem] rounded-md border border-input bg-background px-2 text-sm" data-testid="charge-to">
               <option value="">{targets.length === 0 ? "No hay cuentas activas" : "Cuenta (niño o evento)…"}</option>
               {targets.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>

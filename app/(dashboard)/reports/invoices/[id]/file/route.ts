@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getCurrentUser, userCan } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { docNumber } from "@/lib/sunat/pure";
+import { downloadHeaders } from "@/lib/utils/download";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +20,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const body = kind.data === "pdf" ? d.pdf : d.xml;
   if (!body) return new Response("Archivo aún no disponible", { status: 404 });
   const name = `${docNumber(d.serie, d.number)}.${kind.data}`;
-  return new Response(typeof body === "string" ? body : new Uint8Array(body), {
-    headers: {
-      "Content-Type": kind.data === "pdf" ? "application/pdf" : "application/xml; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const bytes = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body);
+  // Cabeceras de descarga seguras para Safari/iPad (attachment + filename*, sin caché, nosniff), el mismo helper del resto de descargas
+  return new Response(bytes, { headers: downloadHeaders(name, kind.data === "pdf" ? "application/pdf" : "application/xml; charset=utf-8", bytes.length) });
 }

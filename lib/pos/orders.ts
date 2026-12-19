@@ -270,7 +270,8 @@ export async function kitchenBoard(tenantId: string, now = new Date()): Promise<
     const info = infos.find((x) => x.accountId === o.accountId);
     const table = info?.tableId ? tables.find((t) => t.id === info.tableId) : null;
     const kind = (info?.serviceKind ?? null) as ServiceKind | null;
-    const place = kind === "TABLE" ? `Mesa ${table?.name ?? "?"}` : kind === "TAKEAWAY" ? "Para llevar" : kind === "COUNTER" ? "Mostrador" : kind === "QR" ? "Pedido QR" : "—";
+    // Un pedido de la carta QR sin mesa se recoge en el local: «Para llevar» (la tarjeta lleva además la insignia «QR» y el nombre del cliente)
+    const place = kind === "TABLE" ? `Mesa ${table?.name ?? "?"}` : kind === "TAKEAWAY" ? "Para llevar" : kind === "COUNTER" ? "Mostrador" : kind === "QR" ? "Para llevar" : "—";
     const since = o.status === "RECEIVED" ? o.createdAt : (o.status === "CONFIRMED" ? o.confirmedAt : o.status === "PREPARING" ? o.preparingAt : o.readyAt) ?? o.createdAt;
     const who = info?.customerName ? ` · ${info.customerName}` : "";
     return { id: o.id, number: o.number, status: o.status as OrderStatus, source: o.source, createdAt: o.createdAt, sinceAt: since, waitMin: waitMinutes(o.createdAt, now), notes: o.notes,
