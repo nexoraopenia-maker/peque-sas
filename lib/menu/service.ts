@@ -14,6 +14,7 @@ import { TEMPLATES_0032, isTemplate, presetOf, type Template } from "./presets";
 import { composeItemNote, orderOptionRows, type ConfiguredItem } from "./order-rows";
 import { showcaseSelection, visualChoices, type VisualChoice } from "./composition";
 import { illustrationFor, illustrationUrl } from "./illustrations";
+import { normalizeQrCustomer, qrOrderNote } from "./qr-customer-pure";
 import { getStorage } from "@/lib/storage";
 
 /** Carta digital y configuradores (migración 0031). Sin ella la carta no existe y el resto del sistema sigue igual. */
@@ -259,7 +260,7 @@ const MAX_ITEMS = 20, WINDOW_MIN = 10, MAX_PER_WINDOW = 30, MAX_PENDING = 40, MA
 
 /**
  * Pedido de un cliente por la carta pública. NADA del precio viene del navegador: se vuelve a leer producto, opciones y reglas, se calcula el precio y se rechaza lo que no cumpla.
- * Queda RECIBIDO (sin descontar inventario) hasta que el personal lo confirme. Con límite por teléfono y por establecimiento y una clave que evita duplicados.
+ * Queda RECIBIDO (sin descontar inventario) hasta que el personal lo confirme. Con límite por establecimiento (y por teléfono si el cliente lo da) y una clave que evita duplicados.
  */
 export async function placeQrOrder(i: QrOrderInput): Promise<{ number: number; orderId: string; duplicate: boolean; totalCents: number }> {
   if (String(i.honeypot ?? "").trim() !== "") throw new BillingError("No se pudo registrar el pedido");
@@ -276,14 +277,12 @@ export async function placeQrOrder(i: QrOrderInput): Promise<{ number: number; o
   if (dup) { const it = await db.posOrderItem.findMany({ where: { tenantId, orderId: dup.id } }); return { number: dup.number, orderId: dup.id, duplicate: true, totalCents: it.reduce((n, x) => n + x.unitPriceCents * x.quantity, 0) }; }
   if (!Array.isArray(i.items) || i.items.length === 0) throw new BillingError("Tu pedido está vacío");
   if (i.items.length > MAX_ITEMS) throw new BillingError(`Máximo ${MAX_ITEMS} platos por pedido`);
-  const customer = String(i.customerName ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
-  if (customer.length < 2) throw new BillingError("Escribe tu nombre");
-  const phone = String(i.phone ?? "").replace(/\D/g, "");
-  if (phone.length < 7 || phone.length > 15) throw new BillingError("Escribe un teléfono válido para avisarte");
-  const notes = String(i.notes ?? "").trim().replace(/\s+/g, " ").slice(0, 150);
+  const who = normalizeQrCustomer(i);                    // solo el nombre es obligatorio; teléfono y comentarios son opcionales
+  if (!who.ok) throw new BillingError(who.error);
+  const { customer, phone } = who.value;
   const since = new Date(Date.now() - WINDOW_MIN * 60_000);
   if ((await db.posOrder.count({ where: { tenantId, source: "QR", createdAt: { gte: since } } })) >= MAX_PER_WINDOW || (await db.posOrder.count({ where: { tenantId, source: "QR", status: "RECEIVED" } })) >= MAX_PENDING) throw new BillingError("Estamos recibiendo muchos pedidos: inténtalo de nuevo en unos minutos");
-  if ((await db.posOrder.count({ where: { tenantId, source: "QR", createdAt: { gte: since }, notes: { contains: phone } } })) >= MAX_PER_PHONE) throw new BillingError("Ya enviaste varios pedidos: espera unos minutos o pide en caja");
+  if (phone && (await db.posOrder.count({ where: { tenantId, source: "QR", createdAt: { gte: since }, notes: { contains: phone } } })) >= MAX_PER_PHONE) throw new BillingError("Ya enviaste varios pedidos: espera unos minutos o pide en caja");
 
   // validar y precificar cada plato en el servidor
   type Priced = { lp: LoadedProduct; quantity: number; unit: number; summary: string; rows: ReturnType<typeof priceSelection>["rows"]; consumption: ReturnType<typeof priceSelection>["consumption"] };
@@ -305,7 +304,7 @@ export async function placeQrOrder(i: QrOrderInput): Promise<{ number: number; o
 
   const result = await transact(async (tx) => {
     const tab = await openTabTx(tx, table ? { tenantId, userId: "qr", kind: "TABLE", tableId: table.id, customerName: customer } : { tenantId, userId: "qr", kind: "QR", customerName: customer });
-    const order = await insertOrder(tx, { id: randomUUID(), tenantId, accountId: tab.accountId, source: "QR", notes: `Pedido por QR · ${customer} · ${phone}${notes ? ` · ${notes}` : ""}`.slice(0, 200), key: `qr:${key}`, userId: null });
+    const order = await insertOrder(tx, { id: randomUUID(), tenantId, accountId: tab.accountId, source: "QR", notes: qrOrderNote(who.value), key: `qr:${key}`, userId: null });
     await tx.posOrderEvent.create({ data: { tenantId, orderId: order.id, fromStatus: null, toStatus: "RECEIVED", userId: null, note: "Pedido por QR" } });
     for (const p of priced) {
       const itemId = randomUUID();

@@ -39,14 +39,14 @@ export function CartPage({ slug, accent, accentText, takeaway, tableName }: { sl
   const router = useRouter();
   const cart = useCart(slug);
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [notes, setNotes] = useState(""), [website, setWebsite] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [more, setMore] = useState(false);
   const [key] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()));
   const total = cart.reduce((n, l) => n + l.unitCents * l.quantity, 0);
   const send = async () => {
     setBusy(true); setError(null);
     const r = await placeQrOrderAction({ slug, items: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections })), tableId: localStorage.getItem(`${keyOf(slug)}:mesa`), customerName: name, phone, notes, key, website });
     setBusy(false);
-    if (!r.ok) { setError(r.error); return; }
+    if (!r.ok) { setError(r.error); if (/teléfono/i.test(r.error)) setMore(true); return; }   // si falla un dato opcional, se despliega para corregirlo
     write(slug, []); router.push(`/carta/${slug}/gracias?n=${r.number}&t=${r.totalCents}`);
   };
   if (cart.length === 0) return <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm" data-testid="cart-empty">Tu pedido está vacío. <Link href={`/carta/${slug}`} className="underline">Ver la carta</Link></p>;
@@ -64,13 +64,19 @@ export function CartPage({ slug, accent, accentText, takeaway, tableName }: { sl
       </ul>
       <p className="text-xs text-muted-foreground">El precio final lo confirma el local al recibir tu pedido. El pago se hace en caja.</p>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <p className="text-sm">{tableName ? <>Tu pedido va a la <b>mesa {tableName}</b>.</> : takeaway ? "Es un pedido para llevar: te avisaremos por teléfono." : ""}</p>
-        <label className="block text-sm font-medium">Tu nombre<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="given-name" className="mt-1 h-11 w-full rounded-md border border-input bg-card px-3" /></label>
-        <label className="block text-sm font-medium">Tu teléfono<input value={phone} onChange={(e) => setPhone(e.target.value)} required inputMode="tel" maxLength={20} autoComplete="tel" className="mt-1 h-11 w-full rounded-md border border-input bg-card px-3" /></label>
-        <label className="block text-sm font-medium">Comentarios (opcional)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={150} className="mt-1 h-11 w-full rounded-md border border-input bg-card px-3" /></label>
+        <p className="text-sm">{tableName ? <>Tu pedido va a la <b>mesa {tableName}</b>.</> : takeaway ? "Es un pedido para llevar: te llamaremos por tu nombre." : ""}</p>
+        {/* Mínima fricción: SOLO el nombre es obligatorio. Lo demás va plegado y es opcional. text-base (16 px) evita el zoom automático de Safari en iPhone. */}
+        <label className="block text-sm font-medium">Tu nombre<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoComplete="given-name" enterKeyHint="send" placeholder="Ej.: Lucía, Mesa 4, Mateo" className="mt-1 h-12 w-full rounded-md border border-input bg-card px-3 text-base" data-testid="cart-name" /></label>
+        <details open={more} onToggle={(e) => setMore(e.currentTarget.open)} className="rounded-md border border-border px-3 py-2 text-sm" data-testid="cart-more">
+          <summary className="flex min-h-11 cursor-pointer items-center font-medium">Más datos (opcional)</summary>
+          <div className="space-y-3 pb-2 pt-1">
+            <label className="block text-sm font-medium">Tu teléfono (opcional)<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} autoComplete="tel" placeholder={takeaway && !tableName ? "Para avisarte cuando esté listo" : ""} className="mt-1 h-12 w-full rounded-md border border-input bg-card px-3 text-base" /></label>
+            <label className="block text-sm font-medium">Comentarios (opcional)<input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={150} placeholder="Ej.: sin hielo, para el cumpleaños" className="mt-1 h-12 w-full rounded-md border border-input bg-card px-3 text-base" /></label>
+          </div>
+        </details>
         <div aria-hidden className="absolute -left-[9999px]"><label>No llenar este campo<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" /></label></div>
         {error && <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger-fg" data-testid="cart-error">{error}</p>}
-        <button disabled={busy} className="h-12 w-full rounded-lg font-semibold disabled:opacity-60" style={{ background: accent, color: accentText }} data-testid="cart-send">{busy ? "Enviando…" : `Enviar pedido · ${soles(total)}`}</button>
+        <button disabled={busy} className="h-14 w-full text-base rounded-lg font-semibold disabled:opacity-60" style={{ background: accent, color: accentText }} data-testid="cart-send">{busy ? "Enviando…" : `Enviar pedido · ${soles(total)}`}</button>
       </form>
     </div>
   );
