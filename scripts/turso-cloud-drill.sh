@@ -57,9 +57,10 @@ suite)
     say "Esquema: las 34 migraciones"; S0=$(date +%s); node --env-file="$TMP/dev.env" scripts/db-migrate.mjs | tail -1; echo "   ($(( $(date +%s) - S0 )) s)"
     LOGF="$HOME/peque-sas-backups/ensayos/turso-suite-$(date -u +%Y%m%dT%H%M%SZ).log"; mkdir -p "$(dirname "$LOGF")"; chmod 700 "$(dirname "$LOGF")"
     say "Suite de integración COMPLETA por la red real (registro: $LOGF)"; S0=$(date +%s)
-    RUN_REMOTE_TESTS=1 node --env-file="$TMP/dev.env" node_modules/vitest/vitest.mjs run remote --no-file-parallelism --reporter=verbose > "$LOGF" 2>&1 || true
+    # entorno de pruebas COMPLETO (.env.local: AUTH_SECRET, APP_URL, CRON_SECRET…) y, encima, la base de desarrollo (el último archivo manda)
+    RUN_REMOTE_TESTS=1 node --env-file=.env.local --env-file="$TMP/dev.env" node_modules/vitest/vitest.mjs run ${SUITE_FILES:-remote} --no-file-parallelism --reporter=verbose > "$LOGF" 2>&1 || true
     echo "   duración: $(( ($(date +%s) - S0) / 60 )) min"; sed 's/\x1b\[[0-9;]*m//g' "$LOGF" | grep -E "Test Files|Tests " | tail -2
-    say "Red y transacciones HTTP (después de la suite)"; node --env-file="$TMP/dev.env" scripts/turso-probe.mjs | head -1
+    say "Red y transacciones HTTP (después de la suite)"; node --env-file="$TMP/dev.env" scripts/turso-probe.mjs 2>/dev/null | head -1 || true
   fi
   ;;
 pitr)
