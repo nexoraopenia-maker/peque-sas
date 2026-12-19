@@ -14,7 +14,7 @@ const one = (p: string) => `${MENU}/${p}`;
 async function run<T>(back: string, fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (e) { if (e instanceof BillingError) done(back, e.message); throw e; }
 }
-async function guard() { await requireModule("POS"); return requirePermission("menu:manage"); }
+async function guard() { await requireModule("MENU"); return requirePermission("menu:manage"); }
 
 export async function saveMenuSettingsAction(form: FormData) {
   const { user, tenantId } = await guard();

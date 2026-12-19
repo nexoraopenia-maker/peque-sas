@@ -10,7 +10,7 @@ import { syncSubscription } from "@/lib/subscriptions/service";
 import { addDays } from "@/lib/subscriptions/pure";
 import { assertSuperAdmin } from "./service";
 import { auditModuleChanges } from "./modules";
-import { explainSet, isModuleKey } from "@/lib/plans/modules";
+import { explainSet, isModuleKey, moduleSet, sortModules, storedModules } from "@/lib/plans/modules";
 import { clientSchema, waDigits, waLink } from "./client-pure";
 import { DEMO_PACKAGES, DEMO_RATES, DEMO_SPACES } from "./pure";
 
@@ -50,20 +50,44 @@ const waMessage = (name: string, tenant: string, link: string) => `Hola ${name},
  */
 export async function createClient(actorId: string, raw: unknown, now = new Date()): Promise<ClientResult> {
   await assertSuperAdmin(actorId);
+  try { return await createClientChecked(actorId, raw, now); }
+  catch (e) {
+    // V2-16: también queda auditado el alta RECHAZADA (solo el motivo, sin datos personales), para saber por qué no se pudo dar de alta a un cliente
+    if (e instanceof BillingError) await audit({ tenantId: null, actorId, action: "superadmin.client.create_rejected", entity: "Tenant", metadata: { reason: e.message.slice(0, 200), planMode: (raw as { planMode?: string } | null)?.planMode === "CUSTOM" ? "CUSTOM" : "EXISTING" } });
+    throw e;
+  }
+}
+
+async function createClientChecked(actorId: string, raw: unknown, now: Date): Promise<ClientResult> {
   const p = clientSchema.safeParse(raw);
   if (!p.success) throw new BillingError(p.error.issues[0]?.message ?? "Revisa los datos del formulario");
   const d = p.data;
   const base = appUrl();
 
-  const plan = await db.plan.findUnique({ where: { id: d.planId } });
-  if (!plan || plan.isDemo) throw new BillingError("Elige un plan comercial (los planes demo son solo para demostraciones)");
-  const planModules = (Array.isArray(plan.modules) ? plan.modules : []).filter((m): m is string => typeof m === "string");
-  const modules = d.modules.length ? d.modules : planModules;
-  const depErr = explainSet(modules.filter(isModuleKey));
-  if (depErr.length) throw new BillingError(depErr.join(" "));
-  const outside = modules.filter((m) => !planModules.includes(m));
-  if (outside.length) throw new BillingError("Algunos módulos elegidos no están incluidos en el plan");
-  if (!modules.length) throw new BillingError("El plan no incluye módulos: configúralo antes de crear el cliente");
+  // Plan existente (comercial) o plan A MEDIDA con exactamente los módulos marcados (se crea dentro de la transacción del alta)
+  let plan: { id: string; name: string; priceCents: number; isDemo: boolean };
+  let modules: string[];
+  let customPlan: Parameters<Tx["plan"]["create"]>[0]["data"] | null = null;
+  if (d.planMode === "CUSTOM") {
+    modules = sortModules(d.modules);
+    const depErr = explainSet(d.modules);
+    if (depErr.length) throw new BillingError(depErr.join(" "));
+    const id = randomUUID();
+    plan = { id, name: `A medida · ${d.name} · ${id.slice(0, 6)}`, priceCents: Math.round((d.customPrice ?? 0) * 100), isDemo: false };
+    customPlan = { id, name: plan.name, priceCents: plan.priceCents, billingPeriodDays: d.customPeriodDays, maxUsers: d.customMaxUsers, modules: storedModules(d.modules),
+      whatsappEnabled: d.modules.includes("WHATSAPP"), automationsEnabled: d.modules.includes("AUTOMATIONS"), reportsEnabled: d.modules.includes("REPORTS") };
+  } else {
+    const found = await db.plan.findUnique({ where: { id: d.planId! } });
+    if (!found || found.isDemo) throw new BillingError("Elige un plan comercial (los planes demo son solo para demostraciones) o crea uno a medida");
+    plan = found;
+    const planModules = [...moduleSet(found.modules)] as string[];
+    modules = d.modules.length ? d.modules : planModules;
+    const depErr = explainSet(modules.filter(isModuleKey));
+    if (depErr.length) throw new BillingError(depErr.join(" "));
+    const outside = modules.filter((m) => !planModules.includes(m));
+    if (outside.length) throw new BillingError("Algunos módulos elegidos no están incluidos en el plan: elige otro plan o crea uno a medida");
+    if (!modules.length) throw new BillingError("El plan no incluye módulos: configúralo antes de crear el cliente");
+  }
   if (await db.user.findFirst({ where: { email: d.ownerEmail }, select: { id: true } })) throw new BillingError("Ese correo ya está registrado");
   if (d.ruc && await db.tenant.findFirst({ where: { ruc: d.ruc }, select: { id: true } })) throw new BillingError("Ya existe un establecimiento con ese RUC");
 
@@ -74,7 +98,8 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
   let sample: SampleCounts | null = null;
   try {
     await retryBusy(() => db.$transaction(async (tx: Tx) => {
-      await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "ACTIVE", planId: plan.id, modules, legalName: d.legalName, ruc: d.ruc, address: d.address, phone: d.phone, provisionedById: actorId } });
+      if (customPlan) await tx.plan.create({ data: customPlan });
+      await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "ACTIVE", planId: plan.id, modules: storedModules(modules.filter(isModuleKey)), legalName: d.legalName, ruc: d.ruc, address: d.address, phone: d.phone, provisionedById: actorId } });
       await auditModuleChanges(tx, { tenantId, actorId, before: [], after: modules.filter(isModuleKey), source: "alta" });
       if (d.seedSample) sample = await seedExampleConfig(tx, tenantId, modules);
       await tx.user.create({ data: { id: userId, tenantId, email: d.ownerEmail, name: d.ownerName, role: "OWNER", passwordHash: unusable, mustChangePassword: true } });
@@ -87,7 +112,8 @@ export async function createClient(actorId: string, raw: unknown, now = new Date
     if (/UNIQUE|constraint/i.test(e instanceof Error ? e.message : "")) throw new BillingError("Ese correo o RUC ya está registrado");
     throw e;
   }
-  await audit({ tenantId, actorId, action: "superadmin.client.create", entity: "Tenant", entityId: tenantId, metadata: { plan: plan.name, modules: modules.join(","), trialDays: plan.priceCents > 0 ? d.trialDays : 0 } });
+  if (customPlan) await audit({ tenantId: null, actorId, action: "superadmin.plan.create", entity: "Plan", entityId: plan.id, metadata: { name: plan.name, custom: true, forTenant: tenantId } });
+  await audit({ tenantId, actorId, action: "superadmin.client.create", entity: "Tenant", entityId: tenantId, metadata: { plan: plan.name, planMode: d.planMode, modules: modules.join(","), trialDays: plan.priceCents > 0 ? d.trialDays : 0 } });
 
   const link = `${base}/activate/${token}`;
   const mail = await deliver({ to: d.ownerEmail, ownerName: d.ownerName, tenantName: d.name, link, key: `invite-${tenantId}` });

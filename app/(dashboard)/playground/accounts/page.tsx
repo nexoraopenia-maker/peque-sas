@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 const when = (d: Date | null) => (d ? d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short", timeZone: "America/Lima" }) : "—");
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
-  const mu = await requireModule("PLAYGROUND");
+  const mu = await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("cash:use");
   const { e, ok } = await searchParams;
   const canVoid = userCan(user, "cash:use");

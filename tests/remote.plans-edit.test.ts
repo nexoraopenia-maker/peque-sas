@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { moduleSet, sortModules } from "@/lib/plans/modules";
 import { db } from "@/lib/db";
 import { ForbiddenError } from "@/lib/rbac";
 import { createPlanFromTenant, previewPlanUpdate, updatePlan, updateTenantProfile } from "@/lib/superadmin/plans";
@@ -53,7 +54,7 @@ run("V2-13: editar planes y establecimientos (SuperAdmin)", () => {
     expect(r).toEqual({ changed: true, tenants: 2 });
     const plan = await db.plan.findFirstOrThrow({ where: { id: shared } });
     expect(plan).toMatchObject({ priceCents: 12000, botMonthlyReplies: 500 });
-    for (const t of [T1, T2]) expect(((await db.tenant.findFirstOrThrow({ where: { id: t } })).modules as string[]).slice().sort()).toEqual(["INVENTORY", "PLAYGROUND"]);
+    for (const t of [T1, T2]) expect([...moduleSet((await db.tenant.findFirstOrThrow({ where: { id: t } })).modules)].sort()).toEqual(["INVENTORY", "PLAYGROUND"]);   // lista explícita (V2-16): exactamente lo del plan
     expect(await db.auditLog.count({ where: { tenantId: { in: [T1, T2] }, action: "superadmin.module.enable" } })).toBe(2);
     expect((await db.saasInvoice.findFirstOrThrow({ where: { tenantId: T1 } })).status).toBe("VOID");
     const log = await db.auditLog.findFirstOrThrow({ where: { action: "superadmin.plan.update", entityId: shared } });
@@ -65,7 +66,8 @@ run("V2-13: editar planes y establecimientos (SuperAdmin)", () => {
 
   it("plan real desde una demo: copia sus módulos y límites, y queda elegible para convertirla", async () => {
     const id = await createPlanFromTenant(SA, D, { name: `${tag}-real`, price: "150", billingPeriodDays: 30 });
-    expect(await db.plan.findFirstOrThrow({ where: { id } })).toMatchObject({ isDemo: false, priceCents: 15000, maxUsers: 4, storageMb: 200, botMonthlyReplies: 100, modules: ["PLAYGROUND", "INVENTORY"] });
+    expect(await db.plan.findFirstOrThrow({ where: { id } })).toMatchObject({ isDemo: false, priceCents: 15000, maxUsers: 4, storageMb: 200, botMonthlyReplies: 100 });
+    expect(sortModules(moduleSet((await db.plan.findFirstOrThrow({ where: { id } })).modules))).toEqual(sortModules(["PLAYGROUND", "ACCOUNTS", "INVENTORY"]));   // copia los módulos EFECTIVOS de la demo (Cuentas heredada de Ludoteca)
     await expect(createPlanFromTenant(SA, D, { name: `${tag}-real`, price: 0 })).rejects.toThrow(/Ya existe un plan/);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { MODULES, explainChange, explainSet, requiresOf, moduleLabel, diffModules, type ModuleKey } from "@/lib/plans/modules";
+import { MODULES, MODULE_GROUPS, explainChange, explainSet, requiresOf, moduleLabel, diffModules, type ModuleKey } from "@/lib/plans/modules";
 import { TEMPLATES, matchTemplate, templateModules, type TemplateKey } from "@/lib/plans/templates";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -32,8 +32,11 @@ export function ModulePicker({ initial, planModules, name = "modules", submitLab
           {TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
         </Select>
       </Field>
+      {MODULE_GROUPS.map((g) => (
+      <fieldset key={g.label} className="space-y-2" data-testid="module-group">
+        <legend className="text-sm font-semibold">{g.label}{g.hint && <span className="ml-2 font-normal text-muted-foreground">{g.hint}</span>}</legend>
       <ul className="grid gap-2 sm:grid-cols-2">
-        {MODULES.map((m) => {
+        {MODULES.filter((m) => g.keys.includes(m.key)).sort((a, b) => g.keys.indexOf(a.key) - g.keys.indexOf(b.key)).map((m) => {
           const missing = on.has(m.key) ? requiresOf(m.key).filter((r) => !on.has(r)) : []; // el aviso rojo solo si el módulo está marcado y le falta su requisito
           const changed = !create && on.has(m.key) !== initial.includes(m.key);
           return (
@@ -53,6 +56,8 @@ export function ModulePicker({ initial, planModules, name = "modules", submitLab
           );
         })}
       </ul>
+      </fieldset>
+      ))}
       {errors.length > 0 && <Alert tone="danger"><p className="font-medium">No se puede guardar así:</p><ul className="list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Alert>}
       {submitLabel && (
         <div className="flex flex-wrap items-center gap-3">

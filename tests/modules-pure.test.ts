@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "@libsql/client";
 import { readFileSync } from "node:fs";
-import { MODULES, MODULE_KEYS, dependentsOf, diffModules, explainChange, explainSet, isModuleKey, moduleSet, requiresOf, sortModules, tenantHasModule, violations, type ModuleKey } from "@/lib/plans/modules";
+import { MODULES, MODULE_KEYS, dependentsOf, diffModules, explainChange, explainSet, isModuleKey, moduleSet, requiresOf, sortModules, tenantHasModule, violations, storedModules, isExplicitModuleList, EXPLICIT_MODULES, MODULE_GROUPS, type ModuleKey } from "@/lib/plans/modules";
 import { TEMPLATES, matchTemplate, templateErrors, templateModules } from "@/lib/plans/templates";
 import { CORE_PERMISSIONS, PERMISSION_MODULE, ROLE_PERMISSIONS, hasPermission, tenantCan, type Permission } from "@/lib/rbac/permissions";
 import { featureEnabled } from "@/lib/plans/pure";
 
 describe("registro de módulos", () => {
-  it("hay 17 módulos, claves únicas y todos los que pidió el producto", () => {
-    expect(MODULES).toHaveLength(17);
-    expect(new Set(MODULE_KEYS).size).toBe(17);
+  it("hay 20 módulos, claves únicas y todos los que pidió el producto", () => {
+    expect(MODULES).toHaveLength(20);
+    expect(new Set(MODULE_KEYS).size).toBe(20);
+    for (const k of ["ACCOUNTS", "MENU", "KITCHEN"]) expect(isModuleKey(k)).toBe(true);   // V2-16: Cuentas, Carta digital y Cocina por separado
     for (const k of ["PLAYGROUND", "DAYCARE", "SUBSCRIPTIONS", "RESERVATIONS", "INVENTORY", "EXPENSES", "SUNAT", "MARKETING", "WHATSAPP", "PARENT_PORTAL", "TEACHER_BOARD", "STAFF", "REPORTS", "AUTOMATIONS", "POS", "MEMBERSHIPS", "WORKSHOPS"]) expect(isModuleKey(k)).toBe(true);
   });
   it("las dependencias apuntan a módulos que existen y no forman ciclos", () => {
     for (const m of MODULES) for (const r of m.requires) { expect(isModuleKey(r)).toBe(true); expect(requiresOf(r)).not.toContain(m.key); }
     expect(requiresOf("SUBSCRIPTIONS")).toEqual(["DAYCARE"]); expect(requiresOf("TEACHER_BOARD")).toEqual(["DAYCARE"]); expect(requiresOf("AUTOMATIONS")).toEqual(["WHATSAPP"]); expect(requiresOf("POS")).toEqual(["INVENTORY"]); expect(requiresOf("MEMBERSHIPS")).toEqual(["PLAYGROUND"]);
-    expect(dependentsOf("DAYCARE").sort()).toEqual(["SUBSCRIPTIONS", "TEACHER_BOARD"]); expect(dependentsOf("WHATSAPP")).toEqual(["AUTOMATIONS"]); expect(dependentsOf("INVENTORY")).toEqual(["POS"]); expect(dependentsOf("PLAYGROUND")).toEqual(["MEMBERSHIPS"]);
+    expect(dependentsOf("DAYCARE").sort()).toEqual(["SUBSCRIPTIONS", "TEACHER_BOARD"]); expect(dependentsOf("WHATSAPP")).toEqual(["AUTOMATIONS"]); expect(dependentsOf("INVENTORY")).toEqual(["POS"]); expect(dependentsOf("PLAYGROUND").sort()).toEqual(["ACCOUNTS", "MEMBERSHIPS"]);
   });
   it("lo guardado se valida al leer: claves desconocidas o basura no dan acceso", () => {
     expect([...moduleSet(["DAYCARE", "HACK", 5, null, "DAYCARE"])]).toEqual(["DAYCARE"]);
@@ -145,5 +146,35 @@ describe("chatbot: herramientas según módulos", () => {
     expect(names(["WHATSAPP", "AUTOMATIONS"])).toContain("get_prices");
     expect(names(["WHATSAPP", "AUTOMATIONS"])).toContain("handoff_to_human");
     expect(names(["WHATSAPP", "AUTOMATIONS", "RESERVATIONS"])).toEqual(expect.arrayContaining(["check_availability", "request_reservation"]));
+  });
+});
+
+describe("V2-16: Cuentas, Carta digital y Cocina como módulos propios (sin migrar datos)", () => {
+  it("cada módulo aparece en exactamente un grupo del panel, y «Operación diaria» tiene los que pidió el producto", () => {
+    const all = MODULE_GROUPS.flatMap((g) => g.keys);
+    expect(all.slice().sort()).toEqual(MODULE_KEYS.slice().sort());
+    expect(new Set(all).size).toBe(all.length);
+    expect(MODULE_GROUPS[0]!.keys).toEqual(["PLAYGROUND", "ACCOUNTS", "RESERVATIONS", "POS", "MENU", "KITCHEN", "INVENTORY"]);
+  });
+  it("una lista guardada ANTES (sin marca) los hereda de su padre: ningún cliente ni plan pierde nada", () => {
+    expect(tenantHasModule(["PLAYGROUND"], "ACCOUNTS")).toBe(true);
+    expect(tenantHasModule(["INVENTORY", "POS"], "MENU")).toBe(true);
+    expect(tenantHasModule(["INVENTORY", "POS"], "KITCHEN")).toBe(true);
+    expect(tenantHasModule(["INVENTORY"], "MENU")).toBe(false);             // sin el padre no hay herencia
+    expect(tenantHasModule(["DAYCARE"], "ACCOUNTS")).toBe(false);
+  });
+  it("una lista guardada desde V2-16 (con marca) es EXACTA: lo apagado queda apagado", () => {
+    const saved = storedModules(new Set(["PLAYGROUND", "INVENTORY", "POS", "MENU"] as const));
+    expect(saved).toContain(EXPLICIT_MODULES);
+    expect(isExplicitModuleList(saved)).toBe(true);
+    expect(tenantHasModule(saved, "MENU")).toBe(true);
+    expect(tenantHasModule(saved, "KITCHEN")).toBe(false);
+    expect(tenantHasModule(saved, "ACCOUNTS")).toBe(false);
+    expect([...moduleSet(saved)]).not.toContain(EXPLICIT_MODULES as never);   // la marca nunca es un módulo
+  });
+  it("las dependencias se validan: Carta y Cocina requieren Cafetería; Cuentas requiere Ludoteca", () => {
+    expect(requiresOf("MENU")).toEqual(["POS"]); expect(requiresOf("KITCHEN")).toEqual(["POS"]); expect(requiresOf("ACCOUNTS")).toEqual(["PLAYGROUND"]);
+    expect(explainSet(["MENU"])).not.toEqual([]);
+    expect(explainChange(["INVENTORY", "POS", "MENU"], ["INVENTORY", "MENU"]).join(" ")).toMatch(/No se puede desactivar «Cafetería y comandas»/);
   });
 });

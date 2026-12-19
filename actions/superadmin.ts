@@ -102,6 +102,7 @@ export async function createClientAction(_p: ClientState, form: FormData): Promi
     const created = await createClient(admin.id, {
       name: text(form, "name"), businessType: text(form, "businessType"), legalName: text(form, "legalName"), ruc: text(form, "ruc"), address: text(form, "address"), phone: text(form, "phone"),
       ownerName: text(form, "ownerName"), ownerEmail: text(form, "ownerEmail"), ownerPhone: text(form, "ownerPhone"), planId: text(form, "planId"),
+      planMode: text(form, "planMode") === "CUSTOM" ? "CUSTOM" : "EXISTING", customPrice: text(form, "customPrice"), customPeriodDays: text(form, "customPeriodDays"), customMaxUsers: text(form, "customMaxUsers"),
       modules: form.getAll("modules").map(String).filter((m) => (MODULE_KEYS as readonly string[]).includes(m)), trialDays: text(form, "trialDays") || undefined, seedSample: form.get("seedSample") === "on",
     });
     revalidatePath(DASH);
@@ -132,9 +133,12 @@ export async function setTenantModulesAction(form: FormData) {
 export async function convertDemoAction(form: FormData) {
   const admin = await requireSuperAdmin(); const t = id(form);
   if (form.get("confirm") !== "on") done(detail(t), "Confirma que entiendes que se borrarán los datos de ejemplo");
-  const r = await guard(detail(t), () => convertDemoToReal({ actorId: admin.id, tenantId: t, planId: text(form, "planId").replace(/[^\w-]/g, "") }));
+  const custom = text(form, "planMode") === "CUSTOM"
+    ? { price: Number(text(form, "customPrice").replace(",", ".")), periodDays: Number(text(form, "customPeriodDays") || "30"), maxUsers: Number(text(form, "customMaxUsers")) }
+    : undefined;
+  const r = await guard(detail(t), () => convertDemoToReal({ actorId: admin.id, tenantId: t, planId: custom ? undefined : text(form, "planId").replace(/[^\w-]/g, ""), custom, purgeSample: form.get("purgeSample") === "on" }));
   revalidatePath(DASH); revalidatePath(detail(t)); revalidatePath("/superadmin/clients");
-  doneOk(detail(t), `Demo convertida en cuenta real (plan ${r.planName}). Se borraron ${r.families} familias de ejemplo, ${r.children} menores, ${r.products} productos y ${r.staff} usuarios de ejemplo${r.deactivatedStaff ? ` (${r.deactivatedStaff} se desactivaron por tener actividad real)` : ""}.`);
+  doneOk(detail(t), `Demo convertida en cuenta real (plan ${r.planName}). Se borraron ${r.families} familias de ejemplo, ${r.children} menores, ${r.products} productos de ejemplo, ${r.sampleDeleted} platos e insumos del catálogo de ejemplo y ${r.staff} usuarios de ejemplo${r.deactivatedStaff ? ` (${r.deactivatedStaff} se desactivaron por tener actividad real)` : ""}.`);
 }
 
 // ---------- Edición de planes y de establecimientos (V2-13) ----------

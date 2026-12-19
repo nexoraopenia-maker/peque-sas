@@ -98,7 +98,7 @@ export const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
   "expenses:record": "EXPENSES", "expenses:manage": "EXPENSES",
   "reports:view": "REPORTS",
   "sunat:issue": "SUNAT", "sunat:manage": "SUNAT",
-  "pos:use": "POS", "pos:manage": "POS", "pos:authorize": "POS", "kitchen:use": "POS", "menu:manage": "POS",
+  "pos:use": "POS", "pos:manage": "POS", "pos:authorize": "POS", "kitchen:use": "KITCHEN", "menu:manage": "MENU",
   "memberships:sell": "MEMBERSHIPS", "memberships:manage": "MEMBERSHIPS",
   "workshops:manage": "WORKSHOPS", "workshops:enroll": "WORKSHOPS", "workshops:run": "WORKSHOPS",
 };

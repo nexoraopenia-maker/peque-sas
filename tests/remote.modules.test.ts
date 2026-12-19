@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/lib/rbac";
 import { BillingError, openCashSession, posSale } from "@/lib/billing/service";
 import { changeTenantPlan } from "@/lib/superadmin/service";
 import { getModuleHistory, setTenantModules } from "@/lib/superadmin/modules";
+import { moduleSet, sortModules } from "@/lib/plans/modules";
 import { PortalError, issueAccessCode } from "@/lib/portal/auth";
 import { generatePortalCode } from "@/lib/portal/identity";
 
@@ -13,8 +14,12 @@ vi.setConfig({ testTimeout: 90_000 });
 const tag = `__mod_${Date.now()}`;
 let planA = "", planBig = "", A = "", B = "", SA = "", SAoff = "", ownA = "";
 const tenants: string[] = [];
-const mods = async (id: string) => ((await db.tenant.findFirstOrThrow({ where: { id } })).modules as string[]);
-const set = (modules: unknown, tenantId = A, actorId = SA) => setTenantModules({ actorId, tenantId, modules });
+// V2-16: Cuentas, Carta y Cocina se heredan de Ludoteca/Cafetería en las listas antiguas y el panel los envía marcados con su padre.
+// Estas pruebas de la Fase 3 se centran en los módulos de siempre: `set` imita al panel y `mods` devuelve los módulos efectivos sin esos tres.
+const SUB = ["ACCOUNTS", "MENU", "KITCHEN"];
+const mods = async (id: string) => sortModules(moduleSet((await db.tenant.findFirstOrThrow({ where: { id } })).modules)).filter((k) => !SUB.includes(k));
+const set = (modules: unknown, tenantId = A, actorId = SA) => setTenantModules({ actorId, tenantId, modules: Array.isArray(modules)
+  ? [...modules, ...(modules.includes("PLAYGROUND") ? ["ACCOUNTS"] : []), ...(modules.includes("POS") ? ["MENU", "KITCHEN"] : [])] : modules });
 
 run("Fase 3: módulos por cliente (base de pruebas)", () => {
   beforeAll(async () => {

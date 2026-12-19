@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
 import { audit, auditChange } from "@/lib/audit";
-import { explainSet, moduleSet, sortModules, type ModuleKey } from "@/lib/plans/modules";
+import { explainSet, moduleSet, sortModules, storedModules, type ModuleKey } from "@/lib/plans/modules";
 import { syncSubscription } from "@/lib/subscriptions/service";
 import { assertSuperAdmin } from "./service";
 import { auditModuleChanges } from "./modules";
@@ -16,6 +16,7 @@ import { diffPlan, type PlanFields } from "./plan-diff";
  * pendientes con el importe anterior se anulan (el ciclo genera el nuevo). Nunca se borran datos históricos.
  */
 const TX = { maxWait: 10_000, timeout: 60_000 } as const;
+// Lo que llega del formulario es una lista EXPLÍCITA (V2-16): se normaliza con storedModules antes de compararla, para que no herede Cuentas/Carta/Cocina
 const fieldsOf = (p: { name: string; priceCents: number; billingPeriodDays: number; maxUsers: number; storageMb: number; botMonthlyReplies: number; modules: unknown }): PlanFields =>
   ({ name: p.name, priceCents: p.priceCents, billingPeriodDays: p.billingPeriodDays, maxUsers: p.maxUsers, storageMb: p.storageMb, botMonthlyReplies: p.botMonthlyReplies, modules: sortModules(moduleSet(p.modules)) });
 
@@ -33,7 +34,7 @@ export async function previewPlanUpdate(actorId: string, planId: string, raw: un
   const p = planSchema.safeParse(raw);
   if (!p.success) throw new BillingError(p.error.issues[0]?.message ?? "Revisa los datos del plan");
   if (p.data.name !== plan.name && (await db.plan.findFirst({ where: { name: p.data.name }, select: { id: true } }))) throw new BillingError("Ya existe un plan con ese nombre");
-  const diff = diffPlan(fieldsOf(plan), fieldsOf({ ...p.data, modules: p.data.modules }));
+  const diff = diffPlan(fieldsOf(plan), fieldsOf({ ...p.data, modules: storedModules(p.data.modules as ModuleKey[]) }));
   const { tenants, over } = await usersOver(db, planId, p.data.maxUsers);
   return { planName: plan.name, isDemo: plan.isDemo, fields: diff.fields, modulesAdded: diff.modulesAdded, modulesRemoved: diff.modulesRemoved, priceChanged: diff.priceChanged, empty: diff.empty,
     tenants: tenants.map((t) => ({ id: t.id, name: t.name, active: t.active })), blocked: over.map((t) => `${t.name} tiene ${t.active} usuarios activos (el plan quedaría en ${p.data.maxUsers})`) };
@@ -51,14 +52,14 @@ export async function updatePlan(actorId: string, planId: string, raw: unknown, 
     if (p.data.name !== plan.name && (await tx.plan.findFirst({ where: { name: p.data.name }, select: { id: true } }))) throw new BillingError("Ya existe un plan con ese nombre");
     const { tenants, over } = await usersOver(tx, planId, p.data.maxUsers);
     if (over.length) throw new BillingError(`No se puede bajar el máximo de usuarios: ${over.map((t) => `${t.name} tiene ${t.active} activos`).join("; ")}. Desactiva usuarios o cámbialos de plan antes`);
-    const diff = diffPlan(fieldsOf(plan), fieldsOf({ ...p.data, modules: p.data.modules }));
+    const diff = diffPlan(fieldsOf(plan), fieldsOf({ ...p.data, modules: storedModules(p.data.modules as ModuleKey[]) }));
     if (diff.empty) return { changed: false, tenants: 0, diff: null };
-    const updated = await tx.plan.update({ where: { id: planId }, data: { ...p.data, modules: p.data.modules, whatsappEnabled: p.data.modules.includes("WHATSAPP") } });
+    const updated = await tx.plan.update({ where: { id: planId }, data: { ...p.data, modules: storedModules(p.data.modules as ModuleKey[]), whatsappEnabled: p.data.modules.includes("WHATSAPP") } });
     // los establecimientos del plan reciben sus módulos (como al cambiar de plan) y su suscripción se ajusta al precio nuevo
     for (const t of await tx.tenant.findMany({ where: { planId }, select: { id: true, modules: true } })) {
       if (diff.modulesAdded.length || diff.modulesRemoved.length) {
-        await tx.tenant.updateMany({ where: { id: t.id }, data: { modules: p.data.modules as never } });
-        await auditModuleChanges(tx, { tenantId: t.id, actorId, before: moduleSet(t.modules), after: moduleSet(p.data.modules), source: "plan" });
+        await tx.tenant.updateMany({ where: { id: t.id }, data: { modules: storedModules(p.data.modules as ModuleKey[]) as never } });
+        await auditModuleChanges(tx, { tenantId: t.id, actorId, before: moduleSet(t.modules), after: new Set(p.data.modules as ModuleKey[]), source: "plan" });
       }
       if (diff.priceChanged) {
         await tx.saasInvoice.updateMany({ where: { tenantId: t.id, planId, status: "PENDING", amountCents: { not: updated.priceCents } }, data: { status: "VOID" } });
@@ -93,7 +94,7 @@ export async function createPlanFromTenant(actorId: string, tenantId: string, ra
   const modules = sortModules(moduleSet(t.modules));
   const errs = explainSet(modules);
   if (errs.length) throw new BillingError(`Los módulos actuales de la demo son inconsistentes: ${errs.join(" ")}`);
-  const plan = await retryBusy(() => db.plan.create({ data: { name: p.data.name, priceCents: Math.round(p.data.price * 100), billingPeriodDays: p.data.billingPeriodDays, modules, maxUsers: t.plan.maxUsers, storageMb: t.plan.storageMb, botMonthlyReplies: t.plan.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: modules.includes("AUTOMATIONS"), reportsEnabled: modules.includes("REPORTS"), isDemo: false } }));
+  const plan = await retryBusy(() => db.plan.create({ data: { name: p.data.name, priceCents: Math.round(p.data.price * 100), billingPeriodDays: p.data.billingPeriodDays, modules: storedModules(modules), maxUsers: t.plan.maxUsers, storageMb: t.plan.storageMb, botMonthlyReplies: t.plan.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: modules.includes("AUTOMATIONS"), reportsEnabled: modules.includes("REPORTS"), isDemo: false } }));
   await audit({ tenantId: null, actorId, action: "superadmin.plan.create", entity: "Plan", entityId: plan.id, metadata: { name: plan.name, fromTenant: tenantId } });
   return plan.id;
 }

@@ -39,7 +39,7 @@ function lineFromForm(f: FormData, modules: unknown, back: string, allowIncluded
 
 // ---------- Cuentas de apoderado o grupo ----------
 export async function openAccountAction(form: FormData) {
-  await requireModule("PLAYGROUND");
+  await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("cash:use");
   const kind = text(form, "kind") === "GROUP" ? "GROUP" : "GUARDIAN";
   // El apoderado se identifica por DNI o teléfono (como en cupones y puntos): el id nunca viene del navegador
@@ -58,7 +58,7 @@ export async function openAccountAction(form: FormData) {
 }
 
 export async function addAccountLineAction(form: FormData) {
-  await requireModule("PLAYGROUND");
+  await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("playground:use");
   const input = lineFromForm(form, user.tenant?.modules, ACCOUNTS, false);
   const r = await run(ACCOUNTS, () => addStandaloneLine({ tenantId, userId: user.id, accountId: id(form, "accountId"), input }));
@@ -68,7 +68,7 @@ export async function addAccountLineAction(form: FormData) {
 }
 
 export async function settleAccountAction(form: FormData) {
-  await requireModule("PLAYGROUND");
+  await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("cash:use");
   const pay = parsePayment(form);
   if ("error" in pay) done(ACCOUNTS, pay.error);
@@ -82,7 +82,7 @@ export async function settleAccountAction(form: FormData) {
 }
 
 export async function closeEmptyAccountAction(form: FormData) {
-  await requireModule("PLAYGROUND");
+  await requireModule("ACCOUNTS");
   const { user, tenantId } = await requirePermission("cash:use");
   const accountId = id(form, "accountId");
   await run(ACCOUNTS, () => closeEmptyAccount({ tenantId, userId: user.id, accountId }));

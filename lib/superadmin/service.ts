@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { limaDate } from "@/lib/utils/date";
 import { checkExpiry, endOfLimaDay, planSchema } from "./pure";
 import { syncSubscription } from "@/lib/subscriptions/service";
-import { explainSet, moduleSet } from "@/lib/plans/modules";
+import { explainSet, moduleSet, storedModules, type ModuleKey } from "@/lib/plans/modules";
 import { auditModuleChanges } from "./modules";
 import { GRACE_DAYS, addDays } from "@/lib/subscriptions/pure";
 
@@ -65,6 +65,8 @@ export type GlobalMetrics = {
   billing: { mrrCents: number; activeSubscriptions: number; pastDue: number; reportedPayments: number; pendingInvoicesCents: number };
 };
 
+/** Cuenta REAL: ni en estado demo ni con plan de demo. */
+const REAL = { status: { not: "DEMO" as const }, plan: { isDemo: false } };
 export async function getMetrics(actorId: string, now = new Date()): Promise<GlobalMetrics> {
   await assertSuperAdmin(actorId);
   const month = limaDate(now).slice(0, 7), from = monthStart(month);
@@ -74,9 +76,10 @@ export async function getMetrics(actorId: string, now = new Date()): Promise<Glo
     db.botUsage.aggregate({ where: { month }, _sum: { inputTokens: true, outputTokens: true } }),
     db.botUsage.aggregate({ _sum: { inputTokens: true, outputTokens: true } }),
     db.botUsage.count({ where: { month } }),
-    db.sale.count({ where: { createdAt: { gte: from } } }), db.sale.count(),
-    db.sunatDocument.count({ where: { createdAt: { gte: from } } }), db.sunatDocument.count(),
-    db.sunatDocument.count({ where: { status: "ACCEPTED" } }), db.sunatDocument.count({ where: { status: { in: ["PENDING", "FAILED"] } } }),
+    // V2-16: ventas y comprobantes SOLO de cuentas reales (las demos tienen datos ficticios y no deben inflar las cifras)
+    db.sale.count({ where: { createdAt: { gte: from }, tenant: REAL } }), db.sale.count({ where: { tenant: REAL } }),
+    db.sunatDocument.count({ where: { createdAt: { gte: from }, tenant: REAL } }), db.sunatDocument.count({ where: { tenant: REAL } }),
+    db.sunatDocument.count({ where: { status: "ACCEPTED", tenant: REAL } }), db.sunatDocument.count({ where: { status: { in: ["PENDING", "FAILED"] }, tenant: REAL } }),
     db.$queryRaw<{ tenantId: string; bytes: bigint | number }[]>`SELECT "tenantId", COALESCE(SUM(COALESCE(LENGTH("pdf"),0) + COALESCE(LENGTH("xml"),0)),0) AS bytes FROM "SunatDocument" GROUP BY "tenantId"`,
     db.tenant.findMany({ select: { id: true, plan: { select: { storageMb: true } } } }),
     db.subscription.findMany({ where: { status: { not: "CANCELED" } }, select: { status: true, planId: true } }),
@@ -162,7 +165,7 @@ export async function changeTenantPlan(i: { actorId: string; tenantId: string; p
     if (planErr.length) throw new BillingError(`El plan tiene módulos inconsistentes: ${planErr.join(" ")}`);
     const active = await tx.user.count({ where: { tenantId: t.id, isActive: true } });
     if (active > plan.maxUsers) throw new BillingError(`El plan admite ${plan.maxUsers} usuarios y el establecimiento tiene ${active} activos: desactiva usuarios antes de bajar de plan`);
-    const data: Record<string, unknown> = { planId: plan.id, modules: plan.modules as never };
+    const data: Record<string, unknown> = { planId: plan.id, modules: storedModules(moduleSet(plan.modules)) as never };
     if (t.status !== "SUSPENDED") {
       if (plan.isDemo) { data.status = "DEMO"; data.demoExpiresAt = t.demoExpiresAt ?? endOfLimaDay(limaDate(new Date(now.getTime() + 14 * 86_400_000))); }
       else { data.status = "ACTIVE"; data.demoExpiresAt = null; }
@@ -202,7 +205,7 @@ export async function createPlan(i: { actorId: string; raw: unknown }) {
   const p = planSchema.safeParse(i.raw);
   if (!p.success) throw new BillingError(p.error.issues[0]?.message ?? "Revisa los datos del plan");
   if (await db.plan.findFirst({ where: { name: p.data.name } })) throw new BillingError("Ya existe un plan con ese nombre");
-  const plan = await retryBusy(() => db.plan.create({ data: { ...p.data, modules: p.data.modules, whatsappEnabled: p.data.modules.includes("WHATSAPP") } }));
+  const plan = await retryBusy(() => db.plan.create({ data: { ...p.data, modules: storedModules(p.data.modules as ModuleKey[]), whatsappEnabled: p.data.modules.includes("WHATSAPP") } }));
   await audit({ tenantId: null, actorId: i.actorId, action: "superadmin.plan.create", entity: "Plan", entityId: plan.id, metadata: { name: plan.name } });
   return plan.id;
 }

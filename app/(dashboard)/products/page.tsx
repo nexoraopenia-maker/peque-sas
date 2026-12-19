@@ -7,6 +7,10 @@ import { formatMilliAsSoles } from "@/lib/inventory/pricing";
 import { getStorage, STORAGE_HINT } from "@/lib/storage";
 import { createCategoryAction, createProductAction, removeProductImageAction, setCategoryActiveAction, updateProductAction, uploadProductImageAction } from "@/actions/inventory";
 import { InventoryNav } from "@/components/inventory/inventory-nav";
+import { DeleteProductButton, PurgeSampleCatalog } from "@/components/inventory/delete-product";
+import { deletionBlockers, previewSampleCatalog } from "@/lib/inventory/delete";
+import { BLOCKER_LABEL } from "@/lib/inventory/delete-pure";
+import { db } from "@/lib/db";
 import { ProductFields } from "@/components/inventory/product-fields";
 import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +25,8 @@ const dateLabel = (d: Date) => new Intl.DateTimeFormat("es-PE", { day: "2-digit"
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; q?: string; kind?: string; cat?: string; state?: string; all?: string }> }) {
   await requireModule("INVENTORY");
-  const { tenantId } = await requirePermission("inventory:manage");
+  const { user, tenantId } = await requirePermission("inventory:manage");
+  const canDelete = user.role === "OWNER" || user.role === "ADMIN";     // borrar de verdad: propietario o administración (el servidor lo vuelve a exigir)
   const { e, ok, q = "", kind = "", cat = "", state = "", all } = await searchParams;
   const [{ ready, rows: every }, categories] = await Promise.all([loadCatalog(tenantId, { includeInactive: all === "1" }), listCategories(tenantId, true)]);
   const nq = q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -30,6 +35,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const storage = getStorage();
   const history = new Map(await Promise.all(rows.slice(0, 60).map(async (r) => [r.id, await priceHistory(tenantId, r.id, 5)] as const)));
   const activeCats = categories.filter((c) => c.isActive);
+  // V2-16: qué filas se pueden borrar (sin historia) y cuánto catálogo de ejemplo queda
+  const blockers = ready && canDelete ? await deletionBlockers(db, tenantId, rows.slice(0, 200).map((r) => r.id), { together: false }) : new Map<string, string[]>();
+  const sample = ready && canDelete ? await previewSampleCatalog(tenantId) : null;
 
   return (
     <div className="space-y-6">
@@ -49,6 +57,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
+      {sample && sample.deletable.length > 0 && <PurgeSampleCatalog deletable={sample.deletable.map((p) => p.name)} kept={sample.kept.map((k) => ({ name: k.name, reason: k.reasons.map((b) => BLOCKER_LABEL[b]).join(", ") }))} />}
+
       {ready && (
         <details className="rounded-lg border border-border p-4" data-testid="new-product">
           <summary className="cursor-pointer font-semibold">Nuevo producto o insumo</summary>
@@ -67,7 +77,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground"><tr><th className="p-2">Producto</th><th>Tipo</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Margen</th><th>Stock</th><th>Disponibilidad</th></tr></thead>
+          <thead className="text-left text-muted-foreground"><tr><th className="p-2">Producto</th><th>Tipo</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Margen</th><th>Stock</th><th>Disponibilidad</th>{canDelete && <th className="relative"><span className="sr-only">Acciones</span></th>}</tr></thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className={`border-t border-border ${p.isActive ? "" : "opacity-60"}`} data-testid="product-row">
@@ -79,9 +89,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <td>{p.margin ? `${formatSoles(p.margin.marginCents)}${p.margin.marginPercent !== null ? ` · ${p.margin.marginPercent} %` : ""}` : "—"}</td>
                 <td className={p.low && p.stockMode === "OWN" ? "font-bold text-warning-fg" : ""}>{p.stockMode === "RECIPE" ? <>{p.makeable ?? 0} <span className="font-normal text-muted-foreground">preparables</span></> : <>{p.stock} {p.unit}{p.low && " ⚠"}</>}</td>
                 <td><Badge tone={TONE[p.effective.state]}>{AVAILABILITY_LABEL[p.effective.state]}{p.effective.auto ? " (auto)" : ""}</Badge>{p.availabilityUntil && p.effective.state !== "AVAILABLE" && <span className="block text-xs text-muted-foreground">hasta {dateLabel(p.availabilityUntil)}</span>}</td>
+                {canDelete && <td className="text-right">{(blockers.get(p.id) ?? []).length === 0
+                  ? <DeleteProductButton id={p.id} name={p.name} />
+                  : <span className="block max-w-44 text-xs text-muted-foreground" data-testid="product-delete-blocked" title={(blockers.get(p.id) ?? []).map((b) => BLOCKER_LABEL[b as keyof typeof BLOCKER_LABEL]).join(", ")}>Con historia: {p.isActive ? "desactívalo para ocultarlo" : "desactivado"}</span>}</td>}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">Ningún producto coincide.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={canDelete ? 9 : 8} className="p-4 text-center text-muted-foreground">Ningún producto coincide.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -185,7 +185,7 @@ test("(c) convertir una demo en cuenta real: confirmación con cifras, borra sol
   await page.getByRole("dialog").getByRole("checkbox", { name: /Entiendo que se borrarán/ }).check();
   await page.getByRole("dialog").getByRole("button", { name: "Convertir en cuenta real" }).click();
   await expect(page.getByText(/Demo convertida en cuenta real/)).toBeVisible();
-  await expect(page.getByText(/Se borraron 8 familias de ejemplo, 8 menores, 8 productos y 3 usuarios de ejemplo/)).toBeVisible();
+  await expect(page.getByText(/Se borraron 8 familias de ejemplo, 8 menores, 8 productos de ejemplo, 0 platos e insumos del catálogo de ejemplo y 3 usuarios de ejemplo/)).toBeVisible();
 
   // Después: cuenta real, sin datos ficticios y con la configuración y los módulos intactos
   await expect(page.getByText(/Estado:\s*Activo/)).toBeVisible();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MODULE_KEYS } from "@/lib/plans/modules";
+import { MODULE_KEYS, EXPLICIT_MODULES } from "@/lib/plans/modules";
 import { NAV_ITEMS, activeHref, allowedItems, bottomLinks, buildSections } from "@/lib/nav";
 import { birthParts, dashboardPlan, limaDayBounds, upcomingBirthdays, whenLabel } from "@/lib/dashboard/pure";
 
@@ -28,12 +28,14 @@ describe("navegación agrupada", () => {
     const t = labels(buildSections({ role: "TEACHER", modules: ALLM, features: ALL }));
     expect(t).not.toContain("Caja"); expect(t).toContain("Pizarra"); expect(t).not.toContain("Trabajadores");
   });
-  it("«Cuentas» (/playground/accounts) cuelga de Ludoteca: exige módulo Ludoteca y permiso de cobro, igual que la página", () => {
+  it("«Cuentas» (/playground/accounts) es su propio módulo (V2-16, requiere Ludoteca) y exige permiso de cobro, igual que la página", () => {
     const o = buildSections({ role: "OWNER", modules: ALLM, features: ALL });
     const ops = labels(o.filter((x) => x.key === "operacion"));
     expect(ops).toContain("Cuentas");
     expect(ops.indexOf("Cuentas")).toBe(ops.indexOf("Ludoteca") + 1);
-    expect(labels(buildSections({ role: "OWNER", modules: ALLM.filter((m) => m !== "PLAYGROUND"), features: ALL }))).not.toContain("Cuentas");
+    expect(labels(buildSections({ role: "OWNER", modules: ALLM.filter((m) => m !== "PLAYGROUND" && m !== "ACCOUNTS"), features: ALL }))).not.toContain("Cuentas");
+    expect(labels(buildSections({ role: "OWNER", modules: [...ALLM.filter((m) => m !== "ACCOUNTS"), EXPLICIT_MODULES] as never, features: ALL }))).not.toContain("Cuentas");     // Ludoteca sin Cuentas
+    expect(labels(buildSections({ role: "OWNER", modules: [...ALLM.filter((m) => m !== "ACCOUNTS"), EXPLICIT_MODULES] as never, features: ALL }))).toContain("Ludoteca");
     expect(labels(buildSections({ role: "TEACHER", modules: ALLM, features: ALL }))).not.toContain("Cuentas");
     expect(labels(buildSections({ role: "RECEPTION", modules: ALLM, features: ALL }))).toContain("Cuentas");
     expect(activeHref("/playground/accounts", NAV_ITEMS)).toBe("/playground/accounts");

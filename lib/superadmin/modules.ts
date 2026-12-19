@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { BillingError, retryBusy, type Tx } from "@/lib/billing/service";
-import { isModuleKey, moduleSet, sortModules, diffModules, explainChange, moduleLabel, type ModuleKey } from "@/lib/plans/modules";
+import { isModuleKey, moduleSet, storedModules, diffModules, explainChange, moduleLabel, type ModuleKey } from "@/lib/plans/modules";
 import { matchTemplate } from "@/lib/plans/templates";
 import { assertSuperAdmin } from "./service";
 
@@ -40,7 +40,7 @@ export async function setTenantModules(i: { actorId: string; tenantId: string; m
     if (errors.length) throw new BillingError(errors.join(" "));
     const diff = diffModules(before, after);
     if (diff.enabled.length === 0 && diff.disabled.length === 0) throw new BillingError("No hay cambios que guardar");
-    await tx.tenant.updateMany({ where: { id: t.id }, data: { modules: sortModules(after) as never } });
+    await tx.tenant.updateMany({ where: { id: t.id }, data: { modules: storedModules(after) as never } });
     await auditModuleChanges(tx, { tenantId: t.id, actorId: i.actorId, before, after, source: i.source ?? "panel" });
     return diff;
   }, TX));

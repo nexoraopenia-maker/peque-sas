@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { moduleSet } from "@/lib/plans/modules";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { ForbiddenError } from "@/lib/rbac";
@@ -44,7 +45,7 @@ run("P0.2: alta de clientes reales e invitaciones (Turso remoto)", () => {
     const r = await make({ ruc, legalName: "Peques SAC", address: "Av. Siempre Viva 123", phone: "012345678", trialDays: 10 });
     const t = await db.tenant.findFirstOrThrow({ where: { id: r.tenantId } });
     expect(t).toMatchObject({ status: "ACTIVE", ruc, legalName: "Peques SAC", planId: planPaid }); expect(t.demoExpiresAt).toBeNull();
-    expect(t.modules).toEqual(["PLAYGROUND", "DAYCARE"]); // vacío = todos los del plan
+    expect([...moduleSet(t.modules)].sort()).toEqual(["ACCOUNTS", "DAYCARE", "PLAYGROUND"]); // vacío = todos los del plan (Cuentas se hereda de Ludoteca, V2-16)
     const owner = await db.user.findFirstOrThrow({ where: { tenantId: r.tenantId } });
     expect(owner).toMatchObject({ role: "OWNER", mustChangePassword: true, isActive: true });
     const sub = await db.subscription.findFirstOrThrow({ where: { tenantId: r.tenantId } });
