@@ -136,7 +136,7 @@ test("Establecimiento SOLO con ludoteca (sin Cafetería ni Cocina): Cuentas y Ca
     { sql: `INSERT INTO "PlaygroundRate" ("id","tenantId","name","minutes","priceCents","extraMinuteCents") VALUES (?,?,?,?,?,?)`, args: [rate, tenantId, "Hora solo ludoteca", 60, 2000, 50] },
     { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [child, tenantId, "Niño Solo Ludoteca E2E", at] },
     { sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,?,'OPEN',?,60,2000,50,(SELECT "id" FROM "User" WHERE "email" = ?))`, args: [randomUUID(), tenantId, child, rate, "SL1", at, S().lud.email] },
-    { sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") VALUES (?,?,0,(SELECT "id" FROM "User" WHERE "email" = ?))`, args: [randomUUID(), tenantId, S().lud.email] },
+    { sql: `INSERT INTO "CashRegisterSession" ("id","tenantId","openingBalanceCents","openedById") SELECT ?,?,0,(SELECT "id" FROM "User" WHERE "email" = ?) WHERE NOT EXISTS (SELECT 1 FROM "CashRegisterSession" WHERE "tenantId" = ? AND "status" = 'OPEN')`, args: [randomUUID(), tenantId, S().lud.email, tenantId] },   // en la suite completa otro spec ya pudo abrirlo
   ], "write");
   c.close();
   await login(page, S().lud);
