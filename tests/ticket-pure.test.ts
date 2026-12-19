@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_OVERAGE_RULE } from "@/lib/playground/overage";
-import { PAPER_COLS, buildTerms, formatTicketTime, parseTerms, parseTicketCode, qrPayload, ticketCode, ticketLines, type TicketView } from "@/lib/playground/ticket-pure";
+import { MAX_TICKET_NOTE, PAPER_COLS, buildTerms, formatTicketTime, normalizeTicketNote, parseTerms, parseTicketCode, qrPayload, ticketCode, ticketLines, type TicketView } from "@/lib/playground/ticket-pure";
 import { qrMatrix, qrSvgPath } from "@/lib/playground/qr";
 import { renderTicketPdf } from "@/lib/playground/ticket-pdf";
 
@@ -80,5 +80,31 @@ describe("QR y PDF", () => {
   it("sin QR el PDF no dibuja rectángulos", () => {
     const pdf = renderTicketPdf({ title: "t", lines: ticketLines(view({ showQr: false }), 42), paperMm: 80, qr: null }).toString("latin1");
     expect(pdf).not.toContain(" re f");
+  });
+});
+
+describe("V2-16: tolerancia visible y nota por ticket", () => {
+  it("el ticket muestra SIEMPRE la tolerancia, aunque se oculten las condiciones, y la hora prevista de salida", () => {
+    const txt = ticketLines(view({ showTerms: false }), 42).map((l) => l.text).join("\n");
+    expect(txt).toContain("Toler.:  5 min sin costo");
+    expect(txt).toMatch(/Salida:\s+17\/12\/2026 15:35/);                       // ingreso 14:35 (Lima) + 60 min
+    expect(txt).toMatch(/Ingreso:\s+17\/12\/2026 14:35/);
+    expect(txt).not.toContain("CONDICIONES");
+    const sin = ticketLines(view({ terms: buildTerms({ rateName: "x", contractedMinutes: 60, basePriceCents: 2000, extraMinuteCents: 100, graceMinutes: 0, overage: DEFAULT_OVERAGE_RULE }) }), 42).map((l) => l.text).join("\n");
+    expect(sin).toContain("sin tolerancia");
+  });
+  it("la nota del ticket: se normaliza, tiene tope y vacía vuelve a la nota por defecto", () => {
+    expect(normalizeTicketNote("  Cuidado   con el   piso  ")).toEqual({ ok: true, note: "Cuidado con el piso" });
+    expect(normalizeTicketNote("")).toEqual({ ok: true, note: null });
+    expect(normalizeTicketNote("   ")).toEqual({ ok: true, note: null });
+    expect(normalizeTicketNote(null)).toEqual({ ok: true, note: null });
+    expect(normalizeTicketNote("x".repeat(MAX_TICKET_NOTE))).toMatchObject({ ok: true });
+    expect(normalizeTicketNote("x".repeat(MAX_TICKET_NOTE + 1))).toMatchObject({ ok: false });
+    expect(normalizeTicketNote("a\u0000b\u0007c")).toEqual({ ok: true, note: "a b c" });          // sin caracteres de control
+  });
+  it("la nota propia se imprime al pie sin alterar las condiciones congeladas", () => {
+    const txt = ticketLines(view({ footerMessage: "Traer calcetines antideslizantes" }), 42).map((l) => l.text).join("\n");
+    expect(txt).toContain("Traer calcetines");
+    expect(txt).toContain("Tolerancia: 5 min sin costo");
   });
 });

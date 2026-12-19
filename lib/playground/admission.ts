@@ -4,6 +4,8 @@ import { transact } from "@/lib/billing/service";
 import { getCapacityConfig } from "./config";
 import { ageMonths, effectiveCapacity, evaluateAdmission, isOpen, limaMoment, type Issue } from "./capacity-pure";
 import { issueTicketTx } from "./tickets";
+import { tableExists } from "@/lib/db/schema";
+import { sessionAccountTx } from "@/lib/accounts/tx";
 
 export class AdmissionStop extends Error { constructor(public issue: Issue) { super(issue.message); } }
 
@@ -70,6 +72,8 @@ export async function admitWithCapacity(i: AdmissionInput): Promise<AdmissionRes
         if (z !== 1) throw new AdmissionStop({ kind: "ZONE_FULL", message: `Zona «${zone.name}» completa (${zoneOcc} de ${zoneCap})`, occupancy: zoneOcc, capacity: zoneCap, zoneId: zone.id });
       }
       const ticketNumber = await issueTicketTx(tx, { tenantId: i.tenantId, userId: i.userId, sessionId: id, rateName: i.rate.name, contractedMinutes: i.rate.minutes, basePriceCents: i.rate.priceCents, extraMinuteCents: i.rate.extraMinuteCents });
+      // V2-16: la cuenta de consumo del niño se abre sola al ingresar (a lo sumo una por sesión: índice único); así recepción y cafetería cargan de inmediato y Caja la ve
+      if (await tableExists("Account", tx as never)) await sessionAccountTx(tx, i.tenantId, i.userId, id);
       const exceptions = [...adm.blocking.map((x) => ({ x, why: reason })), ...adm.warnings.map((x) => ({ x, why: "Ingreso permitido con advertencia (el límite está en modo de aviso)" }))];
       for (const { x, why } of exceptions) {
         await tx.playCapacityException.create({ data: { tenantId: i.tenantId, childId: i.childId, sessionId: id, zoneId: x.zoneId, kind: x.kind, reason: why, occupancy: x.occupancy, capacity: x.capacity, authorizedById: i.userId } });

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { saveTimeSettings } from "@/lib/playground/settings";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
 import { BillingError, checkoutPlayground, openCashSession, quotePlayground } from "@/lib/billing/service";
@@ -100,6 +101,8 @@ run("Fase 2b: búsqueda de familias y ampliación de tiempo", () => {
 
   describe("extender tiempo", () => {
     it("recalcula el cobro: sin ampliar habría exceso; ampliando, el total es el de las dos tarifas", async () => {
+      // V2-16: la tolerancia por defecto es de 5 min; esta prueba verifica el cálculo SIN tolerancia, así que la fija en 0
+      await saveTimeSettings(A, uA, { warningMinutes: 5, graceMinutes: 0 }, true);
       const c = await mkChild(A, "ext1");
       const id = await openSession(A, uA, c.id, rate30, 30, 1000, "E1", 44.5); // 14,5 min de exceso: cada minuto iniciado se cobra → 15
       expect((await quotePlayground(A, id)).totalCents).toBe(1000 + 15 * 40); // 15 min excedidos

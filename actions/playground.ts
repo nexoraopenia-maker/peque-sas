@@ -17,7 +17,9 @@ import { saveDetail } from "@/lib/incidents/service";
 import { notifyIncidentAlert } from "@/lib/automations/alerts";
 import { audit } from "@/lib/audit";
 import { notifyEntryExit } from "@/lib/automations/events";
-import { BillingError, addConsumption, checkoutPlayground } from "@/lib/billing/service";
+import { BillingError, addConsumption, checkoutPlayground, transact } from "@/lib/billing/service";
+import { accountsReady } from "@/lib/accounts/service";
+import { sessionAccountTx } from "@/lib/accounts/tx";
 import { voucherFromForm, toSale } from "@/lib/sunat/form";
 import { issueAfterSale } from "@/lib/sunat/service";
 import { parsePayment, promoFromForm } from "@/lib/billing/form";
@@ -85,6 +87,7 @@ export async function checkInAction(_p: CheckInState, form: FormData): Promise<C
       });
       if (!legacy) return { error: "Aforo completo" };
       id = legacy;
+      if (await accountsReady()) await transact((tx) => sessionAccountTx(tx, tenantId, user.id, legacy));   // la cuenta de consumo del niño se abre sola (idempotente)
     }
     await audit({ tenantId, actorId: user.id, action: "playground.checkin", entity: "PlaygroundSession", entityId: id });
     after(() => notifyEntryExit({ tenantId, childId, kind: "ENTRY", source: "PLAYGROUND", refId: id }));   // aviso al apoderado, fuera de la respuesta

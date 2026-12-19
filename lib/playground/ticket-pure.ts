@@ -11,6 +11,15 @@ export type TicketTerms = {
   v: 1; rateName: string; contractedMinutes: number; basePriceCents: number; extraMinuteCents: number; graceMinutes: number; overage: OverageRule; conditions: string[];
 };
 
+export const MAX_TICKET_NOTE = 240;
+/** Nota de un ticket (se guarda en `PlaygroundSession.notes`: el ticket y sus condiciones son inmutables por un disparador de la 0026, la nota no): texto de una línea o varias, hasta 240 caracteres. Vacío = volver a la nota por defecto de la configuración (devuelve null). */
+export function normalizeTicketNote(raw: unknown): { ok: true; note: string | null } | { ok: false; error: string } {
+  const t = String(raw ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim();
+  if (t.length === 0) return { ok: true, note: null };
+  if (t.length > MAX_TICKET_NOTE) return { ok: false, error: `La nota admite hasta ${MAX_TICKET_NOTE} caracteres` };
+  return { ok: true, note: t };
+}
+
 export function buildTerms(i: { rateName: string; contractedMinutes: number; basePriceCents: number; extraMinuteCents: number; graceMinutes: number; overage: OverageRule }): TicketTerms {
   return { v: 1, ...i, conditions: describeOverage(i.overage, i.extraMinuteCents, i.graceMinutes) };
 }
@@ -52,6 +61,8 @@ export function ticketLines(v: TicketView, cols: number): TicketLine[] {
   field("Ingreso:", formatTicketTime(v.checkInAt));
   field("Salida:", formatTicketTime(new Date(v.checkInAt.getTime() + v.contractedMinutes * 60_000)));
   field("Tiempo:", `${v.contractedMinutes} min`);
+  // La tolerancia va SIEMPRE a la vista (no solo en las condiciones): es lo primero que pregunta el apoderado en la salida
+  field("Toler.:", v.terms.graceMinutes > 0 ? `${v.terms.graceMinutes} min sin costo` : "sin tolerancia");
   field("Tarifa:", `${v.terms.rateName} · ${soles(v.terms.basePriceCents)}`);
   if (v.showTerms) {
     out.push({ text: rule }, { text: "CONDICIONES", bold: true });

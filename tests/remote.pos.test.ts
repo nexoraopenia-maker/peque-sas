@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { saveTimeSettings } from "@/lib/playground/settings";
 import { expectDbRejection } from "./support/db-errors";
 import { db } from "@/lib/db";
 import { insertSessionIfCapacity } from "@/lib/playground/checkin";
@@ -97,6 +98,8 @@ run("V2-3: POS, caja por áreas, comandas, cocina y mesas (base de pruebas)", ()
   }, 120000);
 
   it("el cobro de ludoteca con consumo se reparte entre Ludoteca y Cafetería; el total de áreas es el total cobrado", async () => {
+    // V2-16: la tolerancia por defecto es de 5 min; esta prueba verifica el cálculo SIN tolerancia, así que la fija en 0
+    await saveTimeSettings(A, uA, { warningMinutes: 5, graceMinutes: 0 }, true);
     const snack = await mk(A, "Jugo", { stock: 20, price: 700 });
     const sid = await mkSession(A, uA, 74.5);                                             // 14,5 min excedidos → se cobran 15
     await addConsumption({ tenantId: A, userId: uA, sessionId: sid, productId: snack.id, quantity: 2 });

@@ -7,7 +7,7 @@ import { done, doneOk } from "@/lib/utils/flow";
 import { parseOverageRule } from "@/lib/playground/overage";
 import { parseCapacitySettings, parseRule, parseZone, toMinute, type OpeningHours } from "@/lib/playground/capacity-pure";
 import { ludotecaV2Ready, saveCapacitySettings, saveOverageRule, saveTicketSettings } from "@/lib/playground/config";
-import { ensureTicket, sendTicketWhatsApp } from "@/lib/playground/tickets";
+import { ensureTicket, sendTicketWhatsApp, updateTicketNote } from "@/lib/playground/tickets";
 import { registerPrintCount } from "@/lib/playground/tickets-print";
 
 const SETTINGS = "/playground/settings";
@@ -163,6 +163,18 @@ export async function registerPrintAction(sessionId: string): Promise<{ reprint:
   await requireModule("PLAYGROUND");
   const { user, tenantId } = await requirePermission("playground:use");
   try { return { reprint: await registerPrintCount(tenantId, user.id, String(sessionId)) }; } catch { return { error: "No se pudo registrar la impresión" }; }
+}
+
+/** Cambia la nota de un ticket (vacío = volver a la nota por defecto de la configuración). Solo cambia ese texto; queda auditado. */
+export async function saveTicketNoteAction(form: FormData) {
+  await requireModule("PLAYGROUND");
+  const { user, tenantId } = await requirePermission("playground:use");
+  const sessionId = String(form.get("sessionId") ?? "");
+  const r = await updateTicketNote(tenantId, sessionId, form.get("note"));
+  if (!r.ok) done(ticketPage(sessionId), r.error);
+  await audit({ tenantId, actorId: user.id, action: "playground.ticket.note", entity: "PlaygroundSession", entityId: sessionId, metadata: { custom: r.note !== null } });
+  revalidatePath(ticketPage(sessionId));
+  doneOk(ticketPage(sessionId), r.note === null ? "El ticket vuelve a usar la nota por defecto" : "Nota del ticket guardada");
 }
 
 export async function sendTicketAction(form: FormData) {
