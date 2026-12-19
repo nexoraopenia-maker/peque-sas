@@ -78,4 +78,4 @@ const byKey = new Map(FOOD_PRESETS.map((p) => [p.key, p]));
 export const presetOf = (key: string | null | undefined): FoodPreset | null => (key ? (byKey.get(key) ?? null) : null);
 export const presetsFor = (t: Template) => FOOD_PRESETS.filter((p) => p.template === t);
 /** Imagen de una opción (solo hamburguesa y pizza usan imágenes; helado y waffle se dibujan). */
-export const thumbnailOf = (presetKey: string | null): string | null => { const p = presetOf(presetKey); return p && (p.template === "BURGER" || p.template === "PIZZA") ? `/food/layers/${p.shape === "bun" ? `${p.key}-top` : p.key}.webp` : null; };
+export const thumbnailOf = (presetKey: string | null): string | null => { const p = presetOf(presetKey); return p && (p.template === "BURGER" || p.template === "PIZZA") && p.shape !== "size" ? `/food/layers/${p.shape === "bun" ? `${p.key}-top` : p.key}.webp` : null; };

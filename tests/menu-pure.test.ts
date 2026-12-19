@@ -129,6 +129,9 @@ describe("dibujos disponibles", () => {
     expect(presetsFor("ICE_CREAM").length).toBeGreaterThan(10); expect(presetsFor("WAFFLE").length).toBeGreaterThan(8);
     expect(presetOf("beef")?.label).toBe("Carne de res"); expect(presetOf("nada")).toBeNull();
     expect(thumbnailOf("bun-brioche")).toBe("/food/layers/bun-brioche-top.webp"); expect(thumbnailOf("ic-vanilla")).toBeNull(); expect(thumbnailOf(null)).toBeNull();
+    // toda miniatura que se pide existe en public/ (regresión: los tamaños de pizza pedían pz-size-*.webp, que no existe → 404 en la carta)
+    expect(thumbnailOf("pz-size-m")).toBeNull();
+    for (const p of FOOD_PRESETS) { const t = thumbnailOf(p.key); if (t) expect(existsSync(`public${t}`), t).toBe(true); }
   });
   it("el texto sobre el color del local es legible (negro sobre claros, blanco sobre oscuros)", () => {
     expect(onColor("#ffffff")).toBe("#000000"); expect(onColor("#f59e0b")).toBe("#000000"); expect(onColor("#0f766e")).toBe("#ffffff"); expect(onColor("#000000")).toBe("#ffffff"); expect(onColor("mal")).toBe("#ffffff");
