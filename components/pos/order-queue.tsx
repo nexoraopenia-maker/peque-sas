@@ -55,6 +55,7 @@ export function OrderQueue({ cards, back, variant, methods = [], targets = [], c
                     <div className="flex flex-col items-end gap-1">
                       <Badge tone={URG[u]} className="gap-1"><Timer className="size-3.5" aria-hidden />{o.waitMin} min</Badge>
                       {o.source === "QR" && <Badge tone="info" className="gap-1"><QrCode className="size-3" aria-hidden />QR</Badge>}
+                      {o.chargedTo && <Badge tone="info" data-testid="kitchen-account">Cuenta de {o.chargedTo}</Badge>}   {/* V2-16: comanda cargada a la cuenta de un niño o evento */}
                     </div>
                   </header>
                   <ul className="space-y-1">
