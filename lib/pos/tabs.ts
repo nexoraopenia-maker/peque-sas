@@ -148,6 +148,21 @@ export async function chargeTabTo(tenantId: string, userId: string, accountId: s
   return { label: r.label, lines: r.lines };
 }
 
+/**
+ * Carga la cuenta a una MESA (V2-17): si la mesa tiene UNA cuenta abierta, los cargos se suman a ella (unir); si no tiene o tiene varias, la cuenta pasa a la mesa
+ * (transferir). Así un pedido para llevar o de mostrador termina en la cuenta de la mesa sin rehacerlo ni cobrar dos veces.
+ */
+export async function chargeTabToTable(tenantId: string, userId: string, accountId: string, tableId: string): Promise<{ label: string; merged: boolean }> {
+  await needPos();
+  const t = await db.diningTable.findFirst({ where: { id: tableId, tenantId, isActive: true }, select: { id: true, name: true } });
+  if (!t) throw new BillingError("Mesa de destino no válida");
+  const infos = await db.tabInfo.findMany({ where: { tenantId, tableId: t.id, accountId: { not: accountId } }, select: { accountId: true } });
+  const open = infos.length ? await db.account.findMany({ where: { tenantId, id: { in: infos.map((x) => x.accountId) }, status: "OPEN", kind: "GROUP" }, select: { id: true, label: true } }) : [];
+  if (open.length === 1) { await mergeTabs(tenantId, userId, accountId, open[0]!.id); return { label: open[0]!.label, merged: true }; }
+  await transferTab(tenantId, userId, accountId, t.id);
+  return { label: `Mesa ${t.name}`, merged: false };
+}
+
 /** Cobra la cuenta (una venta de caja con áreas y pagos) y la cierra. */
 export async function settleTab(i: { tenantId: string; userId: string; accountId: string; pay: Payment; idempotencyKey: string; promo?: PromoInput }) {
   await needPos();
@@ -209,9 +224,13 @@ export async function tabDetail(tenantId: string, accountId: string) {
   return { account: acc, info, table, lines, orders: orders.map((o) => ({ ...o, status: o.status as OrderStatus, items: items.filter((x) => x.orderId === o.id) })), moves, totalCents: chargedCents(lines) };
 }
 
-/** Destinos posibles para pasar una cuenta: menores con sesión abierta y reservas pendientes o confirmadas (solo de los módulos contratados). */
-export async function chargeTargets(tenantId: string, modules: unknown) {
+/** Destinos posibles para pasar una cuenta: mesas (si se piden), menores con sesión abierta y reservas pendientes o confirmadas (solo de los módulos contratados). */
+export async function chargeTargets(tenantId: string, modules: unknown, opts: { tables?: boolean } = {}) {
   const out: { value: string; label: string }[] = [];
+  if (opts.tables) {           // V2-17: también a una mesa (se une a su cuenta abierta o la cuenta pasa a la mesa)
+    const ts = await db.diningTable.findMany({ where: { tenantId, isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, zone: true } });
+    for (const t of ts) out.push({ value: `TABLE:${t.id}`, label: `Mesa ${t.name}${t.zone ? ` (${t.zone})` : ""}` });
+  }
   if (tenantHasModule(modules, "PLAYGROUND")) {
     const ss = await db.playgroundSession.findMany({ where: { tenantId, status: "OPEN" }, orderBy: { checkInAt: "asc" }, take: 100, select: { id: true, childId: true, braceletCode: true } });
     const kids = ss.length ? new Map((await db.child.findMany({ where: { tenantId, id: { in: ss.map((s) => s.childId) } }, select: { id: true, fullName: true } })).map((c) => [c.id, c.fullName])) : new Map<string, string>();

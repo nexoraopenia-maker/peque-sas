@@ -187,9 +187,9 @@ test("POS del personal: arma una hamburguesa, la envía, cocina ve las opciones 
   await expect(armed).toHaveCount(1); await expect(armed).toContainText("Tocino ×2"); await expect(armed).toContainText("Sin Cebolla");
   await armed.getByLabel("Nota de Hamburguesa armable armado").fill("bien cocida");
   await expect(page.getByTestId("builder-total")).toHaveText("S/ 26.00");
-  await builder.getByTestId("mode-pay").click();                                   // V2-16: «Cobrar ahora»
+  await builder.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
-  await expect(page.getByText("Hamburguesa armable × 1").first()).toBeVisible();
+  await expect(page.getByTestId("queue-card").filter({ hasText: "bien cocida" }).first()).toContainText("1 × Hamburguesa armable");
   // cocina: solo la tarjeta de ESTE pedido (en la suite completa la cocina tiene también pedidos de otras pruebas, p. ej. el QR de menu.spec.ts)
   await page.goto("/kitchen");
   const card = page.getByTestId("kitchen-card").filter({ hasText: "bien cocida" }).first();

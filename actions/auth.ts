@@ -46,7 +46,7 @@ export async function loginAction(_prev: { error?: string } | undefined, form: F
   if (user.role === "SUPERADMIN") { await safely(() => endAllForSuperAdmin(user.id, "SESSION_ENDED")); (await cookies()).delete(IMP_COOKIE); }
   await db.auditLog.create({ data: { tenantId: user.tenantId, actorId: user.id, action: "auth.login" } });
   await createSession({ uid: user.id, sv: user.sessionVersion, sa: user.role === "SUPERADMIN" && user.tenantId === null });
-  redirect(user.role === "SUPERADMIN" ? "/superadmin/dashboard" : user.tenant?.status === "SUSPENDED" ? "/billing" : "/dashboard");
+  redirect(user.role === "SUPERADMIN" ? "/superadmin/dashboard" : user.tenant?.status === "SUSPENDED" ? "/billing" : "/inicio");
 }
 
 export async function logoutAction() {

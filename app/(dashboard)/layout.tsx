@@ -8,7 +8,7 @@ import { AppShell } from "@/components/dashboard/app-shell";
 import { IdleLogout } from "@/components/dashboard/idle-logout";
 import { Alert } from "@/components/ui/alert";
 import { idleMinutes } from "@/lib/auth/idle";
-import { buildSections } from "@/lib/nav";
+import { buildSections, homePath } from "@/lib/nav";
 import { featureEnabled } from "@/lib/plans/pure";
 import { dueInfo } from "@/lib/subscriptions/pure";
 import { getBranding } from "@/lib/branding/service";
@@ -20,7 +20,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (user.role === "SUPERADMIN" || !user.tenant) redirect("/superadmin/dashboard");
   const t = user.tenant;
   const features = { WHATSAPP: featureEnabled(t, "WHATSAPP"), SUNAT: featureEnabled(t, "SUNAT"), REPORTS: featureEnabled(t, "REPORTS"), AUTOMATIONS: featureEnabled(t, "AUTOMATIONS") };
-  const sections = buildSections({ role: user.role, modules: t.modules, features, overrides: user.permissionOverrides });
+  const navCtx = { role: user.role, modules: t.modules, features, overrides: user.permissionOverrides };
+  const sections = buildSections(navCtx);
   // Aviso de suscripción solo para el propietario (quien puede pagar)
   const sub = user.role === "OWNER" && !t.plan.isDemo ? await db.subscription.findFirst({ where: { tenantId: t.id }, select: { status: true, currentPeriodEnd: true, graceUntil: true } }) : null;
   const due = dueInfo(sub, new Date());
@@ -48,7 +49,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {css && <style data-testid="brand-css">{css}</style>}
       {imp && <ImpersonationBanner tenantName={t.name} userName={user.name} role={user.role} mode={imp.mode} expiresAt={imp.expiresAt.toISOString()} superAdminName={imp.superAdminName} />}
       {!imp && <IdleLogout minutes={idleMinutes(user.role)} />}
-      <AppShell sections={sections} tenantName={t.name} userName={user.name} role={user.role} defaultCollapsed={collapsed} banner={banner} logoSrc={logoSrc}>{children}</AppShell>
+      <AppShell sections={sections} tenantName={t.name} userName={user.name} role={user.role} defaultCollapsed={collapsed} banner={banner} logoSrc={logoSrc} home={homePath(navCtx)}>{children}</AppShell>
     </div>
   );
 }

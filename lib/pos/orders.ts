@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { BillingError, transact, type Tx } from "@/lib/billing/service";
 import { addLineTx, voidLineTx } from "@/lib/accounts/tx";
-import { NEXT, ORDER_LABEL, cancelNeedsAuthorization, canTransition, isFinal, validateNote, validateReason, waitMinutes, type OrderStatus, type ServiceKind } from "./orders-pure";
+import { NEXT, ORDER_LABEL, cancelNeedsAuthorization, canDispatch, canTransition, dispatchSteps, isFinal, laneOf, validateNote, validateReason, waitMinutes, type OrderStatus, type QueueLane, type ServiceKind } from "./orders-pure";
+import { chargedCents } from "@/lib/accounts/pure";
 import { sellableProducts } from "@/lib/inventory/catalog";
 import { needPos } from "./tables";
 import { tableExists } from "@/lib/db/schema";
@@ -153,6 +154,29 @@ export async function advanceOrder(i: { tenantId: string; userId: string; orderI
   });
 }
 
+/**
+ * Despacha (V2-17): lleva una comanda ya aceptada (confirmada, en preparación o lista) a ENTREGADA en un solo toque. Registra cada paso que faltaba
+ * con su hora (el historial, la cocina y los reportes siguen completos) y cada paso está condicionado al anterior: dos personas no despachan dos veces.
+ */
+export async function dispatchOrder(i: { tenantId: string; userId: string; orderId: string }) {
+  await needPos();
+  return transact(async (tx) => {
+    const o = await tx.posOrder.findFirst({ where: { id: i.orderId, tenantId: i.tenantId } });
+    if (!o) throw new BillingError("Comanda no encontrada");
+    let from = o.status as OrderStatus;
+    if (from === "RECEIVED") throw new BillingError("Primero confirma el pedido QR");
+    if (!canDispatch(from)) throw new BillingError(`Una comanda «${ORDER_LABEL[from]}» ya no se despacha`);
+    const now = new Date();
+    for (const to of dispatchSteps(from)) {
+      const r = await tx.posOrder.updateMany({ where: { id: o.id, tenantId: i.tenantId, status: from }, data: { status: to, [STAMP[to]!]: now } });
+      if (r.count !== 1) throw new BillingError("Otra persona ya despachó esta comanda: actualiza la pantalla");
+      await event(tx, i.tenantId, o.id, from, to, i.userId, "Despachado desde la cola");
+      from = to;
+    }
+    return { number: o.number, status: from };
+  });
+}
+
 /** Devuelve las líneas vigentes de una comanda y comprueba que su cuenta siga abierta (si ya se cobró, se corrige con una devolución). */
 async function activeLines(tx: Tx, tenantId: string, orderId: string) {
   const items = await tx.posOrderItem.findMany({ where: { tenantId, orderId, accountLineId: { not: null } } });
@@ -274,4 +298,28 @@ export async function orderProducts(tenantId: string) {
   return rows
     .filter((r) => (r.stockMode === "RECIPE" ? (r.makeable ?? 0) > 0 : r.stock > 0))
     .map((r) => ({ id: r.id, name: r.name, priceCents: r.priceCents, category: r.categoryName, categorySort: r.categorySort, stock: r.stockMode === "RECIPE" ? null : r.stock, makeable: r.stockMode === "RECIPE" ? r.makeable ?? 0 : null }));
+}
+
+/** Cola simplificada (V2-17): las comandas activas en 2 listas, con la cuenta a la que pertenecen (abierta o ya cobrada) y su total, para cobrar o cargar en 1 toque. */
+export type QueueCard = KitchenCard & { lane: QueueLane; accountId: string; tableId: string | null; accountLabel: string; accountOpen: boolean; accountTotalCents: number; orderTotalCents: number };
+export async function orderQueue(tenantId: string, now = new Date()): Promise<QueueCard[]> {
+  const cards = await kitchenBoard(tenantId, now);
+  if (cards.length === 0) return [];
+  const orders = await db.posOrder.findMany({ where: { tenantId, id: { in: cards.map((c) => c.id) } }, select: { id: true, accountId: true } });
+  const accIds = [...new Set(orders.map((o) => o.accountId))];
+  const [accounts, lines, items, infos] = await Promise.all([
+    db.account.findMany({ where: { tenantId, id: { in: accIds } }, select: { id: true, label: true, status: true } }),
+    db.accountLine.findMany({ where: { tenantId, accountId: { in: accIds }, voidedAt: null } }),
+    db.posOrderItem.findMany({ where: { tenantId, orderId: { in: cards.map((c) => c.id) } }, select: { id: true, orderId: true, quantity: true, unitPriceCents: true } }),
+    db.tabInfo.findMany({ where: { tenantId, accountId: { in: accIds } }, select: { accountId: true, tableId: true } }),
+  ]);
+  return cards.flatMap((c) => {
+    const lane = laneOf(c.status);
+    const accountId = orders.find((o) => o.id === c.id)?.accountId;
+    const acc = accounts.find((a) => a.id === accountId);
+    if (!lane || !acc) return [];
+    const shown = new Set(c.items.map((x) => x.id));        // los ítems anulados no cuentan
+    const orderTotalCents = items.filter((x) => x.orderId === c.id && shown.has(x.id)).reduce((n, x) => n + x.unitPriceCents * x.quantity, 0);
+    return [{ ...c, lane, accountId: acc.id, tableId: infos.find((x) => x.accountId === acc.id)?.tableId ?? null, accountLabel: acc.label, accountOpen: acc.status === "OPEN", accountTotalCents: chargedCents(lines.filter((l) => l.accountId === acc.id)), orderTotalCents }];
+  });
 }

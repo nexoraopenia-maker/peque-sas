@@ -65,12 +65,28 @@ export function buildSections(ctx: NavContext): NavSection[] {
   return ORDER.map((key) => ({ key, label: GROUP_LABEL[key], items: allowed.filter((i) => i.group === key).map(({ href, label, icon, accent }) => ({ href, label, icon, accent })) })).filter((s) => s.items.length > 0);
 }
 
-/** Barra inferior del móvil: hasta 4 accesos frecuentes (en este orden de preferencia) y «Más» para el resto. */
+/**
+ * Pantalla de inicio de cada persona tras iniciar sesión (ruta /inicio). Un MOZO —personal de atención (RECEPTION) que toma pedidos
+ * (`pos:use` con el módulo de cafetería) pero NO cobra (sin `cash:use`; ahí es donde «envía a caja»)— entra directo al mapa de «Cafetería y mesas».
+ * Todos los demás (propietario, administrador, docente, recepción con caja) siguen entrando al Dashboard. Es solo el punto de entrada: no quita
+ * ni da permisos; el Dashboard y el resto de sus pantallas siguen en su menú y cada ruta autoriza en servidor.
+ * Se decide con los permisos EFECTIVOS (rol + excepciones por usuario + módulos del establecimiento), nunca con un dato del navegador.
+ */
+export const HOME_DEFAULT = "/dashboard";
+export const HOME_WAITER = "/pos";
+export function homePath(ctx: NavContext): string {
+  if (ctx.role !== "RECEPTION") return HOME_DEFAULT;
+  const can = (perm: Permission) => tenantCan(ctx.role, ctx.modules, perm, ctx.overrides);
+  return can("pos:use") && tenantHasModule(ctx.modules, "POS") && !can("cash:use") ? HOME_WAITER : HOME_DEFAULT;
+}
+
+/** Barra inferior del móvil: hasta 4 accesos frecuentes (en este orden de preferencia) y «Más» para el resto. Si la persona entra por otra pantalla que el Dashboard (`home`), esa va primero. */
 const BOTTOM_PREFERENCE = ["/dashboard", "/playground", "/daycare", "/reservations", "/cash-register", "/families"];
-export function bottomLinks(sections: NavSection[], max = 4): NavLink[] {
+export function bottomLinks(sections: NavSection[], max = 4, home?: string): NavLink[] {
   const all = sections.flatMap((s) => s.items);
   const out: NavLink[] = [];
-  for (const href of BOTTOM_PREFERENCE) { const l = all.find((i) => i.href === href); if (l) out.push(l); if (out.length === max) break; }
+  for (const href of [...(home && home !== HOME_DEFAULT ? [home] : []), ...BOTTOM_PREFERENCE]) {
+    if (out.some((l) => l.href === href)) continue; const l = all.find((i) => i.href === href); if (l) out.push(l); if (out.length === max) break; }
   return out;
 }
 

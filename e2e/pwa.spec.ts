@@ -5,7 +5,7 @@ test("el manifiesto es válido y sus íconos existen", async ({ request }) => {
   const res = await request.get("/manifest.webmanifest");
   expect(res.status()).toBe(200);
   const m = await res.json();
-  expect(m).toMatchObject({ name: "PequesSaaS", display: "standalone", start_url: "/dashboard", scope: "/", lang: "es-PE" });
+  expect(m).toMatchObject({ name: "PequesSaaS", display: "standalone", start_url: "/inicio", scope: "/", lang: "es-PE" });
   for (const i of m.icons.filter((x: { type: string }) => x.type === "image/png")) {
     const r = await request.get(i.src);
     expect(r.status(), i.src).toBe(200); expect(r.headers()["content-type"]).toContain("image/png");
