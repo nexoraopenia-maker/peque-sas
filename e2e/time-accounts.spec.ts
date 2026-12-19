@@ -44,9 +44,9 @@ test("el propietario configura el aviso (10 min) y el margen de gracia (5 min): 
   await page.goto("/playground");
   await page.locator("details#ajustes").evaluate((d: HTMLDetailsElement) => { d.open = true; });
   const form = page.getByTestId("time-settings");
-  await expect(form.getByLabel("Avisar cuando falten (min)")).toHaveValue("5");
-  await form.getByLabel("Avisar cuando falten (min)").fill("10");
-  await form.getByLabel("Margen de gracia (min)").fill("5");
+  await expect(form.getByTestId("warningMinutes-input")).toHaveValue("5");
+  await form.getByTestId("warningMinutes-input").fill("10");
+  await form.getByTestId("graceMinutes-input").fill("5");
   await form.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText("Ajustes de tiempo guardados")).toBeVisible();
   await page.goto("/playground/live");
@@ -61,7 +61,7 @@ test("el propietario configura el aviso (10 min) y el margen de gracia (5 min): 
   // validación en servidor: valores fuera de rango se rechazan
   await page.goto("/playground");
   await page.locator("details#ajustes").evaluate((d: HTMLDetailsElement) => { d.open = true; });
-  await page.getByTestId("time-settings").getByLabel("Margen de gracia (min)").evaluate((el: HTMLInputElement) => { el.removeAttribute("max"); el.value = "99"; });
+  await page.getByTestId("time-settings").getByTestId("graceMinutes-input").evaluate((el: HTMLInputElement) => { el.removeAttribute("max"); el.value = "99"; });
   await page.getByTestId("time-settings").getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/margen de gracia debe ser de 0 a 60/i)).toBeVisible();
 });

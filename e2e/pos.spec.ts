@@ -67,7 +67,7 @@ test("comanda en la mesa T1: va directo a la cola, la cocina la ve en «en cola�
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
   await expect(page).toHaveURL(/\/pos(\?|$)/);                                                                    // vuelve a la cola, no a pantallas intermedias
   await expect(card(page, "T1")).toHaveAttribute("data-simple", "OCCUPIED");
-  const q = page.getByTestId("queue-queue").getByTestId("queue-card").filter({ hasText: "Mesa T1" });
+  const q = page.getByTestId("queue-queue").getByTestId("queue-card").filter({ has: page.getByText("Mesa T1", { exact: true }) });
   await expect(q).toContainText("2 × Gaseosa E2E"); await expect(q).toContainText("sin hielo");
   await card(page, "T1").click(); await page.getByTestId("open-tab").click();
   await expect(page.getByTestId("tab-title")).toHaveText("Mesa T1");
@@ -78,7 +78,7 @@ test("comanda en la mesa T1: va directo a la cola, la cocina la ve en «en cola�
   await page.goto("/kitchen");
   await expect(page.getByTestId("queue-qr")).toBeVisible(); await expect(page.getByTestId("queue-queue")).toBeVisible();
   await expect(page.getByRole("button", { name: /Empezar a preparar|Marcar listo/ })).toHaveCount(0);
-  const k = page.getByTestId("queue-queue").getByTestId("kitchen-card").filter({ hasText: "Mesa T1" });
+  const k = page.getByTestId("queue-queue").getByTestId("kitchen-card").filter({ has: page.getByText("Mesa T1", { exact: true }) });
   await expect(k).toContainText("2 ×"); await expect(k).toContainText("sin hielo");
   // impresión de la comanda
   await page.goto("/kitchen");

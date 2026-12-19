@@ -12,14 +12,16 @@ import { Button } from "@/components/ui/button";
  * Un solo envío a la vez: mientras el formulario está en curso todos los botones se bloquean, y la clave de operación del formulario hace que un reenvío no cree otra comanda;
  * el cobro real sigue siendo `settleTabAction` (una vez por cuenta). Sin turno de caja no se ofrece cobrar (la comanda se puede tomar igual).
  */
-export function OrderBar({ count, totalCents, secondaryLabel, cashOpen = true, chargeable = false, targets = [] }: {
+export function OrderBar({ count, totalCents, secondaryLabel, cashOpen = true, chargeable = false, targets = [], inSheet = false }: {
   count: number; totalCents: number; secondaryLabel: string; cashOpen?: boolean; chargeable?: boolean; targets?: { value: string; label: string }[];
+  /** Dentro del cajón de pedido (cubre la navegación inferior): sin el desplazamiento que deja sitio a esa navegación */
+  inSheet?: boolean;
 }) {
   const { pending } = useFormStatus();
   const empty = count === 0;
   const payLabel = chargeable ? "Cobrar ahora" : "Enviar a caja";
   return (
-    <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-2 shadow-[0_-4px_16px_rgba(0,0,0,0.12)] md:bottom-[env(safe-area-inset-bottom)]" data-testid="order-bar">
+    <div className={`sticky z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-2 shadow-[0_-4px_16px_rgba(0,0,0,0.12)] ${inSheet ? "bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] md:bottom-[env(safe-area-inset-bottom)]"}`} data-testid="order-bar">
       <p className="min-w-0 text-sm" aria-live="polite">
         {empty ? "Toca los productos para armar el pedido." : <><span className="font-semibold" data-testid="builder-count">{count}</span> {count === 1 ? "ítem" : "ítems"} · <span className="text-base font-bold" data-testid="builder-total">{formatSoles(totalCents)}</span></>}
         {!cashOpen && <span className="block text-xs text-warning-fg" data-testid="order-bar-nocash">Sin turno de caja: no se puede enviar a caja.</span>}

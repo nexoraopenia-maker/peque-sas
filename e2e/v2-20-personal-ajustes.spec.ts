@@ -17,7 +17,7 @@ async function login(page: Page, c: { email: string; password: string }) {
 /** Entra y espera a que la sesión quede establecida (el primer arranque del servidor de desarrollo compila en frío). */
 async function loginOk(page: Page, c: { email: string; password: string }) {
   await login(page, c);
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 90_000 });
+  await expect(page).toHaveURL(/\/(dashboard|pos|change-password)(\/|\?|$)/, { timeout: 90_000 });   // V2-17: el login pasa por /inicio; termina en /dashboard, /pos o (contraseña temporal) /change-password
 }
 async function createWorker(page: Page, name: string, email: string) {
   await page.goto("/settings/users");

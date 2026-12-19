@@ -116,7 +116,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
               </div>
               <Link href="/pos" className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="order-sheet-close"><X className="size-4" aria-hidden />Cerrar</Link>
             </header>
-            <div className="flex-1 overflow-y-auto px-4 py-3">
+            <div className="flex-1 overflow-y-auto px-4 py-3" data-testid="order-sheet-scroll">
               {sel && sel.tabs.length > 0 && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
                   {sel.tabs.length > 1 && <span className="text-muted-foreground">¿A qué cuenta va?</span>}
@@ -129,7 +129,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
                 </div>
               )}
               <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} back="/pos" couponEnabled={couponEnabled} couponAccounts={openAccounts.filter((a) => a.accountId !== selTab?.accountId)}
-                targets={targets.filter((t) => !t.value.startsWith("TABLE:"))} cashOpen={!!cash}
+                targets={targets.filter((t) => !t.value.startsWith("TABLE:"))} cashOpen={!!cash} inSheet
                 {...(sel ? (selTab ? { accountId: selTab.accountId } : { tableId: sel.id, kind: "TABLE" as const }) : { kind: kind! })}
                 submitLabel="Enviar pedido" />
             </div>

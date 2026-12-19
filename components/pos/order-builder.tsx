@@ -28,7 +28,7 @@ type Mode = "CARTA" | "CUPON";
  * - «Cupón 5D»: valida un cupón (solo lectura) y lo asocia a ESTE pedido o a una cuenta abierta, sin rehacer la orden. El descuento lo aplica el servidor al cobrar.
  * El precio lo calcula el servidor (aquí solo se muestra una vista previa); la clave de operación evita que un doble toque cree dos comandas.
  */
-export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, keyValue, submitLabel = "Enviar pedido", back, couponEnabled = false, couponAccounts = [], targets = [], cashOpen = true }: {
+export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, keyValue, submitLabel = "Enviar pedido", back, couponEnabled = false, couponAccounts = [], targets = [], cashOpen = true, inSheet = false }: {
   products: BuilderProduct[]; dishes?: Dish[]; accountId?: string; tableId?: string; kind?: "TABLE" | "TAKEAWAY" | "COUNTER"; keyValue: string; submitLabel?: string;
   /** "/pos": tras enviar, vuelve a la cola en lugar de abrir la cuenta */
   back?: string; couponEnabled?: boolean; couponAccounts?: CouponAccount[];
@@ -36,6 +36,8 @@ export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, 
   targets?: ChargeTargetOption[];
   /** V2-21: sin turno de caja abierto no se ofrece «Enviar a caja» / «Cobrar ahora» */
   cashOpen?: boolean;
+  /** El armador va dentro del cajón de «Cafetería y mesas» (a pantalla completa, sin navegación inferior debajo): la barra se pega al borde del cajón */
+  inSheet?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>("CARTA");
   const [rows, setRows] = useState<Record<string, Row>>({});
@@ -189,7 +191,7 @@ export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, 
         </section>
       )}
 
-      <OrderBar count={count} totalCents={total} secondaryLabel={submitLabel} cashOpen={cashOpen} chargeable={chargeable} targets={targets} />
+      <OrderBar count={count} totalCents={total} secondaryLabel={submitLabel} cashOpen={cashOpen} chargeable={chargeable} targets={targets} inSheet={inSheet} />
     </form>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/60 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={`Armar ${open.name}`} data-testid="arm-dialog" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>

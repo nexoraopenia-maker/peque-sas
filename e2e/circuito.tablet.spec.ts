@@ -15,9 +15,10 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(who.email); await page.getByLabel("Contraseña").fill(who.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/(dashboard|pos)(\/|\?|$)/);   // V2-17: el login pasa por /inicio y termina en /dashboard o /pos
 }
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+let anaBaseCents = 0;
 const kid = (page: Page, name: string) => page.getByTestId("account-card").filter({ hasText: name });
 
 test("Cuentas en tablet: tarjetas compactas sin texto cortado, con niño, apoderado, ingreso, salida, origen, total y botones táctiles", async ({ page }) => {
@@ -28,7 +29,9 @@ test("Cuentas en tablet: tarjetas compactas sin texto cortado, con niño, apoder
   await expect(ana).toHaveCount(1);
   await expect(ana.getByTestId("account-origin")).toHaveText("Ludoteca");
   await expect(ana.getByTestId("account-times")).toContainText(/Ingreso \d{2}:\d{2} · Salida prevista \d{2}:\d{2}/);
-  await expect(ana.getByTestId("account-total")).toHaveText(/S\/\s*0\.00/);
+  // el total inicial depende de lo que hayan cargado antes otras pruebas de la suite completa (p. ej. pos.spec carga 2 gaseosas a Ana): se guarda como base
+  const t0 = await ana.getByTestId("account-total").innerText();
+  expect(t0).toMatch(/^S\/\s*\d+\.\d{2}$/); anaBaseCents = Math.round(parseFloat(t0.replace(/[^\d.]/g, "")) * 100);
   expect(await noOverflow(page)).toBe(true);
   // ningún título ni botón queda cortado, y los botones miden al menos 44 px de alto (táctil)
   for (const c of await page.getByTestId("account-card").all()) {
@@ -49,7 +52,7 @@ test("Cargar consumo en el cajón táctil: el niño que ya estaba dentro recibe 
   await expect(drawer).toBeVisible();
   await drawer.getByTestId("charge-product").filter({ hasText: "Gaseosa E2E" }).click();
   await expect(page.getByText("Consumo cargado a la cuenta")).toBeVisible();
-  await expect(kid(page, "Ana Tiempo E2E").getByTestId("account-total")).toHaveText(/S\/\s*3\.50/);
+  await expect(kid(page, "Ana Tiempo E2E").getByTestId("account-total")).toHaveText(`S/ ${((anaBaseCents + 350) / 100).toFixed(2)}`);
   expect(await noOverflow(page)).toBe(true);
 });
 
@@ -79,11 +82,10 @@ test("Cafetería «Cargar a cuenta» → Cocina muestra el origen → Caja bloqu
   await expect(row.getByTestId("cash-pending-orders")).toContainText("sin entregar");
   await expect(row.getByTestId("cash-stay")).toBeVisible();
   await expect(row.getByTestId("cash-consumption")).toBeVisible();
-  // cocina: empezar → listo → entregado (a mano desde la cuenta del pedido no existe: se avanza en cocina)
+  // cocina (V2-17): «Despachar» en 1 toque lleva la comanda hasta entregada (sin pasos «preparar → listo → entregar»)
   await page.goto("/kitchen");
-  await page.getByTestId("kitchen-card").filter({ hasText: "Ana Tiempo E2E" }).getByRole("button", { name: "Empezar a preparar" }).click();
-  await page.getByTestId("kitchen-card").filter({ hasText: "Ana Tiempo E2E" }).getByRole("button", { name: "Marcar listo" }).click();
-  await page.getByTestId("kitchen-card").filter({ hasText: "Ana Tiempo E2E" }).getByRole("button", { name: /Entregar|Marcar entregado/ }).click();
+  await page.getByTestId("kitchen-card").filter({ hasText: "Ana Tiempo E2E" }).getByTestId("queue-dispatch").click();
+  await expect(page.getByText(/Comanda #\d+ despachada/)).toBeVisible();
   await page.goto("/cash-register");
   await expect(page.getByTestId("cash-account").filter({ hasText: "Ana Tiempo E2E" }).getByTestId("cash-pending-orders")).toHaveCount(0);
   expect(await noOverflow(page)).toBe(true);

@@ -37,6 +37,8 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.getByRole("button", { name: "Ingresar" }).tap();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 90_000 });   // `next dev` compila en frío y la máquina comparte CPU con otras sesiones
 }
+/** V2-17: el pedido se toma en un cajón a pantalla completa; lo que se desliza es el cuerpo del cajón, no la página. */
+const scrollSheet = (page: Page, to: number | "end" | "mid") => page.getByTestId("order-sheet-scroll").evaluate((el, t) => { el.scrollTop = t === "end" ? el.scrollHeight : t === "mid" ? Math.floor((el.scrollHeight - el.clientHeight) / 2) : t; }, to);
 /** La barra está entera dentro de la ventana visible (no depende de bajar hasta el final). */
 const barInView = (page: Page) => page.getByTestId("order-bar").evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight + 1; });
 
@@ -50,12 +52,12 @@ test("vertical: la barra queda a la vista al deslizar la carta, muestra ítems y
   await add(page, "Gaseosa E2E", 2); await add(page, "Snack 01 E2E", 1);
   await expect(bar).toContainText("3 ítems");
   await expect(page.getByTestId("builder-total")).toHaveText("S/ 8.00");
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(1600);       // la carta es larga: hay que deslizar
-  await page.evaluate(() => window.scrollTo(0, 0)); expect(await barInView(page)).toBe(true);           // arriba de todo, la barra ya está a la vista
+  expect(await page.getByTestId("order-sheet-scroll").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(400);   // la carta es larga: hay que deslizar el cajón
+  await scrollSheet(page, 0); expect(await barInView(page)).toBe(true);           // arriba de todo, la barra ya está a la vista
   await shot(page, "01-vertical-arriba");
-  await page.evaluate(() => window.scrollTo(0, Math.floor(document.documentElement.scrollHeight / 2))); expect(await barInView(page)).toBe(true);
+  await scrollSheet(page, "mid"); expect(await barInView(page)).toBe(true);
   await shot(page, "02-vertical-medio");
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));                  // hasta el final
+  await scrollSheet(page, "end");                  // hasta el final
   expect(await barInView(page)).toBe(true);
   const last = page.getByRole("button", { name: /^Agregar Snack 30 E2E$/ });
   await expect(last).toBeVisible();
@@ -95,8 +97,8 @@ test("la acción compacta de siempre deja la cuenta abierta (sin ir al cobro) y 
   await page.goto("/pos?nuevo=TAKEAWAY");
   await add(page, "Torta E2E", 1);
   await page.getByTestId("send-order").tap();
-  await expect(page).toHaveURL(/\/pos\/tab\/[\w-]+\?ok=/, { timeout: 60_000 }); expect(page.url()).not.toContain("#cobrar");
-  await expect(page.getByTestId("settle-form")).toBeVisible();                                              // la cuenta sigue abierta y se puede cobrar después
+  await expect(page).toHaveURL(/\/pos\?ok=/, { timeout: 60_000 }); expect(page.url()).not.toContain("#cobrar");   // V2-17: la acción compacta vuelve a la cola, sin ir al cobro
+  await expect(page.getByTestId("queue-card").filter({ hasText: "Torta E2E" }).first()).toBeVisible();      // la cuenta sigue abierta (en la cola) y se puede cobrar después
   await page.goto("/pos?mesa=" + await mesa(page));
   await add(page, "Gaseosa E2E", 1);
   await page.getByTestId("send-to-cashier").tap();
@@ -120,7 +122,7 @@ test("horizontal: la barra sigue a la vista, sin desborde, y sin turno de caja n
   await page.setViewportSize({ width: 1080, height: 810 });
   await page.goto("/pos?nuevo=COUNTER");
   await add(page, "Gaseosa E2E", 1);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await scrollSheet(page, "mid");
   expect(await barInView(page)).toBe(true);
   await shot(page, "05-horizontal");
   expect(await noOverflow(page)).toBe(true);
@@ -138,15 +140,17 @@ test("horizontal: la barra sigue a la vista, sin desborde, y sin turno de caja n
   }
 });
 
-test("pantalla angosta (<768 px): la barra del pedido queda por encima de la navegación inferior, sin taparla", async ({ page }) => {
+test("pantalla angosta (<768 px): la barra del pedido queda pegada al borde inferior del cajón, entera a la vista", async ({ page }) => {
   await login(page, S().ev);
   await page.setViewportSize({ width: 600, height: 960 });
   await page.goto("/pos?nuevo=COUNTER");
   await add(page, "Gaseosa E2E", 1);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-  const [bar, nav] = await Promise.all([page.getByTestId("order-bar").boundingBox(), page.getByRole("navigation", { name: "Navegación rápida" }).boundingBox()]);
-  expect(nav).not.toBeNull();
-  expect(bar!.y + bar!.height).toBeLessThanOrEqual(nav!.y + 1);                                            // la barra termina donde empieza la navegación
+  await scrollSheet(page, "mid");
+  // V2-17: el cajón cubre la pantalla (y la navegación inferior): la barra queda pegada al borde inferior del cajón, entera a la vista y sin salirse
+  const bar = await page.getByTestId("order-bar").boundingBox();
+  const vh = await page.evaluate(() => window.innerHeight);
+  expect(bar!.y + bar!.height).toBeLessThanOrEqual(vh + 1);
+  expect(bar!.y + bar!.height).toBeGreaterThan(vh - 40);
   expect(await noOverflow(page)).toBe(true);
   await shot(page, "07-angosta");
 });
