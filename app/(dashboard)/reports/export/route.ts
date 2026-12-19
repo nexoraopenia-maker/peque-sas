@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { getReport } from "@/lib/reports/service";
 import { expensesCsv, expensesPdf, summaryCsv, summaryPdf } from "@/lib/reports/export";
 import { validateRange } from "@/lib/reports/pure";
+import { downloadHeaders } from "@/lib/utils/download";
 import { listExpenses } from "@/lib/expenses/service";
 
 export const runtime = "nodejs";
@@ -31,10 +32,6 @@ export async function GET(req: Request) {
   else { const list = await listExpenses(tenantId, { from, to, includeVoided: true }, 5000); body = format === "csv" ? expensesCsv(list, from, to) : expensesPdf(list, from, to, name); }
   await audit({ tenantId, actorId: user.id, action: "report.export", entity: "Report", metadata: { type, format, from, to } });
   return new Response(typeof body === "string" ? body : new Uint8Array(body), {
-    headers: {
-      "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "application/pdf",
-      "Content-Disposition": `attachment; filename="${type === "summary" ? "reporte" : "gastos"}-${from}_${to}.${format}"`,
-      "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-    },
+    headers: downloadHeaders(`${type === "summary" ? "reporte" : "gastos"}-${from}_${to}.${format}`, format === "csv" ? "text/csv; charset=utf-8" : "application/pdf"),
   });
 }

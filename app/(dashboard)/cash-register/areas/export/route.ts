@@ -3,6 +3,7 @@ import { getCurrentUser, userCan } from "@/lib/rbac";
 import { areaReport } from "@/lib/pos/report";
 import { centsToDecimal, toCsv } from "@/lib/reports/csv";
 import { validateRange } from "@/lib/reports/pure";
+import { downloadHeaders } from "@/lib/utils/download";
 import { limaDate } from "@/lib/utils/date";
 
 /** CSV de la caja por áreas (ventas, devoluciones, medios, trabajadores y días del rango). Autoriza por rol y módulo en servidor. */
@@ -23,5 +24,5 @@ export async function GET(req: Request) {
     ["POR TRABAJADOR"], ["Trabajador", "Ventas", "Monto"], ...r.workers.map((w) => [w.name, w.sales, M(w.cents)]), [],
     ["POR DÍA"], ["Día", "Ventas", "Devoluciones"], ...r.days.map((d) => [d.day, M(d.salesCents), M(d.refundsCents)]),
   ]);
-  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="caja-por-areas-${from}_${to}.csv"`, "Cache-Control": "no-store" } });
+  return new NextResponse(csv, { headers: downloadHeaders(`caja-por-areas-${from}_${to}.csv`, "text/csv; charset=utf-8") });
 }

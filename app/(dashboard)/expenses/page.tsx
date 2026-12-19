@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { z } from "zod";
 import { requirePermission, userCan } from "@/lib/rbac";
 
@@ -48,8 +47,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           <label className="text-sm">Hasta <input type="date" name="to" defaultValue={to} className={input} /></label>
           <label className="text-sm">Categoría <select name="cat" defaultValue={f.cat ?? ""} className={input}><option value="">Todas</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></label>
           <button className="h-9 rounded-md border border-input px-3 text-sm">Filtrar</button>
-          <Link href={`/reports/export?type=expenses&format=csv&from=${from}&to=${to}`} className="text-sm underline">CSV</Link>
-          <Link href={`/reports/export?type=expenses&format=pdf&from=${from}&to=${to}`} className="text-sm underline">PDF</Link>
+          <a href={`/reports/export?type=expenses&format=csv&from=${from}&to=${to}`} className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" download>CSV</a>
+          <a href={`/reports/export?type=expenses&format=pdf&from=${from}&to=${to}`} className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted" data-testid="download-link" download>PDF</a>
         </form>
       )}
       <p className="text-sm text-muted-foreground">{canManage ? `${from} al ${to}` : "Turno abierto"} · {list.filter((e) => !e.voidedAt).length} gastos · Total vigente {formatSoles(total)}</p>

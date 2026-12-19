@@ -73,9 +73,9 @@ export async function addAccountLineAction(form: FormData) {
  * de cuenta lo decide el servidor (nunca el navegador) y de él dependen el módulo y el permiso que se exigen.
  */
 export async function chargeAccountAction(form: FormData) {
-  const accountId = id(form, "accountId"), back = text(form, "back", 80) === "caja" ? "/cash-register" : ACCOUNTS;
+  const accountId = text(form, "accountId", 80).replace(/[^\w:-]/g, ""), back = text(form, "back", 80) === "caja" ? "/cash-register" : ACCOUNTS;
   const { user, tenantId } = await requirePermission("playground:use");
-  const acc = await db.account.findFirst({ where: { id: accountId, tenantId }, select: { id: true, kind: true } });
+  const acc = accountId.startsWith("session:") ? { kind: "SESSION" } : await db.account.findFirst({ where: { id: accountId, tenantId }, select: { id: true, kind: true } });
   if (!acc) done(back, "Cuenta no encontrada");
   if (acc.kind === "EVENT") { await requireModule("RESERVATIONS"); await requirePermission("reservations:write"); } else await requireModule("PLAYGROUND");
   const input = lineFromForm(form, user.tenant?.modules, back, false);

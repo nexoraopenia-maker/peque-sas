@@ -8,7 +8,7 @@ import { checkoutPlayground, openCashSession, quotePlayground } from "@/lib/bill
 import { addStandaloneLine, sessionAccounts } from "@/lib/accounts/service";
 import { ticketLines } from "@/lib/playground/ticket-pure";
 import { advanceOrder, cancelOrder, createOrder, kitchenBoard } from "@/lib/pos/orders";
-import { addLineToAccount, cashAccountBoard, openAccountBoard } from "@/lib/accounts/board";
+import { VIRTUAL_PREFIX, addLineToAccount, cashAccountBoard, openAccountBoard } from "@/lib/accounts/board";
 import { openStandaloneAccount } from "@/lib/accounts/service";
 import { settleStandaloneAccount } from "@/lib/billing/service";
 import { orderProducts } from "@/lib/pos/orders";
@@ -293,4 +293,21 @@ run("V2-16: circuito Ludoteca + Cuentas + Caja (base de pruebas)", () => {
     const sold = await settleTab({ tenantId: A, userId: uA, accountId: t.accountId, pay: cash, idempotencyKey: `s-${tag}-${n}-4` });
     expect(sold.totalCents).toBe(1500);
   }, 240000);
+
+  it("un niño que ya estaba dentro (sin cuenta todavía) aparece en el tablero y su cuenta se crea al primer cargo, una sola vez", async () => {
+    const child = await mkChild(A);
+    const sess = await db.playgroundSession.create({ data: { tenantId: A, childId: child.id, rateId: rateA, braceletCode: `L${++n}`, contractedMinutes: 60, basePriceCents: 2000, extraMinuteCents: 50, checkedInById: uA } });
+    expect(await db.account.count({ where: { tenantId: A, sessionId: sess.id } })).toBe(0);
+    const card = (await openAccountBoard(A)).find((c) => c.sessionId === sess.id)!;
+    expect(card).toMatchObject({ id: `${VIRTUAL_PREFIX}${sess.id}`, origin: "SESSION", title: child.fullName, totalCents: 0, lineCount: 0 });
+    const p = await db.product.create({ data: { tenantId: A, name: `chocolate-${n}`, stock: 5, priceCents: 300 } });
+    const r = await Promise.allSettled([addLineToAccount({ tenantId: A, userId: uA, accountId: card.id, input: { kind: "PRODUCT", productId: p.id, quantity: 1 } }), addLineToAccount({ tenantId: A, userId: uA, accountId: card.id, input: { kind: "PRODUCT", productId: p.id, quantity: 1 } })]);
+    expect(r.every((x) => x.status === "fulfilled")).toBe(true);
+    expect(await db.account.count({ where: { tenantId: A, sessionId: sess.id } })).toBe(1);          // dos cargos simultáneos, una sola cuenta
+    const real = (await openAccountBoard(A)).find((c) => c.sessionId === sess.id)!;
+    expect(real.id).not.toContain(VIRTUAL_PREFIX); expect(real).toMatchObject({ totalCents: 600, lineCount: 2 });
+    // la sesión de OTRO establecimiento no se puede cargar por esta vía
+    const other = await admit(B); if (!other.ok) throw new Error("ingreso B");
+    await expect(addLineToAccount({ tenantId: A, userId: uA, accountId: `${VIRTUAL_PREFIX}${other.sessionId}`, input: { kind: "EXTRA", description: "ajeno", unitPriceCents: 100, quantity: 1 } })).rejects.toThrow(/Sesión abierta no encontrada/);
+  }, 180000);
 });

@@ -3,6 +3,7 @@ import { getCurrentUser, userCan } from "@/lib/rbac";
 import { foodReport } from "@/lib/menu/report";
 import { centsToDecimal, toCsv } from "@/lib/reports/csv";
 import { validateRange } from "@/lib/reports/pure";
+import { downloadHeaders } from "@/lib/utils/download";
 import { limaDate } from "@/lib/utils/date";
 
 /** CSV de las estadísticas de Food Experience. Autoriza por permiso y módulo (POS) en servidor; solo lee datos del establecimiento de la sesión. */
@@ -25,5 +26,5 @@ export async function GET(req: Request) {
     ["QUITADOS"], ["Ingrediente", "Veces"], ...r.removals.map((x) => [x.name, x.units]), [],
     ["INSUMOS CONSUMIDOS"], ["Insumo", "Cantidad", "Unidad", "Costo estimado"], ...r.consumption.map((c) => [c.name, c.quantity, c.unit, c.costCents === null ? "sin costo" : M(c.costCents)]),
   ]);
-  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="food-experience-${from}_${to}.csv"`, "Cache-Control": "no-store" } });
+  return new NextResponse(csv, { headers: downloadHeaders(`food-experience-${from}_${to}.csv`, "text/csv; charset=utf-8") });
 }

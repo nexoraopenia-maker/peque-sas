@@ -27,6 +27,29 @@ export type AccountCard = {
 
 export async function openAccountBoard(tenantId: string): Promise<AccountCard[]> {
   if (!(await accountsReady())) return [];
+  const cards = await boardCards(tenantId);
+  // Niños que ya estaban dentro antes de que el ingreso abriera su cuenta (o cuya cuenta aún no existe): se muestran igual, con total 0; la cuenta se crea al primer cargo
+  const withAccount = new Set(cards.flatMap((c) => (c.sessionId ? [c.sessionId] : [])));
+  const open = await db.playgroundSession.findMany({ where: { tenantId, status: "OPEN" }, orderBy: { checkInAt: "asc" }, take: 300, select: { id: true, childId: true, checkInAt: true, contractedMinutes: true } });
+  const missing = open.filter((s) => !withAccount.has(s.id));
+  if (missing.length === 0) return cards;
+  const [kids, links] = await Promise.all([
+    db.child.findMany({ where: { tenantId, id: { in: missing.map((s) => s.childId) } }, select: { id: true, fullName: true } }),
+    db.childGuardian.findMany({ where: { tenantId, childId: { in: missing.map((s) => s.childId) } }, orderBy: { canPickup: "desc" }, select: { childId: true, guardian: { select: { fullName: true } } } }),
+  ]);
+  const name = new Map(kids.map((k) => [k.id, k.fullName])), g = new Map<string, string>();
+  for (const l of links) if (!g.has(l.childId)) g.set(l.childId, l.guardian.fullName);
+  const virtual: AccountCard[] = missing.map((s) => ({
+    id: `${VIRTUAL_PREFIX}${s.id}`, origin: "SESSION", title: name.get(s.childId) ?? "Menor", guardianName: g.get(s.childId) ?? null, openedAt: s.checkInAt, checkInAt: s.checkInAt,
+    plannedOutAt: new Date(s.checkInAt.getTime() + s.contractedMinutes * 60_000), eventWhen: null, totalCents: 0, lineCount: 0, sessionId: s.id, reservationId: null, childId: s.childId,
+  }));
+  return [...cards, ...virtual];
+}
+
+/** Id de una «cuenta virtual»: la sesión abierta cuya cuenta todavía no existe. */
+export const VIRTUAL_PREFIX = "session:";
+
+async function boardCards(tenantId: string): Promise<AccountCard[]> {
   const tabIds = (await tableExists("TabInfo")) ? (await db.tabInfo.findMany({ where: { tenantId }, select: { accountId: true } })).map((x) => x.accountId) : [];
   const accounts = await db.account.findMany({ where: { tenantId, status: "OPEN", kind: { in: ["SESSION", "GUARDIAN", "GROUP", "EVENT"] }, ...(tabIds.length ? { id: { notIn: tabIds } } : {}) }, orderBy: { openedAt: "asc" }, take: 300 });
   if (accounts.length === 0) return [];
@@ -65,6 +88,10 @@ export async function openAccountBoard(tenantId: string): Promise<AccountCard[]>
  */
 export async function addLineToAccount(i: { tenantId: string; userId: string; accountId: string; input: LineInput }): Promise<{ id: string; duplicate: boolean; kind: string }> {
   return transact(async (tx) => {
+    if (i.accountId.startsWith(VIRTUAL_PREFIX)) {      // sesión abierta sin cuenta todavía: se crea ahora (a lo sumo una por sesión) y se carga en la misma transacción
+      const account = await sessionAccountTx(tx, i.tenantId, i.userId, i.accountId.slice(VIRTUAL_PREFIX.length));
+      return { ...(await addLineTx(tx, { tenantId: i.tenantId, userId: i.userId, account, input: i.input })), kind: "SESSION" };
+    }
     const acc = await tx.account.findFirst({ where: { id: i.accountId, tenantId: i.tenantId, kind: { in: ["SESSION", "GUARDIAN", "GROUP", "EVENT"] } } });
     if (!acc) throw new BillingError("Cuenta no encontrada");
     if (acc.status !== "OPEN") throw new BillingError("La cuenta ya está cerrada");
