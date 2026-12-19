@@ -331,6 +331,9 @@ model Tenant {
   membershipChildren     MembershipChild[]
   userPermissions        UserPermission[]
   auditDiffs             AuditDiff[]
+  floorPlans             FloorPlan[]
+  tableLayouts           DiningTableLayout[]
+  brandings              TenantBranding[]
   membershipLedger       MembershipLedger[]
   loyaltyRewards         LoyaltyReward[]
   loyaltyRewardRedemptions LoyaltyRewardRedemption[]
@@ -2403,6 +2406,7 @@ model DiningTable {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  layouts   DiningTableLayout[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, name])
@@ -2918,4 +2922,52 @@ model AuditDiff {
   @@index([tenantId, createdAt])
   @@index([tenantId, entity, entityId])
   @@index([auditLogId])
+}
+
+// ---------- V2-12 Experiencia comercial (migración 0035, aditiva) ----------
+/// Medidas del salón en cm y paso de la cuadrícula del plano de mesas (una fila por establecimiento).
+model FloorPlan {
+  id          String   @id @default(cuid())
+  tenantId    String   @unique
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  widthCm     Int      @default(1200)
+  depthCm     Int      @default(800)
+  gridCm      Int      @default(50)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Geometría de una mesa en el plano (centro, medidas y rotación). DiningTable.posX/posY se mantienen sincronizados en %.
+model DiningTableLayout {
+  id        String      @id @default(cuid())
+  tenantId  String
+  tenant    Tenant      @relation(fields: [tenantId], references: [id])
+  tableId   String
+  table     DiningTable @relation(fields: [tenantId, tableId], references: [tenantId, id])
+  xCm       Int
+  yCm       Int
+  widthCm   Int
+  depthCm   Int
+  rotation  Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([tenantId, tableId])
+}
+
+/// Marca blanca: logo ligero en la base (o URL https; llave lista para S3/R2) y colores del sistema.
+model TenantBranding {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  logoBytes      Bytes?
+  logoMime       String?
+  logoUrl        String?
+  logoStorageKey String?
+  primaryColor   String?
+  accentColor    String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

@@ -15,6 +15,7 @@ import { createOrder, advanceOrder, cancelOrder, cancelOrderItem } from "@/lib/p
 import { priceStaffItems } from "@/lib/menu/service";
 import { chargeTabTo, closeEmptyTab, mergeTabs, requestBill, settleTab, splitTab, transferTab } from "@/lib/pos/tabs";
 import { moveTable, saveTable, setTableActive } from "@/lib/pos/tables";
+import { placeNewTable, saveFloor, saveTableGeometry } from "@/lib/pos/floor";
 import { paymentsReady, saveMethod } from "@/lib/pos/payments";
 import { auditRefund, refundSale, registerCashMovement } from "@/lib/pos/drawer";
 import { parsePosPayment } from "@/lib/pos/form";
@@ -166,7 +167,8 @@ export async function saveTableAction(form: FormData) {
   const { user, tenantId } = await requirePermission("pos:manage");
   const back = "/pos/tables";
   const tid = id(form, "tableId") || undefined;
-  await run(back, () => saveTable(tenantId, user.id, { id: tid, name: form.get("name"), zone: form.get("zone"), capacity: form.get("capacity"), posX: form.get("posX"), posY: form.get("posY"), shape: form.get("shape") }));
+  const newId = await run(back, () => saveTable(tenantId, user.id, { id: tid, name: form.get("name"), zone: form.get("zone"), capacity: form.get("capacity"), posX: form.get("posX"), posY: form.get("posY"), shape: form.get("shape") }));
+  if (!tid && form.get("autoPlace") === "1") await run(back, () => placeNewTable(tenantId, user.id, newId));   // desde el plano: primer hueco libre
   refresh();
   doneOk(back, tid ? "Mesa actualizada" : "Mesa creada");
 }
@@ -233,4 +235,42 @@ export async function saveProductAreaAction(form: FormData) {
   await audit({ tenantId, actorId: user.id, action: "product.area", entity: "Product", entityId: productId, metadata: { area } });
   revalidatePath(back);
   doneOk(back, "Área del producto guardada");
+}
+
+// ---------- Plano del salón (V2-12) ----------
+/** Estado de las acciones del plano: no redirigen, para que el plano muestre «Guardando… / Guardado» sin recargar. */
+export type FloorState = { ok: true; message: string } | { ok: false; error: string } | undefined;
+const floorFail = (e: unknown): FloorState => { if (e instanceof BillingError) return { ok: false, error: e.message }; throw e; };
+
+/** Arrastrar, rotar o redimensionar una mesa en el plano. */
+export async function saveTableGeometryAction(tableId: string, g: { xCm: number; yCm: number; widthCm: number; depthCm: number; rotation: number }): Promise<FloorState> {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  try { await saveTableGeometry(tenantId, user.id, String(tableId).replace(/[^\w-]/g, "").slice(0, 64), g); }
+  catch (e) { return floorFail(e); }
+  revalidatePath("/pos/tables"); revalidatePath(POS);
+  return { ok: true, message: "Guardado" };
+}
+
+/** Datos de la mesa desde el panel del plano: nombre, zona, capacidad, forma, medidas y rotación. */
+export async function saveTablePanelAction(_prev: FloorState, form: FormData): Promise<FloorState> {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  const tid = id(form, "tableId");
+  try {
+    const t = await db.diningTable.findFirst({ where: { id: tid, tenantId }, select: { posX: true, posY: true } });
+    if (!t) return { ok: false, error: "Mesa no encontrada" };
+    await saveTable(tenantId, user.id, { id: tid, name: form.get("name"), zone: form.get("zone"), capacity: form.get("capacity"), posX: t.posX, posY: t.posY, shape: form.get("shape") });
+    await saveTableGeometry(tenantId, user.id, tid, { xCm: form.get("xCm"), yCm: form.get("yCm"), widthCm: form.get("widthCm"), depthCm: form.get("depthCm"), rotation: form.get("rotation") });
+  } catch (e) { return floorFail(e); }
+  revalidatePath("/pos/tables"); revalidatePath(POS);
+  return { ok: true, message: "Mesa guardada" };
+}
+
+export async function saveFloorAction(form: FormData) {
+  await requireModule("POS");
+  const { user, tenantId } = await requirePermission("pos:manage");
+  await run("/pos/tables", () => saveFloor(tenantId, user.id, { widthCm: Math.round(Number(text(form, "widthM").replace(",", ".")) * 100), depthCm: Math.round(Number(text(form, "depthM").replace(",", ".")) * 100), gridCm: text(form, "gridCm") }));
+  revalidatePath("/pos/tables");
+  doneOk("/pos/tables", "Medidas del salón guardadas");
 }

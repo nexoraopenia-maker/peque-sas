@@ -1,160 +1,30 @@
 {
-  "descripcion": "Migraciones 0026–0034 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
+  "descripcion": "Lote pendiente sobre producción (34 migraciones, hasta 0034_account_move_hardening; código 95d15d8).",
+  "base": {
+    "ultima": "0034_account_move_hardening",
+    "migraciones": 34,
+    "tablas": 130,
+    "huellaEsquema": "baf7cec60e7a702faa69c857",
+    "codigo": "95d15d8"
+  },
+  "despues": {
+    "migraciones": 35,
+    "tablas": 133,
+    "huellaEsquema": "615e95adb0b7a4f6060994de"
+  },
   "migraciones": [
     {
-      "name": "0026_ludoteca_v2",
-      "statements": 21,
+      "name": "0035_ux_comercial",
+      "statements": 6,
       "tablesCreated": [
-        "PlaygroundOverageRule",
-        "PlaygroundTicketSettings",
-        "PlaygroundTicket",
-        "PlayZone",
-        "PlaySessionZone",
-        "PlayCapacitySettings",
-        "PlayCapacityRule",
-        "PlayCapacityException"
+        "FloorPlan",
+        "DiningTableLayout",
+        "TenantBranding"
       ],
-      "migrationSha256": "d9648799b53509136d754880efc685064ea92d6687b97453ef1cb1e815c0370b",
-      "rollbackSha256": "defd47a447c394dc9371f5d610a5dbd49fc3f0612cfb6199659640f6b69be443",
+      "migrationSha256": "690a53622e4289e6f9b65a642f98c34fb7d0573490421011708a6ffeb54ab3fc",
+      "rollbackSha256": "b762642d7f4946db85ddecca156c2296501113ac5412a550e84f2534f265a7a2",
       "touchesExisting": [],
       "dependsOn": []
-    },
-    {
-      "name": "0027_catalog_recipes",
-      "statements": 37,
-      "tablesCreated": [
-        "ProductCategory",
-        "ProductDetail",
-        "ProductPriceChange",
-        "Recipe",
-        "RecipeItem",
-        "StockMovementDetail",
-        "StockConsumption",
-        "Supplier",
-        "Purchase",
-        "PurchaseItem"
-      ],
-      "migrationSha256": "486aeb91224fb04b6b9d05ce662c45183945b41a66d2fdec5017c393fb07b2fb",
-      "rollbackSha256": "1bd45306acf4619dd95b2e39346c48fee38f932144d09756ae1807a440570a72",
-      "touchesExisting": [],
-      "dependsOn": []
-    },
-    {
-      "name": "0028_pos_caja",
-      "statements": 48,
-      "tablesCreated": [
-        "PaymentMethodConfig",
-        "SalePayment",
-        "SaleArea",
-        "ProductArea",
-        "CashMovement",
-        "SaleRefund",
-        "DiningTable",
-        "TabInfo",
-        "PosOrder",
-        "PosOrderItem",
-        "PosOrderEvent",
-        "AccountMove"
-      ],
-      "migrationSha256": "74b5892b0736afcc259f26e44f0d8b547ca7cd79f9501f1bbeade2f173d3d054",
-      "rollbackSha256": "84bd928466aecc0553f336548759bf9f355b3eecf27cca1bead3ea1655e2f88e",
-      "touchesExisting": [
-        "DROP TRIGGER AccountLine_immutable (de AccountLine)",
-        "CREATE TRIGGER AccountLine_immutable ON AccountLine",
-        "CREATE TRIGGER AccountLine_move_logged ON AccountLine"
-      ],
-      "dependsOn": []
-    },
-    {
-      "name": "0029_memberships",
-      "statements": 26,
-      "tablesCreated": [
-        "MembershipPlan",
-        "Membership",
-        "MembershipChild",
-        "MembershipLedger",
-        "LoyaltyReward",
-        "LoyaltyRewardRedemption",
-        "FrequencyRule"
-      ],
-      "migrationSha256": "efb510daf6bb08364c35d58c30947daae0ddeae7ea4076409a181bc8e3d98e3f",
-      "rollbackSha256": "f932b8eedaf2ca5a7ab7b2ce0cc8f53513d1af70c65a15cd50eb5cbb5076c6a6",
-      "touchesExisting": [],
-      "dependsOn": []
-    },
-    {
-      "name": "0030_workshops",
-      "statements": 24,
-      "tablesCreated": [
-        "Workshop",
-        "WorkshopSlot",
-        "WorkshopSession",
-        "WorkshopEnrollment",
-        "WorkshopAttendance",
-        "WorkshopProgress"
-      ],
-      "migrationSha256": "c1eca4e63ebbc5c29478d5c30b53b05757fdc56e573f93e99d5387119f752a27",
-      "rollbackSha256": "3f74cc4e6dfde10a7d8be83dd9992bdfd78d30af13bf7a34e0cb52cf51e69e80",
-      "touchesExisting": [],
-      "dependsOn": []
-    },
-    {
-      "name": "0031_menu_qr",
-      "statements": 19,
-      "tablesCreated": [
-        "MenuSettings",
-        "MenuProduct",
-        "MenuGroup",
-        "MenuOption",
-        "MenuConflict",
-        "PosOrderItemOption",
-        "AccountLineOption"
-      ],
-      "migrationSha256": "d0e443c2026eef025598983fda4e8943660272f89bd1b6aa840ad268cfa9fe1b",
-      "rollbackSha256": "feb33d8f4a7c28870e78239b74e5052d62d1488e5f21f58e324cd20c395558e5",
-      "touchesExisting": [],
-      "dependsOn": [
-        "0028_pos_caja"
-      ]
-    },
-    {
-      "name": "0032_menu_templates",
-      "statements": 5,
-      "tablesCreated": [
-        "MenuProduct"
-      ],
-      "migrationSha256": "ae9e9838028afe6557c73076b7003300ce8f30a4ba596db0851eabe17c039800",
-      "rollbackSha256": "ab852ba69da8e1ca799dbb64f09dce5e0d6f0cff392c4a9ceab5053ed168b604",
-      "touchesExisting": [],
-      "dependsOn": [
-        "0031_menu_qr"
-      ]
-    },
-    {
-      "name": "0033_security",
-      "statements": 9,
-      "tablesCreated": [
-        "UserPermission",
-        "AuditDiff"
-      ],
-      "migrationSha256": "2665af3ca10f51797c24507d8f1e6ee8d7963d06fe15a8546113dce5885b4857",
-      "rollbackSha256": "ee04191ffa05b86b03f7df0b024840cdc03a81b3f98995949173105931713e0b",
-      "touchesExisting": [],
-      "dependsOn": []
-    },
-    {
-      "name": "0034_account_move_hardening",
-      "statements": 2,
-      "tablesCreated": [],
-      "migrationSha256": "649bbbadb255a7b8164a0ff078a1301f451c8932067d5ac5d841877d42469a47",
-      "rollbackSha256": "2856cdbc943a4f6b0427a52fbf23c525e066a80f5bf84ed49005fbfdc862505f",
-      "touchesExisting": [
-        "DROP TRIGGER AccountLine_move_logged (de AccountLine)",
-        "CREATE TRIGGER AccountLine_move_logged ON AccountLine"
-      ],
-      "dependsOn": [
-        "0028_pos_caja"
-      ]
     }
   ]
 }

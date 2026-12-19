@@ -29,6 +29,7 @@ test("el dueño publica la carta: ajustes, dirección pública, carta de ejemplo
   await login(page, S().ev);
   await page.goto("/pos/tables");
   const tf = page.getByTestId("new-table-form");
+  if (!(await tf.isVisible())) await page.getByText("Nueva mesa").click();
   await tf.getByLabel("Nombre o número").fill("QR1"); await tf.getByRole("button", { name: "Crear mesa" }).click();
   await expect(page.getByText("Mesa creada")).toBeVisible();
   await page.goto("/menu?tab=apariencia");

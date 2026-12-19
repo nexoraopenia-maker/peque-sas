@@ -1,10 +1,11 @@
-// Aplica las 9 migraciones aprobadas (0026–0034) UNA POR UNA, con comprobaciones después de cada una y criterios objetivos de parada. Nunca revierte por su cuenta.
+// Aplica las migraciones del lote aprobado (docs/evidencia/migraciones-esperadas.json) UNA POR UNA, con comprobaciones después de cada una y criterios objetivos de parada. Nunca revierte por su cuenta.
 // Uso:  node --env-file=<entorno> scripts/db-apply-guarded.mjs                (SIMULACRO: muestra el plan y no escribe nada)
 //       node --env-file=<entorno> scripts/db-apply-guarded.mjs --execute      (aplica)
 // Opciones: --health-url=https://…  (consulta /api/health tras cada migración) · --max-seconds=20 (si una migración tarda más, se detiene antes de la siguiente)
 // Seguridad:
 //  · Solo aplica las migraciones del manifiesto aprobado (docs/evidencia/migraciones-esperadas.json) y comprueba su huella antes de enviarlas.
-//  · Contra una base que NO sea local ni de desarrollo/pruebas exige además CONFIRM_PRODUCTION_MIGRATION="APLICAR 0026-0034 <7 primeros del commit>" en el entorno.
+//  · Contra una base que NO sea local ni de desarrollo/pruebas exige además CONFIRM_PRODUCTION_MIGRATION="APLICAR <primera>-<última del lote, 4 dígitos> <7 primeros del commit>" en el entorno
+//    (p. ej. «APLICAR 0035-0035 abc1234»): la frase cambia con cada lote y con cada commit.
 //  · Cada migración va en UN lote transaccional con su fila de _app_migrations (todo o nada). Es idempotente: una ya aplicada se salta.
 //  · Después de cada una verifica: tablas previas intactas (filas y definición), tablas nuevas = las del manifiesto y vacías, integridad y claves foráneas, registro.
 //  · Parada (código de salida ≠ 0): error de la migración (la base queda como estaba), cualquier comprobación incumplida, lentitud, o /api/health ≠ ok.
@@ -20,11 +21,13 @@ const execute = process.argv.includes("--execute"), healthUrl = arg("health-url"
 const url = process.env.TURSO_DATABASE_URL;
 if (!url) { console.error("TURSO_DATABASE_URL no definida (usa --env-file)."); process.exit(1); }
 const isSafe = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url) || url.startsWith("file:") || /(dev|test|staging)/i.test(url);
-let commit = "desconocido"; try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* sin git: solo se admite en bases de pruebas */ }
-if (execute && !isSafe && (commit === "desconocido" || process.env.CONFIRM_PRODUCTION_MIGRATION !== `APLICAR 0026-0034 ${commit.slice(0, 7)}`)) {
-  console.error(`Base NO de pruebas: para ejecutar hace falta CONFIRM_PRODUCTION_MIGRATION="APLICAR 0026-0034 ${commit.slice(0, 7)}" (autorización expresa del propietario). Abortado.`); process.exit(1);
-}
 const manifest = JSON.parse(readFileSync("docs/evidencia/migraciones-esperadas.json", "utf8")).migraciones;
+if (!manifest?.length) { console.error("El manifiesto no tiene migraciones pendientes."); process.exit(1); }
+const RANGE = `${manifest[0].name.slice(0, 4)}-${manifest.at(-1).name.slice(0, 4)}`;
+let commit = "desconocido"; try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* sin git: solo se admite en bases de pruebas */ }
+if (execute && !isSafe && (commit === "desconocido" || process.env.CONFIRM_PRODUCTION_MIGRATION !== `APLICAR ${RANGE} ${commit.slice(0, 7)}`)) {
+  console.error(`Base NO de pruebas: para ejecutar hace falta CONFIRM_PRODUCTION_MIGRATION="APLICAR ${RANGE} ${commit.slice(0, 7)}" (autorización expresa del propietario). Abortado.`); process.exit(1);
+}
 const split = (sql) => sql.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s && !/^(--[^\n]*\n?)*$/.test(s));
 const sha = (t) => createHash("sha256").update(t).digest("hex");
 const c = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN, intMode: "bigint" });

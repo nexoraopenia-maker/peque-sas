@@ -1,6 +1,6 @@
 // Reversión de ESQUEMA con guardas (de la última migración a la primera indicada). NO restaura datos ni código: ver docs/REVERSIBILIDAD.md.
-// Uso:  node --env-file=<entorno> scripts/db-rollback-guarded.mjs --to=0026_ludoteca_v2                (SIMULACRO: dice qué haría y si sería seguro)
-//       node --env-file=<entorno> scripts/db-rollback-guarded.mjs --to=0026_ludoteca_v2 --execute     (revierte)
+// Uso:  node --env-file=<entorno> scripts/db-rollback-guarded.mjs --to=<primera del lote, p. ej. 0035_ux_comercial>   (SIMULACRO: dice qué haría y si sería seguro)
+//       node --env-file=<entorno> scripts/db-rollback-guarded.mjs --to=<primera del lote> --execute   (revierte)
 // SE NIEGA (código 1, sin tocar nada) si:
 //   · alguna tabla que se borraría tiene filas (se perderían datos) o AccountMove tiene registros (hay cargos que ya cambiaron de cuenta y no volverían a su origen);
 //   · una migración a revertir no está aplicada en el orden esperado.
@@ -16,12 +16,13 @@ const url = process.env.TURSO_DATABASE_URL;
 if (!url || !to) { console.error("Uso: node --env-file=<entorno> scripts/db-rollback-guarded.mjs --to=<migración> [--execute]"); process.exit(1); }
 const isSafe = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url) || url.startsWith("file:") || /(dev|test|staging)/i.test(url);
 if (execute && !isSafe && process.env.CONFIRM_PRODUCTION_ROLLBACK !== `REVERTIR hasta ${to}`) { console.error(`Base NO de pruebas: hace falta CONFIRM_PRODUCTION_ROLLBACK="REVERTIR hasta ${to}" (autorización expresa). Abortado.`); process.exit(1); }
-const manifest = JSON.parse(readFileSync("docs/evidencia/migraciones-esperadas.json", "utf8")).migraciones;
+const approved = JSON.parse(readFileSync("docs/evidencia/migraciones-esperadas.json", "utf8"));
+const manifest = approved.migraciones;
 const idx = manifest.findIndex((m) => m.name === to);
-if (idx < 0) { console.error(`${to} no está entre las migraciones aprobadas (0026–0034).`); process.exit(1); }
+if (idx < 0) { console.error(`${to} no está entre las migraciones del lote aprobado (${manifest.map((m) => m.name).join(", ")}).`); process.exit(1); }
 const plan = manifest.slice(idx).reverse();
 const rbSplit = (sql) => sql.split(/;\s*\n/).map((x) => x.replace(/^(--[^\n]*\n)+/gm, "").trim()).filter(Boolean);
-const SCHEMA_BEFORE = "9089afaa92816f75749e6e08";                 // huella del esquema de producción (0001–0025)
+const SCHEMA_BEFORE = approved.base.huellaEsquema;                  // huella del esquema de producción ANTES del lote (base del manifiesto)
 const c = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN, intMode: "bigint" });
 
 const s0 = await snapshotAll(c);
@@ -45,5 +46,5 @@ for (const m of plan) {
 }
 const end = await snapshotAll(c); c.close();
 const back = idx === 0;
-console.log(back ? (schemaDigest(end.objs).startsWith(SCHEMA_BEFORE) ? "\n✓ El esquema es IDÉNTICO al de producción anterior a las migraciones (huella 9089afaa…)." : "\n✗ El esquema NO coincide con el de producción anterior: revisar antes de nada más.") : "\nReversión parcial terminada.");
+console.log(back ? (schemaDigest(end.objs).startsWith(SCHEMA_BEFORE) ? `\n✓ El esquema es IDÉNTICO al de producción anterior a las migraciones (huella ${SCHEMA_BEFORE.slice(0, 8)}…).` : "\n✗ El esquema NO coincide con el de producción anterior: revisar antes de nada más.") : "\nReversión parcial terminada.");
 process.exit(back && !schemaDigest(end.objs).startsWith(SCHEMA_BEFORE) ? 4 : 0);

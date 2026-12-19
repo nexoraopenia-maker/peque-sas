@@ -35,6 +35,7 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
     expect(map["0032_menu_templates"]).toEqual(["0031_menu_qr"]);          // reconstruye MenuProduct: exige la 0031
     expect(map["0034_account_move_hardening"]).toEqual(["0028_pos_caja"]);   // endurece el disparador que creó la 0028
     expect(map["0031_menu_qr"]).toEqual(["0028_pos_caja"]);                // opciones de comandas y cuentas: exige el POS
+    expect(map["0035_ux_comercial"]).toEqual(["0028_pos_caja"]);           // la geometría de las mesas referencia DiningTable (creada en la 0028)
     for (const n of ["0027_catalog_recipes", "0029_memberships", "0030_workshops"]) expect(map[n], n).toEqual([]);   // independientes entre sí
     for (const [name, deps] of Object.entries(map)) for (const d of deps) expect(pending.some((p) => p.name === d), `${name} → ${d}`).toBe(true);
   });
@@ -70,19 +71,37 @@ describe("cadena de migraciones: orden, duplicados y dependencias", () => {
   });
 });
 
-// MANIFIESTO APROBADO: las ocho migraciones exactas (huella SHA-256 de cada migration.sql y rollback.sql, tablas que crean y sentencias).
-// Si cualquiera cambia después de la aprobación, esta prueba falla. Para regenerarlo a propósito: UPDATE_MANIFEST=1 npx vitest run tests/migrations-deps.test.ts
+// MANIFIESTO APROBADO del lote PENDIENTE sobre la producción actual: la base (lo que producción tiene hoy), las migraciones exactas (huella SHA-256 de
+// migration.sql y rollback.sql, tablas que crean, lo que tocan y de qué dependen) y el resultado esperado. Lo leen prod-preflight y db-apply-guarded.
+// Si cualquier archivo cambia después de la aprobación, esta prueba falla. Para regenerarlo a propósito: UPDATE_MANIFEST=1 npx vitest run tests/migrations-deps.test.ts
+// El lote anterior (0026–0034, aplicado el 19/12/2026) queda como evidencia en docs/evidencia/migraciones-aplicadas-0026-0034.json.
 const MANIFEST = "docs/evidencia/migraciones-esperadas.json";
+const PROD_BASE = { ultima: "0034_account_move_hardening", migraciones: 34, tablas: 130, huellaEsquema: "baf7cec60e7a702faa69c857", codigo: "95d15d8" };
+const AFTER = { migraciones: 35, tablas: 133, huellaEsquema: "615e95adb0b7a4f6060994de" };
+const sinceBase = analyze(PROD_BASE.ultima).filter((m) => m.name > PROD_BASE.ultima);
 const sha = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const currentManifest = () => ({
-  descripcion: "Migraciones 0026–0034 aprobadas para la actualización de producción. Producción está en 0001–0025 (código 586e33d).",
-  migraciones: pending.map((m) => ({ name: m.name, statements: m.statements, tablesCreated: m.tablesLiveAfter, migrationSha256: sha(`prisma/migrations/${m.name}/migration.sql`), rollbackSha256: sha(`prisma/migrations/${m.name}/rollback.sql`), touchesExisting: m.touchesExisting, dependsOn: m.dependsOnMigrations.filter((d) => d > "0025_time_accounts") })),
+  descripcion: `Lote pendiente sobre producción (${PROD_BASE.migraciones} migraciones, hasta ${PROD_BASE.ultima}; código ${PROD_BASE.codigo}).`,
+  base: PROD_BASE,
+  despues: AFTER,
+  migraciones: sinceBase.map((m) => ({ name: m.name, statements: m.statements, tablesCreated: m.tablesLiveAfter, migrationSha256: sha(`prisma/migrations/${m.name}/migration.sql`), rollbackSha256: sha(`prisma/migrations/${m.name}/rollback.sql`), touchesExisting: m.touchesExisting, dependsOn: m.dependsOnMigrations.filter((d) => d > PROD_BASE.ultima) })),
 });
-describe("manifiesto de las ocho migraciones aprobadas", () => {
+describe("manifiesto del lote pendiente sobre producción", () => {
   it("coincide EXACTAMENTE con los archivos actuales (nombre, huellas, tablas que crean y lo que tocan)", () => {
     if (process.env.UPDATE_MANIFEST === "1") writeFileSync(MANIFEST, JSON.stringify(currentManifest(), null, 2) + "\n");
     const approved = JSON.parse(readFileSync(MANIFEST, "utf8"));
-    expect(approved.migraciones.map((m: { name: string }) => m.name)).toEqual(["0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security", "0034_account_move_hardening"]);
+    expect(approved.migraciones.map((m: { name: string }) => m.name)).toEqual(["0035_ux_comercial"]);
     expect(currentManifest()).toEqual(approved);
+  });
+  it("la 0035 es aditiva: crea tres tablas y no toca NADA de lo que producción ya tiene (ni tablas, ni columnas, ni disparadores, ni filas)", () => {
+    const m = sinceBase.find((x) => x.name === "0035_ux_comercial")!;
+    expect(m.tablesCreated.slice().sort()).toEqual(["DiningTableLayout", "FloorPlan", "TenantBranding"]);
+    expect(m.touchesExisting).toEqual([]);
+    expect(m.hasRollback).toBe(true);
+  });
+  it("el lote ya aplicado (0026–0034) se conserva como evidencia y sus huellas siguen siendo las de los archivos", () => {
+    const old = JSON.parse(readFileSync("docs/evidencia/migraciones-aplicadas-0026-0034.json", "utf8"));
+    expect(old.migraciones.map((m: { name: string }) => m.name)).toEqual(["0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security", "0034_account_move_hardening"]);
+    for (const m of old.migraciones) { expect(sha(`prisma/migrations/${m.name}/migration.sql`), m.name).toBe(m.migrationSha256); expect(sha(`prisma/migrations/${m.name}/rollback.sql`), m.name).toBe(m.rollbackSha256); }
   });
 });

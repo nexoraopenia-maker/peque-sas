@@ -36,14 +36,15 @@ test("configurar: medio de pago «Link de pago» con n.º de operación y dos me
   await expect(page.getByTestId("method-row")).toHaveCount(6);                                     // los 5 de siempre + el nuevo
   // mesas
   await page.goto("/pos/tables");
-  for (const [name, x, y] of [["T1", "20", "30"], ["T2", "60", "30"]] as const) {
+  for (const name of ["T1", "T2"]) {
     const f = page.getByTestId("new-table-form");
+    if (!(await f.isVisible())) await page.getByText("Nueva mesa").click();
     await f.getByLabel("Nombre o número").fill(name); await f.getByLabel("Zona (salón, terraza…)").fill("Salón");
-    await f.getByLabel("Posición horizontal (0–100)").fill(x); await f.getByLabel("Posición vertical (0–100)").fill(y);
     await f.getByRole("button", { name: "Crear mesa" }).click();
     await expect(page.getByText("Mesa creada")).toBeVisible();
   }
   const dup = page.getByTestId("new-table-form");
+  if (!(await dup.isVisible())) await page.getByText("Nueva mesa").click();
   await dup.getByLabel("Nombre o número").fill("T1"); await dup.getByRole("button", { name: "Crear mesa" }).click();
   await expect(page.getByText("Ya existe una mesa llamada «T1»")).toBeVisible();
   // otras pruebas de la suite (carta QR) también crean mesas en este establecimiento: se verifica lo propio, no el total
