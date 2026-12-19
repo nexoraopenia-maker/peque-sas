@@ -40,5 +40,31 @@ La base local queda en 35/35 migraciones (0001–0035).
 
 **Doble cobro («Cobrar ahora» / «Enviar a caja»).** Ninguno de los dos botones cobra: crean UNA comanda (clave de operación; los botones se bloquean mientras se envía) y abren la cuenta en el cobro. El único camino que cobra es `settleTabAction` (clave de operación, exige turno, cierra la cuenta). El cobro rápido de la cola usa esa misma acción. Cubierto por `e2e/v2-21-barra-cobro.spec.ts` y `e2e/v2-17-cola-rapida.spec.ts`.
 
-## Resultados de validación
-Ver el final de este documento (se completa tras ejecutar las pruebas).
+## Fallos E2E del log `e2e-v2-17.log` (5) y su causa
+
+| Prueba | Causa | Solución |
+|---|---|---|
+| `menu.spec.ts:197` (y revalidar :231) | La cola mostraba «Pedido QR» en vez de «Para llevar» | `kitchenBoard`: un QR sin mesa muestra «Para llevar» (con insignia «QR» y el nombre). :231 (rechazar) pasa |
+| `v2-6-food-experience.spec.ts:209` | Espera `/dashboard` tras el login, pero el mozo (recepción sin caja) aterriza en `/pos` por diseño de V2-17 | El helper acepta `/dashboard` o `/pos` |
+| `security.spec.ts:22`, `workshops.spec.ts:160` | Igual que la anterior | Igual |
+| `v2-17-cola-rapida.spec.ts:134` (mozo en tablet) | Igual: su helper de login solo esperaba `/dashboard` | Pasa con el helper corregido; la expectativa específica (recepción con caja → `/dashboard`, sin caja → `/pos`) se mantiene |
+
+## Otras pruebas que hubo que adaptar al integrar (no eran bugs del producto)
+- `pos.spec.ts`: el filtro `hasText: "Mesa T1"` coincidía con la opción «Mesa T1 (Salón)» del selector «Cargar a cuenta» de otra tarjeta; ahora busca el texto exacto del lugar.
+- `time-accounts.spec.ts`: usa los campos de v2-20 (`warningMinutes-input`, `graceMinutes-input`).
+- `v2-20-personal-ajustes.spec.ts`, `circuito.tablet.spec.ts`: el login pasa por `/inicio` (V2-17); aceptan `/dashboard`, `/pos` o `/change-password`.
+- `v2-21-barra-cobro.spec.ts`: el pedido se toma en el cajón de V2-17 (se desliza el cajón, no la página); «Cobrar ahora» sustituye a «Enviar a caja» en para llevar/mostrador; «Enviar pedido» vuelve a la cola.
+- `circuito.tablet.spec.ts`: total de Ana por diferencia (otras pruebas le cargan consumo), «Despachar» en vez de preparar→listo→entregar, despacho por número de los pedidos pendientes, y turno de caja idempotente en el escenario «solo ludoteca».
+
+## Resultados de validación (commit final de la rama)
+| Verificación | Resultado |
+|---|---|
+| `tsc --noEmit` | limpio |
+| `eslint .` | limpio |
+| Unitarias (`npm test`) | 71 archivos, **912 pasan** (44 archivos de integración se omiten sin `RUN_REMOTE_TESTS`) |
+| Integración (`npm run test:remote`, base local `file:`) | 40 archivos, **430 pasan**, 16 omitidas |
+| `npm run build` | OK |
+| E2E completo (`npx playwright test`, chromium + iPad/WebKit emulado) | **166/166 pasan** (14,8 min) |
+| Migraciones | `git diff main -- prisma` vacío; base local 35/35; **0036 ni existe ni se ejecutó** |
+
+Notas honestas: la última pasada se hizo con otra sesión corriendo Playwright en `../peque-sas-caja` (carga alta); no hubo fallos de tiempo. La prueba en iPad **físico** sigue pendiente: ver `docs/CHECKLIST_IPAD_STAGING.md`. Las pruebas de integración se ejecutaron antes del último ajuste de la barra (solo interfaz, sin cambios de servidor).
