@@ -100,7 +100,7 @@ export default async function TabPage({ params, searchParams }: { params: Promis
       {open && (
         <section className="space-y-2" aria-label="Agregar comanda">
           <h2 className="font-semibold">Agregar comanda</h2>
-          <OrderBuilder products={products} dishes={dishes} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" />
+          <OrderBuilder products={products} dishes={dishes} accountId={accountId} keyValue={randomUUID()} submitLabel="Agregar comanda a la cuenta" cashOpen={!!cash} />
         </section>
       )}
 
@@ -145,7 +145,7 @@ export default async function TabPage({ params, searchParams }: { params: Promis
       )}
 
       {open && hasLive && (
-        <form action={settleTabAction} className="space-y-3 rounded-lg border-2 border-primary/40 p-4" data-testid="settle-form">
+        <form action={settleTabAction} id="cobrar" className="scroll-mt-4 space-y-3 rounded-lg border-2 border-primary/40 p-4" data-testid="settle-form">
           <input type="hidden" name="accountId" value={accountId} /><input type="hidden" name="key" value={randomUUID()} />
           <h2 className="font-semibold">Cobrar {formatSoles(total)}</h2>
           {!cash && <p className="text-sm text-warning-fg">No hay turno de caja abierto: <Link href="/cash-register" className="underline">abre el turno</Link> para cobrar.</p>}

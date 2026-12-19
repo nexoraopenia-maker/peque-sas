@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { forbidden } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { requireModule, requirePermission, userCan } from "@/lib/rbac";
 import { BillingError, getOpenSession } from "@/lib/billing/service";
@@ -54,7 +54,10 @@ export async function createOrderAction(form: FormData) {
   const r = await run(back, async () => createOrder({ tenantId, userId: user.id, accountId, service: accountId ? undefined : { kind, tableId, customerName: text(form, "customer", 60) || null, guests: Number(form.get("guests")) || null }, items: await priceStaffItems(tenantId, raw), notes: text(form, "notes", 200) || null, idempotencyKey: text(form, "key", 80) || randomUUID() }));
   if (!r.duplicate) await audit({ tenantId, actorId: user.id, action: "order.create", entity: "PosOrder", entityId: r.orderId, metadata: { number: r.number, items: raw.length, configured: raw.filter((x) => x.selections !== undefined).length } });
   refresh();
-  doneOk(tabUrl(r.accountId), r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`);
+  const msg = r.duplicate ? `Comanda #${r.number} ya registrada` : `Comanda #${r.number} enviada a cocina`;
+  // V2-21: «Enviar a caja» abre la cuenta directo en el cobro. No cobra: el cobro sigue siendo `settleTabAction` (clave de operación, una vez por cuenta)
+  if (text(form, "to", 10) === "caja") redirect(`${tabUrl(r.accountId)}?ok=${encodeURIComponent(msg)}#cobrar`);   // el mensaje va ANTES del fragmento (doneOk lo pondría después)
+  doneOk(tabUrl(r.accountId), msg);
 }
 
 export async function advanceOrderAction(form: FormData) {

@@ -5,6 +5,7 @@ import { formatSoles } from "@/lib/billing/money";
 import type { Selection } from "@/lib/menu/engine";
 import type { Dish } from "@/lib/menu/service";
 import { Configurator } from "@/components/menu/configurator";
+import { OrderBar } from "@/components/pos/order-bar";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ type Armed = { key: number; productId: string; name: string; selections: Selecti
  * helado, waffle, malteada, postre, bebida…) se arman con el configurador: eligen tamaño, ingredientes y extras, ven el dibujo y el precio, y la comanda lleva el detalle a cocina.
  * El precio lo calcula el servidor (aquí solo se muestra una vista previa); la clave de operación evita que un doble toque cree dos comandas.
  */
-export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, keyValue, submitLabel = "Enviar comanda a cocina" }: { products: BuilderProduct[]; dishes?: Dish[]; accountId?: string; tableId?: string; kind?: "TABLE" | "TAKEAWAY" | "COUNTER"; keyValue: string; submitLabel?: string }) {
+export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, keyValue, submitLabel = "Enviar comanda a cocina", cashOpen = true }: { products: BuilderProduct[]; dishes?: Dish[]; accountId?: string; tableId?: string; kind?: "TABLE" | "TAKEAWAY" | "COUNTER"; keyValue: string; submitLabel?: string; /** V2-21: sin turno abierto no se ofrece «Enviar a caja» */ cashOpen?: boolean }) {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [armed, setArmed] = useState<Armed[]>([]);
   const [open, setOpen] = useState<Dish | null>(null);
@@ -42,7 +43,7 @@ export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, 
 
   return (
     <>
-    <form action={createOrderAction} className="space-y-3 rounded-lg border border-border p-3" data-testid="order-builder">
+    <form action={createOrderAction} className="space-y-3 rounded-lg border border-border p-3 pb-4" data-testid="order-builder">
       <input type="hidden" name="key" value={keyValue} />
       {accountId && <input type="hidden" name="accountId" value={accountId} />}
       {tableId && <input type="hidden" name="tableId" value={tableId} />}
@@ -54,14 +55,14 @@ export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, 
         <Field label="Nota para cocina (opcional)"><Input name="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} className="w-64" /></Field>
       </div>
       {products.length === 0 && <p className="text-sm text-muted-foreground">No hay productos disponibles para vender. Revisa el catálogo en Inventario.</p>}
-      {byCat.map(([cat, list]) => (
-        <section key={cat} className="space-y-1">
+      {byCat.map(([cat, list], i) => (
+        <section key={cat} className={`space-y-1 ${i === byCat.length - 1 ? "pb-16" : ""}`} data-testid="product-section">
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{cat}</h3>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((p) => {
               const r = rows[p.id], dish = dishOf.get(p.id), mine = armed.filter((a) => a.productId === p.id).reduce((n, a) => n + a.qty, 0);
               return (
-                <li key={p.id} className={`rounded-md border p-2 text-sm ${r || mine ? "border-primary bg-primary/5" : "border-border"}`}>
+                <li key={p.id} className={`scroll-mb-32 rounded-md border p-2 text-sm ${r || mine ? "border-primary bg-primary/5" : "border-border"}`}>
                   {dish ? (
                     <button type="button" className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setOpen(dish)} aria-label={`Armar ${p.name}`} data-testid={`arm-${p.name}`}>
                       <span className="font-medium">{p.name}<span className="ml-1 rounded bg-primary/10 px-1 text-[10px] font-semibold uppercase">Armar</span></span><span className="whitespace-nowrap">desde {formatSoles(p.priceCents)}</span>
@@ -103,11 +104,7 @@ export function OrderBuilder({ products, dishes = [], accountId, tableId, kind, 
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-        <p className="text-sm">{count === 0 ? "Toca los productos para armar la comanda." : <><span className="font-semibold">{count}</span> ítems · <span className="font-semibold" data-testid="builder-total">{formatSoles(total)}</span></>}</p>
-        <Button disabled={count === 0}>{submitLabel}</Button>
-      </div>
-
+      <OrderBar count={count} totalCents={total} secondaryLabel={submitLabel} cashOpen={cashOpen} />
     </form>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label={`Armar ${open.name}`} data-testid="arm-dialog" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>

@@ -101,14 +101,14 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
               )}
               {sel.tabs.length > 1
                 ? <p className="text-sm text-muted-foreground">La mesa tiene varias cuentas: abre la que corresponda para agregar una comanda.</p>
-                : <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} {...(sel.tabs[0] ? { accountId: sel.tabs[0].accountId } : { tableId: sel.id, kind: "TABLE" as const })} submitLabel={sel.tabs[0] ? "Agregar comanda a la cuenta" : "Abrir cuenta y enviar a cocina"} />}
+                : <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} {...(sel.tabs[0] ? { accountId: sel.tabs[0].accountId } : { tableId: sel.id, kind: "TABLE" as const })} submitLabel={sel.tabs[0] ? "Agregar comanda a la cuenta" : "Abrir cuenta y enviar a cocina"} cashOpen={!!cash} />}
             </section>
           )}
 
           {kind && (
             <section className="space-y-2 rounded-lg border border-border p-4" data-testid="new-order-panel">
               <h2 className="font-semibold">{SERVICE_LABEL[kind]}</h2>
-              <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} kind={kind} submitLabel="Enviar comanda a cocina" />
+              <OrderBuilder products={products} dishes={dishes} keyValue={randomUUID()} kind={kind} submitLabel="Enviar comanda a cocina" cashOpen={!!cash} />
             </section>
           )}
 
