@@ -40,9 +40,13 @@ describe("ilustraciones de la carta", () => {
     expect(illustrationFor({ name: "Té de manzanilla" })).toBe("te");
     expect(illustrationFor({ name: "Inca Kola 1 L" })).toBe("gaseosa");
     expect(illustrationFor({ name: "La especial de la casa", template: "ICE_CREAM" })).toBe("helado");
-    expect(illustrationFor({ name: "Combo familiar", categoryName: "Bebidas frías" })).toBe("bebida");
-    expect(illustrationFor({ name: "Combo familiar", categoryName: "Cumpleaños" })).toBe("bolsa-sorpresa");
+    expect(illustrationFor({ name: "Especial familiar", categoryName: "Bebidas frías" })).toBe("bebida");
+    expect(illustrationFor({ name: "Especial familiar", categoryName: "Cumpleaños" })).toBe("bolsa-sorpresa");
     expect(illustrationFor({ name: "Menú del día" })).toBe("plato");
+    expect(illustrationFor({ name: "Combo cumpleañero" })).toBe("combo");
+    expect(illustrationFor({ name: "Promo hamburguesa + gaseosa" })).toBe("combo");
+    expect(illustrationFor({ name: "Menú infantil" })).toBe("combo");
+    expect(illustrationFor({ name: "Especial", categoryName: "Combos y promociones" })).toBe("combo");
   });
 });
 

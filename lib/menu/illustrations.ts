@@ -6,7 +6,7 @@ import type { Template } from "./presets";
  */
 export const ILLUSTRATIONS = [
   "cafe", "te", "helado", "agua", "gaseosa", "jugo", "galletas", "chocolate", "papas", "bolsa-sorpresa", "calcetines",
-  "hamburguesa", "pizza", "waffle", "malteada", "postre", "bebida", "sandwich", "regalo", "juguete", "plato",
+  "hamburguesa", "pizza", "waffle", "malteada", "postre", "bebida", "sandwich", "regalo", "juguete", "plato", "combo",
 ] as const;
 export type Illustration = (typeof ILLUSTRATIONS)[number];
 
@@ -14,6 +14,7 @@ const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replac
 
 // El orden importa: lo más específico primero («helado de café» es helado; «café con leche» es café).
 const BY_NAME: [RegExp, Illustration][] = [
+  [/\bcombo|\bpromo\b|\bpack\b|\bmenu infantil|\bcajita|\bduo\b|\btrio\b/, "combo"],
   [/\bbolsa(s)? sorpresa|\bsorpresa\b|\bpinata|\bcotillon/, "bolsa-sorpresa"],
   [/\bcalcet|\bmedias\b/, "calcetines"],
   [/\bhelad|\bice ?cream|\bpaleta helada|\bsundae|\bcono\b/, "helado"],
@@ -42,7 +43,7 @@ const BY_CATEGORY: [RegExp, Illustration][] = [
   [/\bhelad/, "helado"], [/\bpostre|\bdulce|\bpasteler/, "postre"], [/\bcafe|\bcafeteria/, "cafe"],
   [/\bbebida|\brefresco|\bjugo/, "bebida"], [/\bsnack|\bpiqueo|\bgolosina|\bsnacks/, "papas"],
   [/\bhamburgues/, "hamburguesa"], [/\bpizza/, "pizza"], [/\bsandwich|\bsanguch/, "sandwich"],
-  [/\bcumple|\bfiesta|\bevento/, "bolsa-sorpresa"], [/\bjuguete|\bjuego/, "juguete"], [/\baccesorio|\btienda|\bregalo/, "regalo"],
+  [/\bcombo|\bpromo/, "combo"], [/\bcumple|\bfiesta|\bevento/, "bolsa-sorpresa"], [/\bjuguete|\bjuego/, "juguete"], [/\baccesorio|\btienda|\bregalo/, "regalo"],
 ];
 
 export function illustrationFor(p: { name: string; template?: Template | null; categoryName?: string | null }): Illustration {

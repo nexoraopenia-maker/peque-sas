@@ -46,7 +46,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0034", () => {
   });
   afterAll(() => { raw.close(); rmSync(dir, { recursive: true, force: true }); });
 
-  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018 a 0034", async () => {
+  it("detecta el atraso: las tablas nuevas no existen y faltan exactamente 0018 a 0035", async () => {
     const { tableExists, schemaStatus, migrationApplied, __resetSchemaCache } = await import("@/lib/db/schema");
     __resetSchemaCache();
     expect(await tableExists("LoginAttempt")).toBe(true);
@@ -55,7 +55,7 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0034", () => {
     expect(await tableExists("PlaygroundExtension")).toBe(false);
     expect(await migrationApplied("0019_modules")).toBe(false);
     expect(await migrationApplied("0017_onboarding")).toBe(true);
-    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations", "0022_pickup_incidents", "0023_events", "0024_import_batches", "0025_time_accounts", "0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security", "0034_account_move_hardening", "0035_ux_comercial"], expected: 34, applied: 17 });
+    expect(await schemaStatus()).toMatchObject({ ok: false, pending: ["0018_playground_extension", "0019_modules", "0020_impersonation", "0021_automations", "0022_pickup_incidents", "0023_events", "0024_import_batches", "0025_time_accounts", "0026_ludoteca_v2", "0027_catalog_recipes", "0028_pos_caja", "0029_memberships", "0030_workshops", "0031_menu_qr", "0032_menu_templates", "0033_security", "0034_account_move_hardening", "0035_ux_comercial"], expected: 35, applied: 17 });
   });
 
   it("iniciar y cerrar sesión del SuperAdmin ya no depende de la tabla de sesiones de soporte (causa del error en producción)", async () => {
@@ -692,5 +692,52 @@ describe("código nuevo sobre una base SIN las migraciones 0018 a 0034", () => {
     const after = await trig();
     expect(after).not.toBe(before); expect(after).toContain(`NOT EXISTS (SELECT 1 FROM "Account" a`);
     expect((await raw.execute(`SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table'`)).rows[0]!.n).toEqual(tables);   // ninguna tabla nueva ni borrada
+  });
+  it("V2-12: SIN la 0035 el plano y la marca funcionan como siempre; al aplicarla solo aparecen tres tablas nuevas y todo se puede guardar", async () => {
+    const { __resetSchemaCache, schemaStatus } = await import("@/lib/db/schema");
+    __resetSchemaCache();
+    const floor = await import("@/lib/pos/floor"), brand = await import("@/lib/branding/service");
+    const f0 = await floor.getFloor(T);
+    expect(f0).toMatchObject({ ready: false, widthCm: 1200, depthCm: 800, gridCm: 50 });
+    const m1 = (await floor.floorTables(T, f0)).find((t) => t.name === "M1")!;
+    expect(m1.saved).toBe(false);
+    // arrastrar sin la 0035: guarda la posición en % como siempre (medidas y rotación no se persisten todavía)
+    await floor.saveTableGeometry(T, owner, m1.id, { xCm: 600, yCm: 400, widthCm: 80, depthCm: 80, rotation: 0 });
+    expect((await raw.execute({ sql: `SELECT "posX","posY" FROM "DiningTable" WHERE "id" = ?`, args: [m1.id] })).rows[0]).toMatchObject({ posX: 50, posY: 50 });
+    await expect(floor.saveFloor(T, owner, { widthCm: 1000, depthCm: 800, gridCm: 50 })).rejects.toThrow(/0035/);
+    expect(await brand.getBranding(T)).toBeNull();
+    await expect(brand.saveBrandColors(T, owner, "#123456", "")).rejects.toThrow(/0035/);
+    const defs = async () => (await raw.execute(`SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)).rows.map((r) => `${r.name}|${r.sql}`);
+    const before = await defs();
+    await applyMigrations(migDirs.filter((m) => m === "0035_ux_comercial"));
+    __resetSchemaCache();
+    expect(await schemaStatus()).toMatchObject({ ok: true, pending: [], applied: 35, expected: 35 });
+    const after = await defs();
+    expect(after.length).toBe(before.length + 3);
+    expect(before.every((d) => after.includes(d))).toBe(true);                                       // ninguna tabla existente cambia de definición
+    // plano: medidas del salón, cuadrícula, posición precisa, tamaño y rotación
+    await floor.saveFloor(T, owner, { widthCm: 1000, depthCm: 800, gridCm: 25 });
+    expect(await floor.getFloor(T)).toMatchObject({ ready: true, widthCm: 1000, gridCm: 25 });
+    await floor.saveTableGeometry(T, owner, m1.id, { xCm: 312, yCm: 210, widthCm: 160, depthCm: 80, rotation: 90 });
+    const saved = (await floor.floorTables(T, await floor.getFloor(T))).find((t) => t.id === m1.id)!;
+    expect(saved).toMatchObject({ saved: true, layout: { xCm: 312, yCm: 210, widthCm: 160, depthCm: 80, rotation: 90 } });
+    expect((await raw.execute({ sql: `SELECT "posX" FROM "DiningTable" WHERE "id" = ?`, args: [m1.id] })).rows[0]).toMatchObject({ posX: 31 });   // % sincronizado
+    await expect(floor.saveFloor(T, owner, { widthCm: 250, depthCm: 250, gridCm: 25 })).rejects.toThrow(/quedarían fuera del salón: M1/);
+    await expect(raw.execute({ sql: `INSERT INTO "DiningTableLayout" ("id","tenantId","tableId","xCm","yCm","widthCm","depthCm","rotation","updatedAt") VALUES ('l-bad',?,'no-existe',1,1,80,80,0,?)`, args: [T, now] })).rejects.toThrow(/FOREIGN KEY/i);
+    // marca: colores, logo ligero validado por bytes, dirección https
+    await brand.saveBrandColors(T, owner, "#123456", "#F59E0B");
+    expect(await brand.getBranding(T)).toMatchObject({ primaryColor: "#123456", accentColor: "#f59e0b", logo: null });
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(40).fill(1)]);
+    await brand.saveLogoBytes(T, owner, png);
+    expect(await brand.getLogoBytes(T)).toMatchObject({ mime: "image/png" });
+    await expect(brand.saveLogoBytes(T, owner, new Uint8Array(200 * 1024).fill(1))).rejects.toThrow(/150 KB/);
+    await expect(brand.saveLogoBytes(T, owner, new Uint8Array(64).fill(7))).rejects.toThrow(/PNG, WebP o JPEG/);
+    await expect(brand.saveLogoUrl(T, owner, "http://inseguro.pe/logo.png")).rejects.toThrow(/https/);
+    await expect(brand.saveLogoUrl(T, owner, "https://localhost/logo.png")).rejects.toThrow(/pública/);
+    await brand.saveLogoUrl(T, owner, "https://mi-local.pe/logo.png");
+    expect(await brand.getBranding(T)).toMatchObject({ logo: "url", logoUrl: "https://mi-local.pe/logo.png" });
+    expect(await brand.getLogoBytes(T)).toBeNull();                                                  // la dirección reemplaza al archivo
+    await expect(raw.execute({ sql: `UPDATE "TenantBranding" SET "primaryColor" = 'red' WHERE "tenantId" = ?`, args: [T] })).rejects.toThrow(/CHECK/i);
+    await expect(raw.execute({ sql: `UPDATE "TenantBranding" SET "logoUrl" = 'javascript:alert(1)' WHERE "tenantId" = ?`, args: [T] })).rejects.toThrow(/CHECK/i);
   });
 });

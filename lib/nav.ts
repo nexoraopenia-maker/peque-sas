@@ -7,7 +7,7 @@ import type { Feature } from "@/lib/plans/pure";
  * al navegador solo llegan los enlaces permitidos. Ocultar un enlace NO es la protección: cada ruta y acción sigue autorizando en servidor.
  */
 export type NavGroupKey = "operacion" | "finanzas" | "clientes" | "configuracion";
-export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables" | "membership" | "workshop";
+export type NavIcon = "dashboard" | "playground" | "daycare" | "board" | "reservations" | "cash" | "invoices" | "expenses" | "inventory" | "reports" | "receipts" | "families" | "marketing" | "inbox" | "whatsapp" | "bot" | "automations" | "incidents" | "sunat" | "portal" | "users" | "billing" | "pos" | "kitchen" | "tables" | "membership" | "workshop" | "brand";
 export type NavAccent = "playground" | "daycare" | "reservations" | "cash" | "clients" | "settings";
 
 export type NavItem = { href: string; label: string; icon: NavIcon; group: NavGroupKey; accent: NavAccent; perm: Permission; module?: ModuleKey; /** basta con UNO de estos módulos (p. ej. Incidencias: ludoteca o guardería) */ anyModule?: ModuleKey[]; feature?: Feature };
@@ -45,6 +45,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/settings/automations", label: "Automatizaciones", icon: "automations", group: "configuracion", accent: "settings", perm: "automations:manage", feature: "AUTOMATIONS" },
   { href: "/settings/sunat", label: "Facturación SUNAT", icon: "sunat", group: "configuracion", accent: "settings", perm: "settings:manage", feature: "SUNAT" },
   { href: "/settings/payments", label: "Medios de pago", icon: "cash", group: "configuracion", accent: "settings", perm: "settings:manage" },
+  { href: "/settings/branding", label: "Marca y apariencia", icon: "brand", group: "configuracion", accent: "settings", perm: "settings:manage" },
   { href: "/settings/portal", label: "Portal de padres", icon: "portal", group: "configuracion", accent: "settings", perm: "settings:limited", module: "PARENT_PORTAL" },
   { href: "/settings/users", label: "Trabajadores", icon: "users", group: "configuracion", accent: "settings", perm: "users:manage" },
   { href: "/settings/audit", label: "Auditoría", icon: "reports", group: "configuracion", accent: "settings", perm: "settings:manage" },
