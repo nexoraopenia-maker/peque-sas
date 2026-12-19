@@ -9,7 +9,6 @@ const GRACE_PRESETS = [0, 5, 10, 15, 20];
 const WARN_PRESETS = [3, 5, 10, 15];
 
 function NumberChoice({ name, label, hint, value, setValue, presets, min, max, unit }: { name: string; label: string; hint: string; value: string; setValue: (v: string) => void; presets: number[]; min: number; max: number; unit: string }) {
-  const id = `${name}-input`;
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{label}</legend>
@@ -18,9 +17,10 @@ function NumberChoice({ name, label, hint, value, setValue, presets, min, max, u
           <button key={n} type="button" onClick={() => setValue(String(n))} aria-pressed={value === String(n)}
             className={`min-h-11 min-w-11 rounded-md border px-3 text-sm font-medium ${value === String(n) ? "border-primary bg-primary/10" : "border-input"}`} data-testid={`${name}-preset-${n}`}>{n === 0 ? "Sin" : n}</button>
         ))}
-        <label htmlFor={id} className="text-sm text-muted-foreground">Otro valor:</label>
-        <input id={id} name={name} type="number" inputMode="numeric" min={min} max={max} step={1} required value={value} onChange={(e) => setValue(e.target.value)}
-          className="h-11 w-24 rounded-md border border-input bg-background px-3 text-sm" data-testid={`${name}-input`} />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">Otro valor:
+          <input name={name} type="number" inputMode="numeric" min={min} max={max} step={1} required value={value} onChange={(e) => setValue(e.target.value)}
+            className="h-11 w-24 rounded-md border border-input bg-background px-3 text-sm text-foreground" data-testid={`${name}-input`} />
+        </label>
         <span className="text-sm text-muted-foreground">{unit}</span>
       </div>
       <p className="text-xs text-muted-foreground">{hint}</p>

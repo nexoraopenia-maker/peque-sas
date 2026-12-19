@@ -56,7 +56,7 @@ test("ajustes de tiempo: valores rápidos táctiles, guardado y persistencia", a
 test("trabajadores: crear, editar correo (con duplicado rechazado) y ver la sesión anterior cerrada", async ({ page, browser }: { page: Page; browser: Browser }) => {
   await loginOk(page, S().lud);
   pwA = await createWorker(page, `Ana ${run}`, emailA());
-  pwB = await createWorker(page, `Beto ${run}`, emailB());
+  await createWorker(page, `Beto ${run}`, emailB());
   // Ana inicia sesión en otro dispositivo (queda con historial: el inicio de sesión se audita)
   const ctx2 = await browser.newContext({ ...devices["iPad (gen 7)"], locale: "es-PE", extraHTTPHeaders: { "x-forwarded-for": randomIp() } });
   const p2 = await ctx2.newPage();
