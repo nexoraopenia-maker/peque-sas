@@ -83,9 +83,15 @@ test("Cafetería «Cargar a cuenta» → Cocina muestra el origen → Caja bloqu
   await expect(row.getByTestId("cash-stay")).toBeVisible();
   await expect(row.getByTestId("cash-consumption")).toBeVisible();
   // cocina (V2-17): «Despachar» en 1 toque lleva la comanda hasta entregada (sin pasos «preparar → listo → entregar»)
+  // en la suite completa Ana puede tener además comandas de otras pruebas (p. ej. pos.spec) cuya tarjeta no lleva su nombre: se despachan todas las que Caja dice que faltan por entregar
+  const pending = [...(await row.getByTestId("cash-pending-orders").innerText()).matchAll(/#(\d+)/g)].map((m) => m[1]!);
+  expect(pending.length).toBeGreaterThan(0);
   await page.goto("/kitchen");
-  await page.getByTestId("kitchen-card").filter({ hasText: "Ana Tiempo E2E" }).getByTestId("queue-dispatch").click();
-  await expect(page.getByText(/Comanda #\d+ despachada/)).toBeVisible();
+  for (const n of pending) {
+    const card = page.getByTestId("kitchen-card").filter({ hasText: new RegExp(`#${n}(?!\\d)`) });
+    await card.getByTestId("queue-dispatch").click();
+    await expect(page.getByText(new RegExp(`Comanda #${n} despachada`))).toBeVisible();
+  }
   await page.goto("/cash-register");
   await expect(page.getByTestId("cash-account").filter({ hasText: "Ana Tiempo E2E" }).getByTestId("cash-pending-orders")).toHaveCount(0);
   expect(await noOverflow(page)).toBe(true);
