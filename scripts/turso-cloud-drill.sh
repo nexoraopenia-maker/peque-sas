@@ -80,23 +80,27 @@ pitr)
   echo; echo "Punto de restauración CONSERVADO: $NAME (cuenta como una base de tu plan). Para recuperar: apuntar TURSO_DATABASE_URL/TURSO_AUTH_TOKEN de Production a esa base y volver a desplegar (docs/RECUPERACION_TURSO.md §4). Para borrarlo: $T db destroy $NAME --yes"
   ;;
 respaldo)
-  NAME="peques-restore-backup-$STAMP"
+  NAME="peques-restore-file-$STAMP"; NAME2="peques-restore-sql-$STAMP"
   BK="$HOME/peque-sas-backups/produccion/20261218T144437Z.tar.enc"; KEY="peque-sas-backup-produccion-20261218T144437Z"
-  say "Restaurar NUESTRO respaldo cifrado en una base NUEVA de Turso ($NAME) y compararlo"
-  if [ "$DRY" = 0 ]; then
-    BKPASS="$(security find-generic-password -a "$USER" -s "$KEY" -w)" openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BKPASS -in "$BK" | tar -xf - -C "$TMP"
-  else printf '   [simulacro] descifrar %s con la clave del Llavero en un directorio temporal privado\n' "$BK"; fi
-  S0=$(date +%s); run "$T" db create "$NAME" --from-dump "$TMP/20261218T144437Z/backup.sql" --wait; echo "   creación desde el volcado: $(( $(date +%s) - S0 )) s"
-  [ "$DRY" = 0 ] && trap 'echo "== Destruir la base restaurada $NAME (contiene datos reales) =="; "$T" db destroy "$NAME" --yes >/dev/null 2>&1 && echo "✓ destruida"; rm -rf "${TMP:?}"' EXIT
-  if [ "$DRY" = 0 ]; then
-    export TOK_BK="$("$T" db tokens create "$NAME" -r -e 1d)"; URL_BK="$("$T" db show "$NAME" --url)"
-    say "Comparación de las 78 tablas: respaldo descifrado ⟷ base restaurada en Turso"; S0=$(date +%s)
-    node scripts/db-compare.mjs --a="file:$TMP/20261218T144437Z/backup.db" --b="$URL_BK" --b-token-env=TOK_BK || echo "✗ DIFERENCIAS"
+  [ "$DRY" = 0 ] && trap 'echo "== Destruir las bases restauradas (contienen datos reales) =="; for n in "$NAME" "$NAME2"; do "$T" db destroy "$n" --yes >/dev/null 2>&1 && echo "✓ $n destruida"; done; rm -rf "${TMP:?}"' EXIT
+  say "Descifrar NUESTRO respaldo con la clave del Llavero (directorio temporal privado)"
+  if [ "$DRY" = 0 ]; then S0=$(date +%s); BKPASS="$(security find-generic-password -a "$USER" -s "$KEY" -w)" openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BKPASS -in "$BK" | tar -xf - -C "$TMP"; echo "   ($(( $(date +%s) - S0 )) s)"
+    node scripts/db-backup-verify.mjs "$TMP/20261218T144437Z" --migrations-upto=0025_time_accounts | grep -E "RESPALDO|VERIFICACIÓN" ; fi
+  verify() {   # $1 = nombre de la base restaurada
+    export TOK_BK="$("$T" db tokens create "$1" -r -e 1d)"; local U; U="$("$T" db show "$1" --url)"
+    echo "-- comparación de las 78 tablas con el respaldo descifrado"; S0=$(date +%s)
+    node scripts/db-compare.mjs --a="file:$TMP/20261218T144437Z/backup.db" --b="$U" --b-token-env=TOK_BK || echo "✗ DIFERENCIAS"
     echo "   ($(( $(date +%s) - S0 )) s)"
-    say "Integridad, claves foráneas, migraciones y esquema de la base restaurada (solo lectura)"
-    { echo "TURSO_DATABASE_URL=$URL_BK"; echo "TURSO_AUTH_TOKEN=$TOK_BK"; } > "$TMP/bk.env"; chmod 600 "$TMP/bk.env"
-    node --env-file="$TMP/bk.env" scripts/prod-preflight.mjs --phase=pre --expect-commit="$(git rev-parse --short HEAD)" | grep -E "integrity|migraciones registradas|tablas|huella|ninguna" || true
-  fi
+    echo "-- integridad, claves foráneas, migraciones y esquema (solo lectura)"
+    { echo "TURSO_DATABASE_URL=$U"; echo "TURSO_AUTH_TOKEN=$TOK_BK"; } > "$TMP/bk.env"; chmod 600 "$TMP/bk.env"
+    node --env-file="$TMP/bk.env" scripts/prod-preflight.mjs --phase=pre --expect-commit="$(git rev-parse --short HEAD)" | grep -E "integrity|migraciones registradas|tablas \(|huella" || true
+  }
+  say "(a) Restauración desde el ARCHIVO SQLite (turso db create --from-file): $NAME"
+  S0=$(date +%s); run "$T" db create "$NAME" --from-file "$TMP/20261218T144437Z/backup.db" --wait; echo "   creación: $(( $(date +%s) - S0 )) s"
+  [ "$DRY" = 0 ] && verify "$NAME"
+  say "(b) Restauración desde el VOLCADO SQL por el protocolo de la aplicación (db-restore en una base vacía): $NAME2"
+  run "$T" db create "$NAME2" --wait
+  if [ "$DRY" = 0 ]; then export TOK_RW="$("$T" db tokens create "$NAME2" -e 1d)"; S0=$(date +%s); node scripts/db-restore.mjs "$TMP/20261218T144437Z/backup.sql" "$("$T" db show "$NAME2" --url)" --token-env=TOK_RW; echo "   restauración: $(( $(date +%s) - S0 )) s"; unset TOK_RW; verify "$NAME2"; fi
   ;;
 *) echo "Paso desconocido: $STEP"; exit 1;;
 esac
