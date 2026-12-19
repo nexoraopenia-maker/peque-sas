@@ -6,6 +6,7 @@ import type { SunatAdapter } from "./adapter";
 import { MockSunatAdapter } from "./mock";
 import { NubefactAdapter } from "./nubefact";
 import { isValidRuc, validateApiUrl, validateSeries, clean } from "./pure";
+import { assertRealAccount } from "@/lib/tenancy/real-account";
 
 export const getSunatConfig = (tenantId: string) => db.sunatConfig.findFirst({ where: { tenantId } });
 
@@ -32,6 +33,7 @@ export async function saveSunatConfig(i: SaveSunatConfig) {
   const series = { serieBoleta: i.serieBoleta.toUpperCase().trim(), serieFactura: i.serieFactura.toUpperCase().trim(), serieNcBoleta: i.serieNcBoleta.toUpperCase().trim(), serieNcFactura: i.serieNcFactura.toUpperCase().trim() };
   const se = validateSeries(series);
   if (se) throw new BillingError(se);
+  if (i.provider !== "MOCK") await assertRealAccount(i.tenantId, "Emitir comprobantes reales");     // V2-16: una demo solo usa el proveedor de prueba
   const prev = await getSunatConfig(i.tenantId);
   let url: string | null = null, tokenEnc: string | null = null, last4: string | null = null;
   if (i.provider === "NUBEFACT") {
@@ -55,6 +57,7 @@ export async function saveSunatConfig(i: SaveSunatConfig) {
 export async function testSunatConfig(tenantId: string) {
   const cfg = await getSunatConfig(tenantId);
   if (!cfg) throw new BillingError("Configura primero el proveedor");
+  if (cfg.provider !== "MOCK") await assertRealAccount(tenantId, "Emitir comprobantes reales");
   let r: { ok: boolean; error?: string };
   try { r = await adapterFor(cfg).testConnection(); } catch (e) { r = { ok: false, error: e instanceof Error ? e.message : "error" }; }
   await retryBusy(() => db.sunatConfig.updateMany({ where: { tenantId }, data: { lastTestAt: new Date(), lastTestOk: r.ok, lastTestError: r.ok ? null : (r.error ?? "error").slice(0, 300), ...(r.ok ? {} : { enabled: false }) } }));
@@ -64,6 +67,7 @@ export async function testSunatConfig(tenantId: string) {
 export async function setSunatEnabled(tenantId: string, enable: boolean) {
   const cfg = await getSunatConfig(tenantId);
   if (!cfg) throw new BillingError("Configura primero el proveedor");
+  if (enable && cfg.provider !== "MOCK") await assertRealAccount(tenantId, "Emitir comprobantes reales");
   if (enable && !cfg.lastTestOk) throw new BillingError("Prueba la conexión antes de activar la facturación electrónica");
   await retryBusy(() => db.sunatConfig.updateMany({ where: { tenantId }, data: { enabled: enable } }));
 }

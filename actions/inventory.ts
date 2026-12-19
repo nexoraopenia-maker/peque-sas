@@ -1,7 +1,9 @@
 "use server";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { requireModule, requirePermission } from "@/lib/rbac";
+import { forbidIfImpersonating, requireModule, requirePermission } from "@/lib/rbac";
+import { deleteProduct, purgeSampleCatalog } from "@/lib/inventory/delete";
+import { forbidden } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit, auditChange } from "@/lib/audit";
 import { done, doneOk } from "@/lib/utils/flow";
@@ -184,4 +186,33 @@ export async function registerPurchaseAction(form: FormData) {
   await audit({ tenantId, actorId: user.id, action: "purchase.register", entity: "Purchase", entityId: result.purchaseId, metadata: { totalCents: result.totalCents, lines: lines.length, duplicate: result.duplicate } });
   refresh();
   doneOk(P, result.duplicate ? "Esa compra ya estaba registrada (no se duplicó)" : "Compra registrada: el inventario y los costos se actualizaron");
+}
+
+// ---------- V2-16: borrado definitivo (solo lo que no tiene historia) ----------
+/** Borrar de verdad es del propietario o de administración, nunca durante una sesión de soporte; el resto del equipo desactiva. */
+async function guardDelete() {
+  const g = await guard();
+  if (g.user.role !== "OWNER" && g.user.role !== "ADMIN") forbidden();
+  await forbidIfImpersonating();
+  return g;
+}
+
+export async function deleteProductAction(form: FormData) {
+  const { user, tenantId } = await guardDelete();
+  if (form.get("confirm") !== "on") done(HOME, "Confirma que quieres borrar el producto definitivamente");
+  let name = "";
+  try { ({ name } = await deleteProduct({ tenantId, actorId: user.id, productId: String(form.get("id") ?? "") })); }
+  catch (e) { fail(HOME, e); }
+  refresh(); revalidatePath("/menu");
+  doneOk(HOME, `«${name}» se borró definitivamente`);
+}
+
+export async function purgeSampleCatalogAction(form: FormData) {
+  const { user, tenantId } = await guardDelete();
+  if (form.get("confirm") !== "on") done(HOME, "Confirma que quieres borrar el catálogo de ejemplo");
+  let r = { deleted: 0, kept: 0 };
+  try { r = await purgeSampleCatalog({ tenantId, actorId: user.id }); }
+  catch (e) { fail(HOME, e); }
+  refresh(); revalidatePath("/menu");
+  doneOk(HOME, `Catálogo de ejemplo limpio: se borraron ${r.deleted} productos e insumos${r.kept ? ` (${r.kept} se conservan porque ya tienen ventas o recetas reales; puedes desactivarlos)` : ""}`);
 }

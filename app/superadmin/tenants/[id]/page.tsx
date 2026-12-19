@@ -186,10 +186,9 @@ export default async function TenantDetail({ params, searchParams }: { params: P
         <section id="convertir" aria-labelledby="conv" className="space-y-3 rounded-lg border border-border p-4 text-sm">
           <h2 id="conv" className="text-base font-semibold">Convertir en cuenta real</h2>
           <p className="text-muted-foreground">Pasa esta demo a un cliente de verdad <b>sin perder su configuración</b>: se conservan módulos, tarifas, paquetes, espacios, ajustes y el propietario, y se borran solo los datos ficticios de la demo (familias, productos y usuarios de ejemplo). Antes de confirmar verás las cifras exactas.</p>
-          {realPlans.length > 0
-            ? <ConvertDemoForm tenantId={t.id} preview={convertPreview} plans={realPlans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, maxUsers: p.maxUsers }))} />
-            : <Alert tone="warning" data-testid="no-real-plans">Todavía no hay planes reales (solo de demo): para convertir esta demo, crea uno aquí con su configuración actual o en <Link href="/superadmin/dashboard#nuevo-plan" className="underline">Nuevo plan</Link>.</Alert>}
-          <details className="rounded-lg border border-border p-3" open={realPlans.length === 0} data-testid="plan-from-demo">
+          {realPlans.length === 0 && <Alert tone="info" data-testid="no-real-plans">Todavía no hay planes comerciales: puedes convertir esta demo con un <b>plan a medida</b> (sus módulos actuales, con el precio y los usuarios que elijas) o crear antes un plan reutilizable aquí abajo o en <Link href="/superadmin/dashboard#nuevo-plan" className="underline">Nuevo plan</Link>.</Alert>}
+          <ConvertDemoForm tenantId={t.id} preview={convertPreview} modules={active.length} plans={realPlans.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, maxUsers: p.maxUsers }))} />
+          <details className="rounded-lg border border-border p-3" data-testid="plan-from-demo">
             <summary className="cursor-pointer font-medium">Crear un plan real con la configuración de esta demo</summary>
             <form action={createPlanFromTenantAction} className="mt-3 flex flex-wrap items-end gap-2">
               <input type="hidden" name="tenantId" value={t.id} />

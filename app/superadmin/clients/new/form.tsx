@@ -7,7 +7,6 @@ import { explainSet, moduleLabel, type ModuleKey } from "@/lib/plans/modules";
 import { TEMPLATES, matchTemplate } from "@/lib/plans/templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -30,13 +29,17 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
   const [s, action, pending] = useActionState(createClientAction, undefined);
   const [step, setStep] = useState(0);
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
+  // V2-16: plan existente o plan A MEDIDA (si aún no hay planes comerciales, se empieza por el plan a medida en lugar de bloquear el alta)
+  const [mode, setMode] = useState<"EXISTING" | "CUSTOM">(plans.length ? "EXISTING" : "CUSTOM");
+  const [price, setPrice] = useState("0");
   const [days, setDays] = useState(7);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ k: string; v: string }[]>([]);
   const form = useRef<HTMLFormElement>(null);
   const panes = useRef<(HTMLDivElement | null)[]>([]);
-  const plan = plans.find((p) => p.id === planId);
-  const paid = (plan?.priceCents ?? 0) > 0;
+  const plan = mode === "EXISTING" ? plans.find((p) => p.id === planId) : undefined;
+  const customCents = Math.round((Number(price.replace(",", ".")) || 0) * 100);
+  const paid = mode === "CUSTOM" ? customCents > 0 : (plan?.priceCents ?? 0) > 0;
 
   if (s?.created) {
     const c = s.created;
@@ -50,7 +53,6 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
       </div>
     );
   }
-  if (plans.length === 0) return <EmptyState title="Aún no hay planes comerciales" description="Crea un plan (precio, módulos y límites) en el panel antes de dar de alta clientes." action={<Link href="/superadmin/dashboard" className="underline">Ir al panel</Link>} />;
 
   const checked = () => [...(form.current?.querySelectorAll<HTMLInputElement>('input[name="modules"]:checked') ?? [])].map((i) => i.value as ModuleKey);
   const val = (n: string) => String(new FormData(form.current!).get(n) ?? "").trim();
@@ -64,7 +66,7 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
       if (m.length === 0) return "Elige al menos un módulo.";
       const dep = explainSet(m)[0];
       if (dep) return dep;
-      const outside = m.filter((k) => !plan?.modules.includes(k));
+      const outside = mode === "CUSTOM" ? [] : m.filter((k) => !plan?.modules.includes(k));
       if (outside.length) return `«${moduleLabel(outside[0]!)}» no está incluido en el plan «${plan?.name}». Desmárcalo o elige otro plan en el paso anterior.`;
     }
     return null;
@@ -77,7 +79,8 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
       setSummary([
         { k: "Negocio", v: `${val("name")} · ${BT[val("businessType")] ?? ""}${val("ruc") ? ` · RUC ${val("ruc")}` : ""}` },
         { k: "Propietario", v: `${val("ownerName")} · ${val("ownerEmail")}` },
-        { k: "Plan", v: `${plan?.name} · ${soles(plan?.priceCents ?? 0)}` },
+        { k: "Plan", v: mode === "CUSTOM" ? `A medida · ${soles(customCents)} cada ${val("customPeriodDays") || 30} días · hasta ${val("customMaxUsers") || 5} usuarios` : `${plan?.name} · ${soles(plan?.priceCents ?? 0)}` },
+        { k: "Usuarios", v: "Solo el propietario (sin usuarios de ejemplo). El equipo se agrega después desde «Trabajadores»." },
         { k: "Prueba y vencimiento", v: paid ? `${days} días · vence el ${fmtDate(addDays(days))}` : "Plan gratuito: sin cobro ni vencimiento" },
         { k: "Módulos", v: `${m.map(moduleLabel).join(", ")} (plantilla: ${tpl})` },
         { k: "Datos de ejemplo", v: (form.current!.elements.namedItem("seedSample") as HTMLInputElement).checked ? `Sí: ${m.includes("PLAYGROUND") ? DEMO_RATES.length : 0} tarifas, ${m.includes("PLAYGROUND") ? DEMO_PACKAGES.length : 0} paquetes de cuponera, ${m.includes("RESERVATIONS") ? DEMO_SPACES.length : 0} espacios (solo de los módulos activos)` : "No" },
@@ -116,7 +119,26 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
 
       <div ref={(el) => { panes.current[2] = el; }} className={hide(2)}>
         <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"><legend className="px-1 text-sm font-semibold">Plan, prueba y vencimiento</legend>
-          <Field label="Plan" className="sm:col-span-2"><Select name="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {soles(p.priceCents)} · {p.modules.length} módulos</option>)}</Select></Field>
+          <input type="hidden" name="planMode" value={mode} />
+          <div role="radiogroup" aria-label="Tipo de plan" className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+            <label className={`flex items-start gap-3 rounded-lg border p-3 ${mode === "EXISTING" ? "border-primary" : "border-border"} ${plans.length ? "" : "opacity-60"}`}>
+              <input type="radio" name="planModeChoice" value="EXISTING" checked={mode === "EXISTING"} disabled={!plans.length} onChange={() => setMode("EXISTING")} className="mt-1 size-5" />
+              <span><span className="font-medium">Plan existente</span><span className="block text-sm text-muted-foreground">{plans.length ? `${plans.length} plan(es) comercial(es) disponibles.` : "Aún no hay planes comerciales."}</span></span>
+            </label>
+            <label className={`flex items-start gap-3 rounded-lg border p-3 ${mode === "CUSTOM" ? "border-primary" : "border-border"}`}>
+              <input type="radio" name="planModeChoice" value="CUSTOM" checked={mode === "CUSTOM"} onChange={() => setMode("CUSTOM")} className="mt-1 size-5" />
+              <span><span className="font-medium">Plan a medida para este cliente</span><span className="block text-sm text-muted-foreground">Precio, periodo y usuarios propios; sus módulos son los que marques en el paso siguiente.</span></span>
+            </label>
+          </div>
+          {mode === "EXISTING" ? (
+            <Field label="Plan" className="sm:col-span-2"><Select name="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {soles(p.priceCents)} · {p.modules.length} módulos</option>)}</Select></Field>
+          ) : (
+            <>
+              <Field label="Precio del plan a medida (S/ por periodo)" hint="0 si no se cobra."><Input name="customPrice" inputMode="decimal" required pattern="^\d+([.,]\d{1,2})?$" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+              <Field label="Días del periodo"><Input name="customPeriodDays" type="number" min={1} max={366} defaultValue={30} required /></Field>
+              <Field label="Usuarios máximos" hint="Incluye al propietario."><Input name="customMaxUsers" type="number" min={1} max={500} defaultValue={5} required /></Field>
+            </>
+          )}
           {paid ? (
             <>
               <Field label="Días de prueba" hint="De 1 a 60. Pasado ese plazo se genera el primer cobro."><Input name="trialDays" type="number" min={1} max={60} value={days} onChange={(e) => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} required /></Field>
@@ -129,8 +151,8 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
 
       <div ref={(el) => { panes.current[3] = el; }} className={hide(3)}>
         <fieldset className="space-y-3 rounded-lg border border-border p-4"><legend className="px-1 text-sm font-semibold">Módulos</legend>
-          <p className="text-sm text-muted-foreground">Parte de los módulos del plan elegido. Usa una plantilla o ajusta módulo por módulo; las dependencias se validan al avanzar y de nuevo al crear.</p>
-          <ModulePicker key={planId} create initial={plan?.modules ?? []} planModules={plan?.modules} />
+          <p className="text-sm text-muted-foreground">{mode === "CUSTOM" ? "Marca los módulos que tendrá este cliente: el plan a medida incluye exactamente esos." : "Parte de los módulos del plan elegido."} Usa una plantilla o ajusta módulo por módulo; las dependencias se validan al avanzar y de nuevo al crear.</p>
+          <ModulePicker key={`${mode}-${planId}`} create initial={plan?.modules ?? []} planModules={plan?.modules} />
         </fieldset>
       </div>
 
@@ -145,7 +167,7 @@ export function ClientForm({ plans }: { plans: PlanOpt[] }) {
       <div className={step === 5 ? "space-y-3" : "hidden"}>
         <section aria-label="Resumen" className="rounded-lg border border-border p-4"><h2 className="mb-2 text-sm font-semibold">Revisa antes de crear</h2>
           <dl className="space-y-2 text-sm">{summary.map((r) => <div key={r.k} className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="text-muted-foreground">{r.k}</dt><dd data-testid={`sum-${r.k}`}>{r.v}</dd></div>)}</dl>
-          <p className="mt-3 text-xs text-muted-foreground">Al crear, el propietario recibe un enlace para elegir su contraseña (tú nunca la conoces).</p>
+          <p className="mt-3 text-xs text-muted-foreground">Al crear, el propietario recibe un enlace para elegir su contraseña (tú nunca la conoces). La cuenta es REAL: empieza sin familias, productos ni usuarios de ejemplo.</p>
         </section>
       </div>
 

@@ -30,12 +30,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const brand = await getBranding(t.id).catch(() => null);
   const css = brand?.primaryColor ? brandCss(brandTheme(brand.primaryColor, brand.accentColor)) : "";
   const logoSrc = brand?.logo === "bytes" ? `/branding/logo?v=${brand.version}` : brand?.logo === "url" ? brand.logoUrl : null;
-  const banner = due && (due.state === "DUE_SOON" || due.state === "PAST_DUE") ? (
+  // V2-16: una DEMO se distingue siempre de una cuenta real (sus datos son ficticios y no deben mezclarse con caja ni comprobantes reales)
+  const demo = t.status === "DEMO" || t.plan.isDemo ? (
+    <Alert tone="info" className="mb-4" data-testid="demo-banner">
+      <b>Cuenta de demostración.</b> Los datos son ficticios: no se emiten comprobantes reales a SUNAT y nada de esto cuenta en reportes ni métricas de cuentas reales.
+    </Alert>
+  ) : null;
+  const dueBanner = due && (due.state === "DUE_SOON" || due.state === "PAST_DUE") ? (
     <Alert tone={due.state === "PAST_DUE" ? "danger" : "warning"} className="mb-4">
       {due.state === "PAST_DUE" ? "Tu suscripción está vencida: paga para evitar el bloqueo del acceso." : `Tu suscripción vence en ${Math.max(due.daysLeft, 0)} día(s).`}{" "}
       <Link href="/billing" className="font-medium underline">Ver y pagar</Link>
     </Alert>
   ) : null;
+  const banner = demo || dueBanner ? <>{demo}{dueBanner}</> : null;
   return (
     <div className={imp ? "[--imp-h:3rem] md:[--imp-h:3.25rem]" : undefined}>
       {css && <style data-testid="brand-css">{css}</style>}

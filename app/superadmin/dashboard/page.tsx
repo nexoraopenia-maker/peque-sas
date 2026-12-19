@@ -21,7 +21,7 @@ export default async function SuperAdminDashboard({ searchParams }: { searchPara
   const cards: [string, string][] = [
     ["Establecimientos", `${m.tenants.total}`], ["Activos", `${m.tenants.active}`], ["Demos vigentes", `${m.tenants.demo}`], ["Demos vencidas", `${m.tenants.demoExpired}`], ["Suspendidos", `${m.tenants.suspended}`],
     [`Tokens IA (${m.month})`, nf.format(m.tokens.inputMonth + m.tokens.outputMonth)], ["Tokens IA (total)", nf.format(m.tokens.inputTotal + m.tokens.outputTotal)], ["Respuestas del bot (mes)", nf.format(m.tokens.repliesMonth)],
-    ["Ventas (mes)", nf.format(m.transactions.salesMonth)], ["Ventas (total)", nf.format(m.transactions.salesTotal)],
+    ["Ventas de cuentas reales (mes)", nf.format(m.transactions.salesMonth)], ["Ventas de cuentas reales (total)", nf.format(m.transactions.salesTotal)],
     ["Comprobantes (mes)", nf.format(m.transactions.documentsMonth)], ["Comprobantes aceptados (total)", nf.format(m.transactions.documentsAcceptedTotal)], ["Comprobantes por reintentar", nf.format(m.transactions.documentsPending)],
     ["Almacenamiento usado", `${mb(m.storage.totalBytes)} MB`], ["Sobre su límite", `${m.storage.tenantsOverLimit}`],
     ["Ingreso mensual recurrente", `S/ ${(m.billing.mrrCents / 100).toFixed(2)}`], ["Suscripciones al día", `${m.billing.activeSubscriptions}`], ["Suscripciones vencidas", `${m.billing.pastDue}`], ["Pagos por confirmar", `${m.billing.reportedPayments}`], ["Cobros pendientes", `S/ ${(m.billing.pendingInvoicesCents / 100).toFixed(2)}`],

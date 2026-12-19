@@ -223,7 +223,7 @@ export async function publicMenu(slug: string) {
   const s = await db.menuSettings.findFirst({ where: { slug: v.slug, enabled: true } });
   if (!s) return null;
   const tenant = await db.tenant.findFirst({ where: { id: s.tenantId }, select: { id: true, name: true, status: true, modules: true } });
-  if (!tenant || tenant.status === "SUSPENDED" || !tenantHasModule(tenant.modules, "POS")) return null;       // sin el módulo «Cafetería y comandas» la carta no existe
+  if (!tenant || tenant.status === "SUSPENDED" || !tenantHasModule(tenant.modules, "MENU")) return null;       // sin el módulo «Carta digital (QR)» (que requiere Cafetería) la carta no existe
   const [{ rows }, cfg, cats] = await Promise.all([loadCatalog(s.tenantId), db.menuProduct.findMany({ where: { tenantId: s.tenantId, visible: true }, orderBy: [{ featured: "desc" }, { sortOrder: "asc" }] }), db.productCategory.findMany({ where: { tenantId: s.tenantId, isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] })]);
   const items = cfg.flatMap((c) => { const r = rows.find((x) => x.id === c.productId); return r && r.kind === "FINISHED" && r.sellable && r.effective.state !== "HIDDEN" ? [{ id: r.id, name: r.name, description: r.description, priceCents: c.promoPriceCents ?? r.priceCents, listPriceCents: r.priceCents, promoLabel: c.promoPriceCents != null ? (c.promoLabel ?? "Oferta") : c.promoLabel, featured: c.featured, template: (isTemplate(c.template) ? c.template : "GENERIC") as Template, categoryId: r.categoryId, categoryName: r.categoryName, available: r.effective.state === "AVAILABLE" && (r.stockMode === "RECIPE" ? (r.makeable ?? 0) > 0 : r.stock > 0), configurable: false }] : []; });
   const withOptions = new Set((await db.menuGroup.groupBy({ by: ["productId"], where: { tenantId: s.tenantId } })).map((g) => g.productId));
@@ -268,7 +268,7 @@ export async function placeQrOrder(i: QrOrderInput): Promise<{ number: number; o
   const s = await db.menuSettings.findFirst({ where: { slug: sl.slug, enabled: true } });
   if (!s || !s.orderingEnabled) throw new BillingError("Esta carta no recibe pedidos por el momento");
   const owner = await db.tenant.findFirst({ where: { id: s.tenantId }, select: { status: true, modules: true } });
-  if (!owner || owner.status === "SUSPENDED" || !tenantHasModule(owner.modules, "POS")) throw new BillingError("La carta no está disponible");
+  if (!owner || owner.status === "SUSPENDED" || !tenantHasModule(owner.modules, "MENU")) throw new BillingError("La carta no está disponible");
   const tenantId = s.tenantId;
   const key = String(i.idempotencyKey ?? "").trim();
   if (key.length < 8 || key.length > 80) throw new BillingError("Pedido inválido: vuelve a intentarlo");

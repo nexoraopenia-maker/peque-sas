@@ -1,4 +1,5 @@
 import { expectDbRejection } from "./support/db-errors";
+import { moduleSet } from "@/lib/plans/modules";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
@@ -96,7 +97,8 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     const small = await createPlan({ actorId: SA, raw: { name: `${tag}-chico`, modules: ["WHATSAPP"], maxUsers: 3, storageMb: 100, botMonthlyReplies: 0 } });
     await expect(changeTenantPlan({ actorId: SA, tenantId: A, planId: small })).rejects.toThrow(/desactiva usuarios/);
     await changeTenantPlan({ actorId: SA, tenantId: A, planId: planBig });
-    expect(await db.tenant.findFirstOrThrow({ where: { id: A } })).toMatchObject({ planId: planBig, status: "ACTIVE", modules: ["PLAYGROUND", "DAYCARE"] });
+    expect(await db.tenant.findFirstOrThrow({ where: { id: A } })).toMatchObject({ planId: planBig, status: "ACTIVE" });
+    expect([...moduleSet((await db.tenant.findFirstOrThrow({ where: { id: A } })).modules)].sort()).toEqual(["ACCOUNTS", "DAYCARE", "PLAYGROUND"]);   // Cuentas se hereda de Ludoteca (V2-16)
     expect(await db.product.count({ where: { tenantId: A, name: "Producto histórico" } })).toBe(1);        // datos históricos intactos
     await expect(changeTenantPlan({ actorId: SA, tenantId: A, planId: "no-existe" })).rejects.toThrow(/Plan no encontrado/);
     await expect(createPlan({ actorId: SA, raw: { name: `${tag}-chico`, modules: [], maxUsers: 3, storageMb: 100, botMonthlyReplies: 0 } })).rejects.toThrow(/Ya existe/);
@@ -124,7 +126,8 @@ run("Fase 16: SuperAdmin y gestión de establecimientos (Turso remoto)", () => {
     const r = await createDemoTenant(SA, input);
     created.push(r.tenantId);
     const t = await db.tenant.findFirstOrThrow({ where: { id: r.tenantId }, include: { plan: true } });
-    expect(t).toMatchObject({ status: "DEMO", provisionedById: SA, modules: ["PLAYGROUND", "DAYCARE", "INVENTORY", "RESERVATIONS"] });
+    expect(t).toMatchObject({ status: "DEMO", provisionedById: SA });
+    expect([...moduleSet(t.modules)].sort()).toEqual(["DAYCARE", "INVENTORY", "PLAYGROUND", "RESERVATIONS"]);   // lista explícita (V2-16): exactamente lo elegido
     expect(t.plan).toMatchObject({ isDemo: true, maxUsers: 4, storageMb: 200, botMonthlyReplies: 300, whatsappEnabled: false });   // se deriva del módulo WHATSAPP
     expect(t.demoExpiresAt!.getTime()).toBeGreaterThan(Date.now());
     const users = await db.user.findMany({ where: { tenantId: r.tenantId }, orderBy: { role: "asc" } });

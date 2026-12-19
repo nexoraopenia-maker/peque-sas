@@ -27,7 +27,7 @@ const items = (o: { items: { quantity: number }[] }) => o.items.reduce((s, i) =>
 
 /** Pantalla de cocina: se actualiza sola cada 5 segundos (Vercel Hobby no ofrece conexiones permanentes; con sockets sería en vivo). Las esperas se calculan en el servidor. */
 export default async function KitchenPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
-  const user = await requireModule("POS");
+  const user = await requireModule("KITCHEN");
   const { tenantId } = await requirePermission("kitchen:use");
   const { e, ok } = await searchParams;
   const ready = await posReady();

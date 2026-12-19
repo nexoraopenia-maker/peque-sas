@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Comanda para imprimir (impresora térmica de 80 mm o la del navegador). El navegador abre el cuadro de impresión; no se envía a ningún servicio externo. */
 export default async function PrintOrderPage({ params }: { params: Promise<{ orderId: string }> }) {
-  await requireModule("POS");
+  await requireModule("KITCHEN");
   const { tenantId } = await requirePermission("kitchen:use");
   const { orderId } = await params;
   const r = await orderForPrint(tenantId, orderId);

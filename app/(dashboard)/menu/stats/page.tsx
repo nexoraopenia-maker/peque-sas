@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 /** Estadísticas de Food Experience: platos armados por canal y plantilla, opciones más pedidas, quitados e insumos consumidos. Hora de Lima. */
 export default async function FoodStatsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
-  await requireModule("POS");
+  await requireModule("MENU");
   const { tenantId } = await requirePermission("menu:manage");
   const sp = await searchParams;
   const today = limaDate();

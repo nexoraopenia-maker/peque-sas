@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { limaDate } from "@/lib/utils/date";
 import { assertSuperAdmin } from "./service";
 import { auditModuleChanges } from "./modules";
+import { storedModules, type ModuleKey } from "@/lib/plans/modules";
 import {
   DEMO_EMPLOYEES, DEMO_FAMILIES, DEMO_FEE_CENTS, DEMO_PACKAGES, DEMO_PRODUCTS, DEMO_RATES, DEMO_SPACES, checkExpiry, demoDni, demoPhone, demoSchema, endOfLimaDay,
 } from "./pure";
@@ -41,8 +42,8 @@ export async function createDemoTenant(actorId: string, raw: unknown, now = new 
 
   try {
     await retryBusy(() => db.$transaction(async (tx: Tx) => {
-      const plan = await tx.plan.create({ data: { name: planName, modules, isDemo: true, maxUsers: d.maxUsers, storageMb: d.storageMb, botMonthlyReplies: d.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: modules.includes("AUTOMATIONS"), reportsEnabled: modules.includes("REPORTS") }, select: { id: true } });
-      await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "DEMO", planId: plan.id, modules, demoExpiresAt: endOfLimaDay(d.expiresAt), provisionedById: actorId } });
+      const plan = await tx.plan.create({ data: { name: planName, modules: storedModules(modules as ModuleKey[]), isDemo: true, maxUsers: d.maxUsers, storageMb: d.storageMb, botMonthlyReplies: d.botMonthlyReplies, whatsappEnabled: modules.includes("WHATSAPP"), automationsEnabled: modules.includes("AUTOMATIONS"), reportsEnabled: modules.includes("REPORTS") }, select: { id: true } });
+      await tx.tenant.create({ data: { id: tenantId, name: d.name, businessType: d.businessType, status: "DEMO", planId: plan.id, modules: storedModules(modules as ModuleKey[]), demoExpiresAt: endOfLimaDay(d.expiresAt), provisionedById: actorId } });
       await auditModuleChanges(tx, { tenantId, actorId, before: [], after: modules, source: "demo" });
       await tx.user.createMany({ data: staff.map((s, i) => ({ tenantId, email: s.email, name: s.name, role: s.role, passwordHash: hashes[i]!, mustChangePassword: true })) });
       const creator = (await tx.user.findFirstOrThrow({ where: { tenantId, role: "OWNER" }, select: { id: true } })).id;

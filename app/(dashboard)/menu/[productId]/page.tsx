@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 /** Constructor de un producto: grupos, opciones con precio y consumo de insumos, incompatibilidades y vista previa con las mismas reglas que verá el cliente. */
 export default async function MenuProductPage({ params, searchParams }: { params: Promise<{ productId: string }>; searchParams: Promise<{ e?: string; ok?: string }> }) {
-  await requireModule("POS");
+  await requireModule("MENU");
   const { tenantId } = await requirePermission("menu:manage");
   const { productId } = await params;
   const { e, ok } = await searchParams;

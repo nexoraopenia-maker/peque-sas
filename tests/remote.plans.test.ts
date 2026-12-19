@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { moduleSet } from "@/lib/plans/modules";
 import { db } from "@/lib/db";
 import { ForbiddenError } from "@/lib/rbac";
 import { assertFeature, canStore, createUserWithinLimit, hasFeature, setUserActiveWithinLimit, usageSummary } from "@/lib/plans/limits";
@@ -102,7 +103,8 @@ run("Fase 17: límites por plan, suscripciones y pagos (Turso remoto)", () => {
     await changeTenantPlan({ actorId: SA, tenantId: B, planId: paidPlan, now: t0 });
     const s = await sub(B);
     expect(s.status).toBe("ACTIVE"); expect(s.currentPeriodEnd.getTime() - s.currentPeriodStart.getTime()).toBe(TRIAL_DAYS * 86_400_000);
-    expect(await tn(B)).toMatchObject({ planId: paidPlan, modules: ["WHATSAPP", "SUNAT"] });
+    expect(await tn(B)).toMatchObject({ planId: paidPlan });
+    expect([...moduleSet((await tn(B)).modules)].sort()).toEqual(["SUNAT", "WHATSAPP"]);
     const inv = (await createRenewalInvoice(B))!;
     expect(inv.created).toBe(true);
     await changeTenantPlan({ actorId: SA, tenantId: B, planId: paid2 });                    // otro precio: el cobro pendiente ya no vale

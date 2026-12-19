@@ -20,10 +20,10 @@ const ORDER: NavGroupKey[] = ["operacion", "finanzas", "clientes", "configuracio
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", group: "operacion", accent: "playground", perm: "dashboard:view" },
   { href: "/playground", label: "Ludoteca", icon: "playground", group: "operacion", accent: "playground", perm: "playground:use", module: "PLAYGROUND" },
-  { href: "/playground/accounts", label: "Cuentas", icon: "receipts", group: "operacion", accent: "playground", perm: "cash:use", module: "PLAYGROUND" },
+  { href: "/playground/accounts", label: "Cuentas", icon: "receipts", group: "operacion", accent: "playground", perm: "cash:use", module: "ACCOUNTS" },
   { href: "/pos", label: "Cafetería y mesas", icon: "pos", group: "operacion", accent: "cash", perm: "pos:use", module: "POS" },
-  { href: "/menu", label: "Carta digital", icon: "pos", group: "operacion", accent: "cash", perm: "menu:manage", module: "POS" },
-  { href: "/kitchen", label: "Cocina", icon: "kitchen", group: "operacion", accent: "cash", perm: "kitchen:use", module: "POS" },
+  { href: "/menu", label: "Carta digital", icon: "pos", group: "operacion", accent: "cash", perm: "menu:manage", module: "MENU" },
+  { href: "/kitchen", label: "Cocina", icon: "kitchen", group: "operacion", accent: "cash", perm: "kitchen:use", module: "KITCHEN" },
   { href: "/workshops", label: "Talleres", icon: "workshop", group: "operacion", accent: "daycare", perm: "workshops:run", module: "WORKSHOPS" },
   { href: "/daycare", label: "Guardería", icon: "daycare", group: "operacion", accent: "daycare", perm: "daycare:attendance", module: "DAYCARE" },
   { href: "/teachers/board", label: "Pizarra", icon: "board", group: "operacion", accent: "daycare", perm: "teacherboard:use", module: "TEACHER_BOARD" },

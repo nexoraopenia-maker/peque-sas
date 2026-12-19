@@ -8,6 +8,9 @@ import { assertSuperAdmin } from "./service";
 import { tableExists } from "@/lib/db/schema";
 import { DEMO_EMAIL_DOMAIN, isDemoChildName, isDemoGuardian, isDemoProduct, isDemoStaff, type PurgeCounts } from "./convert-pure";
 import { DEMO_PRODUCTS } from "./pure";
+import { randomUUID } from "node:crypto";
+import { storedModules } from "@/lib/plans/modules";
+import { dropImages, previewSampleCatalog, purgeSampleCatalogTx } from "@/lib/inventory/delete";
 
 /**
  * Convertir una demo en cuenta real (Fase 4). Se CONSERVA toda la configuración (módulos, tarifas, paquetes de cuponera, espacios, ajustes y el
@@ -36,7 +39,7 @@ async function findDemoData(q: Q, tenantId: string) {
   return { childIds: kids.map((c) => c.id), guardianIds: guardians.map((x) => x.id), productIds: products.map((p) => p.id), staff };
 }
 
-export type DemoPreview = PurgeCounts & { kept: { rates: number; packages: number; spaces: number; modules: number } };
+export type DemoPreview = PurgeCounts & { kept: { rates: number; packages: number; spaces: number; modules: number }; sample: { deletable: number; kept: number }; keepStaff: number };
 
 /** Qué se borraría y qué se conserva (sin cambiar nada): para la pantalla de confirmación. */
 export async function previewDemoConversion(actorId: string, tenantId: string): Promise<DemoPreview> {
@@ -50,7 +53,12 @@ export async function previewDemoConversion(actorId: string, tenantId: string): 
     db.playgroundRate.count({ where: { tenantId } }), db.prepaidPackage.count({ where: { tenantId } }), db.reservationSpace.count({ where: { tenantId } }),
     db.tenant.findFirst({ where: { id: tenantId }, select: { modules: true } }),
   ]);
-  return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: d.staff.length, activity: sessions + att + enr + inv + logs + ledger + sales + resv, kept: { rates, packages, spaces, modules: moduleSet(t?.modules).size } };
+  // V2-16: catálogo de ejemplo (demo + «Carta de ejemplo») que se puede borrar; los productos de ejemplo ya contados arriba no se repiten
+  const sample = await previewSampleCatalog(tenantId);
+  const listed = new Set(d.productIds);
+  const keepStaff = await db.user.count({ where: { tenantId, isActive: true, id: { notIn: d.staff.map((s) => s.id) } } });
+  return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: d.staff.length, activity: sessions + att + enr + inv + logs + ledger + sales + resv, kept: { rates, packages, spaces, modules: moduleSet(t?.modules).size },
+    sample: { deletable: sample.deletable.filter((p) => !listed.has(p.id)).length, kept: sample.kept.length }, keepStaff };
 }
 
 async function userReferenced(tx: Tx, id: string): Promise<boolean> {
@@ -73,18 +81,41 @@ async function userReferenced(tx: Tx, id: string): Promise<boolean> {
   return false;
 }
 
-export type ConvertResult = PurgeCounts & { deactivatedStaff: number; planName: string };
+export type ConvertResult = PurgeCounts & { deactivatedStaff: number; planName: string; sampleDeleted: number };
+/** Plan A MEDIDA para la cuenta convertida (V2-16): sus módulos son los que ya tiene la demo. */
+export type CustomPlanInput = { price: number; periodDays: number; maxUsers: number };
 
-export async function convertDemoToReal(i: { actorId: string; tenantId: string; planId: string; now?: Date }): Promise<ConvertResult> {
+export async function convertDemoToReal(i: { actorId: string; tenantId: string; planId?: string; custom?: CustomPlanInput; purgeSample?: boolean; now?: Date }): Promise<ConvertResult> {
   await assertSuperAdmin(i.actorId);
+  try { return await convertChecked(i); }
+  catch (e) {
+    // V2-16: la conversión RECHAZADA también queda auditada (solo el motivo)
+    if (e instanceof BillingError) await audit({ tenantId: i.tenantId, actorId: i.actorId, action: "superadmin.demo.convert_rejected", entity: "Tenant", entityId: i.tenantId, metadata: { reason: e.message.slice(0, 200), custom: !!i.custom } });
+    throw e;
+  }
+}
+
+async function convertChecked(i: { actorId: string; tenantId: string; planId?: string; custom?: CustomPlanInput; purgeSample?: boolean; now?: Date }): Promise<ConvertResult> {
   const now = i.now ?? new Date();
+  if (i.custom && !(Number.isFinite(i.custom.price) && i.custom.price >= 0 && i.custom.price <= 1_000_000 && Number.isInteger(i.custom.periodDays) && i.custom.periodDays >= 1 && i.custom.periodDays <= 366 && Number.isInteger(i.custom.maxUsers) && i.custom.maxUsers >= 1 && i.custom.maxUsers <= 500)) throw new BillingError("Revisa el precio, el periodo y los usuarios del plan a medida");
+  let images: (string | null)[] = [];
   const out = await retryBusy(() => db.$transaction(async (tx: Tx) => {
     const t = await tx.tenant.findFirst({ where: { id: i.tenantId }, include: { plan: true } });
     if (!t) throw new BillingError("Establecimiento no encontrado");
     if (!t.plan.isDemo && t.status !== "DEMO") throw new BillingError("Este establecimiento ya es una cuenta real");
     if (t.status === "SUSPENDED") throw new BillingError("El establecimiento está suspendido: reactívalo antes de convertirlo");
-    const plan = await tx.plan.findFirst({ where: { id: i.planId } });
-    if (!plan || plan.isDemo) throw new BillingError("Elige un plan comercial para la cuenta real");
+    let plan: { id: string; name: string; maxUsers: number; priceCents: number; isDemo: boolean };
+    let customCreated = false;
+    if (i.custom) {
+      const mods = moduleSet(t.modules), id = randomUUID();
+      plan = await tx.plan.create({ data: { id, name: `A medida · ${t.name} · ${id.slice(0, 6)}`, priceCents: Math.round(i.custom.price * 100), billingPeriodDays: i.custom.periodDays, maxUsers: i.custom.maxUsers,
+        storageMb: t.plan.storageMb, botMonthlyReplies: t.plan.botMonthlyReplies, modules: storedModules(mods), whatsappEnabled: mods.has("WHATSAPP"), automationsEnabled: mods.has("AUTOMATIONS"), reportsEnabled: mods.has("REPORTS") } });
+      customCreated = true;
+    } else {
+      const found = i.planId ? await tx.plan.findFirst({ where: { id: i.planId } }) : null;
+      if (!found || found.isDemo) throw new BillingError("Elige un plan comercial para la cuenta real o crea uno a medida");
+      plan = found;
+    }
     const d = await findDemoData(tx, t.id);
     const keepStaff = await tx.user.count({ where: { tenantId: t.id, isActive: true, id: { notIn: d.staff.map((s) => s.id) } } });
     if (keepStaff > plan.maxUsers) throw new BillingError(`El plan admite ${plan.maxUsers} usuarios y el establecimiento conservará ${keepStaff}: elige otro plan o desactiva usuarios`);
@@ -190,6 +221,9 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     }
     await tx.stockMovement.deleteMany({ where: { tenantId: tid, productId: ps } });
     await tx.product.deleteMany({ where: { tenantId: tid, id: ps } });
+    // V2-16: resto del catálogo de ejemplo («Carta de ejemplo» y productos de la demo) sin historia real, salvo que el SuperAdmin pida conservarlo
+    let sampleDeleted = 0;
+    if (i.purgeSample !== false) { const s = await purgeSampleCatalogTx(tx, tid); sampleDeleted = s.deleted; images = s.images; }
     // 4) usuarios de ejemplo: se borran si nada los referencia; si dejaron rastro real, se desactivan (nunca se rompe un registro)
     let deactivated = 0, removed = 0;
     for (const u of d.staff) {
@@ -201,8 +235,10 @@ export async function convertDemoToReal(i: { actorId: string; tenantId: string; 
     await tx.tenant.updateMany({ where: { id: tid }, data: { planId: plan.id, status: "ACTIVE", demoExpiresAt: null } });
     await syncSubscription(tx, tid, { id: plan.id, priceCents: plan.priceCents, isDemo: plan.isDemo }, now);
     await tx.plan.deleteMany({ where: { id: oldPlanId, isDemo: true, tenants: { none: {} } } });    // el plan «Demo – …» era solo de este cliente
-    return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: removed + deactivated, activity: counts.activity, deactivatedStaff: deactivated, planName: plan.name };
+    return { families: d.guardianIds.length, children: d.childIds.length, products: d.productIds.length, staff: removed + deactivated, activity: counts.activity, deactivatedStaff: deactivated, planName: plan.name, sampleDeleted, customCreated, planId: plan.id };
   }, TX));
-  await audit({ tenantId: i.tenantId, actorId: i.actorId, action: "superadmin.demo.convert", entity: "Tenant", entityId: i.tenantId, metadata: { plan: out.planName, families: out.families, children: out.children, products: out.products, staff: out.staff, deactivatedStaff: out.deactivatedStaff, activity: out.activity } });
-  return out;
+  if (out.customCreated) await audit({ tenantId: null, actorId: i.actorId, action: "superadmin.plan.create", entity: "Plan", entityId: out.planId, metadata: { name: out.planName, custom: true, forTenant: i.tenantId } });
+  await audit({ tenantId: i.tenantId, actorId: i.actorId, action: "superadmin.demo.convert", entity: "Tenant", entityId: i.tenantId, metadata: { plan: out.planName, custom: out.customCreated, families: out.families, children: out.children, products: out.products, sampleDeleted: out.sampleDeleted, staff: out.staff, deactivatedStaff: out.deactivatedStaff, activity: out.activity } });
+  await dropImages(i.tenantId, images);
+  return { families: out.families, children: out.children, products: out.products, staff: out.staff, activity: out.activity, deactivatedStaff: out.deactivatedStaff, planName: out.planName, sampleDeleted: out.sampleDeleted };
 }

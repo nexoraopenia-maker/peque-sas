@@ -19,12 +19,23 @@ export const clientSchema = z.object({
   ownerName: clean(80).pipe(z.string().min(2, "Escribe el nombre del propietario")),
   ownerEmail: z.string().trim().toLowerCase().pipe(z.email("El correo del propietario no es válido")),
   ownerPhone: optional(30),
-  planId: z.string().trim().min(1, "Elige un plan").max(64),
+  // V2-16: «Plan existente» o «Plan a medida» (se crea en la misma transacción del alta, con los módulos marcados). Así un cliente real no queda bloqueado si aún no hay planes comerciales.
+  planMode: z.enum(["EXISTING", "CUSTOM"]).default("EXISTING"),
+  planId: z.string().trim().max(64).optional().transform((v) => v || undefined),
+  customPrice: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number({ error: "Escribe el precio del plan a medida" }).min(0, "El precio no puede ser negativo").max(1_000_000).optional()),
+  customPeriodDays: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().int().min(1, "El periodo debe ser de al menos 1 día").max(366).default(30)),
+  customMaxUsers: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().int().min(1, "Debe admitir al menos 1 usuario").max(500).default(5)),
   // Vacío = todos los módulos del plan
   modules: z.array(z.enum(MODULE_KEYS as [ModuleKey, ...ModuleKey[]])).default([]).superRefine((m, ctx) => { const e = explainSet(m)[0]; if (e) ctx.addIssue({ code: "custom", message: e }); }),
   // «Cargar datos de ejemplo»: desactivado por defecto; solo siembra configuración típica (tarifas, paquetes de cuponera, espacios), nunca familias
   seedSample: z.boolean().default(false),
   trialDays: z.coerce.number().int().min(1, "La prueba debe durar al menos 1 día").max(MAX_TRIAL_DAYS, `La prueba no puede superar ${MAX_TRIAL_DAYS} días`).default(7),
+}).superRefine((d, ctx) => {
+  if (d.planMode === "EXISTING" && !d.planId) ctx.addIssue({ code: "custom", path: ["planId"], message: "Elige un plan o crea uno a medida" });
+  if (d.planMode === "CUSTOM") {
+    if (d.customPrice === undefined) ctx.addIssue({ code: "custom", path: ["customPrice"], message: "Escribe el precio del plan a medida (0 si no se cobra)" });
+    if (!d.modules.length) ctx.addIssue({ code: "custom", path: ["modules"], message: "Marca al menos un módulo para el plan a medida" });
+  }
 });
 export type ClientInput = z.infer<typeof clientSchema>;
 

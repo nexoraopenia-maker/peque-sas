@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const base = () => (process.env.APP_URL ?? "").replace(/\/$/, "");
 
 export default async function MenuAdminPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; tab?: string }> }) {
-  const user = await requireModule("POS");
+  const user = await requireModule("MENU");
   const { tenantId } = await requirePermission("menu:manage");
   const { e, ok, tab: rawTab } = await searchParams;
   const tab = rawTab === "apariencia" ? "apariencia" : "productos";
