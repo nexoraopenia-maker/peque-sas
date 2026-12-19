@@ -22,7 +22,7 @@ import { TABLE_STATE_LABEL } from "@/lib/pos/orders-pure";
 import { TablePicker } from "@/components/cash/table-picker";
 import { TabCheckout } from "@/components/cash/tab-checkout";
 import { SessionsBoard } from "@/components/cash/sessions-board";
-import { ShiftSummary } from "@/components/cash/shift-summary";
+import { ShiftClose } from "@/components/cash/shift-close";
 import { formatLima } from "@/components/cash/format";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +31,8 @@ const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 const tabLink = (on: boolean) => `inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`;
 
 /**
- * Caja (V2-22). Dos vistas: «Cobrar» (por defecto: sesiones en tiempo de uso, mesas y cuentas abiertas, venta directa) y «Resumen y cierre» (indicadores del turno,
- * ingresos/retiros, gastos, arqueo y cierre). El cobro de una mesa es el de Cafetería (`settleTab`); el estado de la mesa se deriva de sus cuentas abiertas, así que
+ * Caja (V2-22). Dos vistas: «Cobrar» (por defecto: sesiones en tiempo de uso, mesas y cuentas abiertas, venta directa) y «Cierre de turno» (cuadre del efectivo,
+ * ingresos/retiros del cajón y arqueo; sin indicadores de ventas ni gastos: eso es de Reportes y de Gastos). El cobro de una mesa es el de Cafetería (`settleTab`); el estado de la mesa se deriva de sus cuentas abiertas, así que
  * al cobrar vuelve sola a «Disponible».
  */
 export default async function CashRegisterPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string; vista?: string; mesa?: string; pedido?: string; venta?: string }> }) {
@@ -49,7 +49,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
         <h1 className="text-2xl font-bold">Caja</h1>
         <nav aria-label="Vistas de Caja" className="flex flex-wrap gap-2">
           <Link href="/cash-register" className={tabLink(view === "cobrar")} aria-current={view === "cobrar" ? "page" : undefined} data-testid="caja-tab-cobrar">Cobrar</Link>
-          <Link href="/cash-register?vista=resumen" className={tabLink(view === "resumen")} aria-current={view === "resumen" ? "page" : undefined} data-testid="caja-tab-resumen">Resumen y cierre</Link>
+          <Link href="/cash-register?vista=resumen" className={tabLink(view === "resumen")} aria-current={view === "resumen" ? "page" : undefined} data-testid="caja-tab-resumen">Cierre de turno</Link>
         </nav>
       </div>
       <ErrorBanner message={e} />
@@ -71,7 +71,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
       <div className="space-y-6">
         {header}
         {openForm}
-        <ShiftSummary user={user} tenantId={tenantId} open={open} />
+        <ShiftClose user={user} tenantId={tenantId} open={open} />
       </div>
     );
   }
@@ -102,7 +102,7 @@ export default async function CashRegisterPage({ searchParams }: { searchParams:
       {!sp.mesa && !sp.pedido && <AutoRefresh seconds={30} />}
       {header}
       {openForm}
-      {open && <p className="text-sm text-muted-foreground" data-testid="caja-turno">Turno abierto desde {formatLima(open.openedAt)}{openedBy ? ` · ${openedBy.name}` : ""}. Los totales, el arqueo y el cierre están en <Link href="/cash-register?vista=resumen" className="underline">Resumen y cierre</Link>.</p>}
+      {open && <p className="text-sm text-muted-foreground" data-testid="caja-turno">Turno abierto desde {formatLima(open.openedAt)}{openedBy ? ` · ${openedBy.name}` : ""}. El cuadre del efectivo y el cierre están en <Link href="/cash-register?vista=resumen" className="underline">Cierre de turno</Link>.</p>}
 
       {hasPlay && (
         <section className="space-y-2" aria-label="Sesiones y tiempo de uso" data-testid="caja-sessions-section">

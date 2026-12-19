@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 /** Formulario de gasto. El cajero solo ve insumos operativos pagados del cajón; el servidor lo impone igualmente. */
-export function ExpenseForm({ canManage, back, limitCents }: { canManage: boolean; back: "/expenses" | "/cash-register" | "/cash-register?vista=resumen"; limitCents: number }) {
+export function ExpenseForm({ canManage, back, limitCents }: { canManage: boolean; back: "/expenses" | "/cash-register"; limitCents: number }) {
   const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
   return (
     <form action={createExpenseAction} className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-3">

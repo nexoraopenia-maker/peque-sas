@@ -170,7 +170,7 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await expect(page.getByTestId("methods-table")).not.toContainText("Yape/Plin");              // por separado
   // caja del turno
   await page.goto("/cash-register?vista=resumen");
-  await expect(page.getByTestId("session-areas")).toContainText("Cafetería");
+  await expect(page.getByTestId("session-areas")).toHaveCount(0);          // V2-23: las ventas por área ya no están en Caja (viven en «Caja por áreas»)
   const expectedBefore = await page.getByText("Efectivo esperado").locator("xpath=following-sibling::p").first().innerText();
   const f = page.getByTestId("cash-movement-form");
   await f.getByLabel("Operación").selectOption("WITHDRAWAL"); await f.getByLabel("Importe (S/)").fill("100"); await f.getByLabel("Motivo").fill("Depósito al banco");

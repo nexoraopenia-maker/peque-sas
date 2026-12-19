@@ -40,16 +40,28 @@ test("la vista Cobrar es corta: sesiones, mesas y venta directa; el resumen y el
   await expect(page.getByTestId("caja-mesas-section")).toBeVisible();
   await expect(page.getByRole("heading", { name: /Venta directa/ })).toBeVisible();
   // nada analítico ni de cierre en la pantalla de cobro
-  for (const t of ["Efectivo esperado", "Sencillo inicial", "Ventas del turno por área", "Turnos cerrados", "Gasto del turno"]) await expect(page.getByText(t, { exact: false })).toHaveCount(0);
+  for (const t of ["Efectivo esperado", "Sencillo inicial", "Ventas del turno", "Ventas del turno por área", "Cierres anteriores", "Gasto del turno", "Registrar gasto"]) await expect(page.getByText(t, { exact: false })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Revisar cierre" })).toHaveCount(0);
   // la pestaña del resumen conserva el detalle contable del cierre
   await page.getByTestId("caja-tab-resumen").click();
   await expect(page).toHaveURL(/vista=resumen/);
-  await expect(page.getByTestId("caja-resumen")).toContainText("Efectivo esperado");
-  await expect(page.getByTestId("caja-resumen")).toContainText("Sencillo inicial");
+  await expect(page.getByTestId("caja-tab-resumen")).toHaveText("Cierre de turno");
+  const cierre = page.getByTestId("caja-resumen");
+  for (const t of ["Sencillo inicial", "Efectivo cobrado", "Gastos pagados del cajón", "Efectivo esperado", "Cierres anteriores"]) await expect(cierre).toContainText(t);
   await expect(page.getByLabel("Efectivo contado en caja (S/)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Revisar cierre" })).toBeVisible();
-  await expect(page.getByText("Turnos cerrados")).toBeVisible();
+  // sin analítica ni gastos en Caja: ventas, medios de pago y áreas son de Reportes / «Caja por áreas»; el gasto se registra en su módulo
+  for (const t of ["Ventas del turno", "Yape/Plin", "Tarjeta", "Transferencia", "Ventas del turno por área"]) await expect(cierre).not.toContainText(t);
+  await expect(cierre.getByTestId("session-areas")).toHaveCount(0);
+  await expect(cierre.getByRole("button", { name: "Registrar gasto" })).toHaveCount(0);
+  await expect(cierre.getByTestId("caja-gastos-link")).toHaveAttribute("href", "/expenses");
+  // el diálogo de cierre queda en el cuadre del efectivo (sin desglose de otros medios ni totales de ventas)
+  await page.getByLabel("Efectivo contado en caja (S/)").fill("1");
+  await page.getByRole("button", { name: "Revisar cierre" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg).toContainText("Efectivo esperado"); await expect(dlg.getByTestId("close-diff")).toBeVisible();
+  await expect(dlg).not.toContainText("Yape/Plin"); await expect(dlg).not.toContainText("en total");
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("caja-sessions-section")).toHaveCount(0);
 });
 
@@ -131,6 +143,25 @@ test("compatibilidad con la cuenta de Cafetería: cobrar allí también deja la 
   await expect(page).toHaveURL(/\/cash-register\/sales\//);
   await page.goto("/cash-register");
   await expect(cajaTable(page, "CJ2")).toHaveAttribute("data-state", "FREE");
+});
+
+test("los gastos ya no se registran en Caja: se registran en Gastos y siguen bajando el efectivo esperado del cierre", async ({ page }) => {
+  await login(page, S().ev);
+  const num = (t: string) => Number(t.replace(/[^\d.]/g, ""));
+  const card = (label: string) => page.getByTestId("caja-resumen").getByText(label, { exact: true }).locator("xpath=following-sibling::p").first();
+  await page.goto("/cash-register?vista=resumen");
+  const before = { exp: num(await card("Efectivo esperado").innerText()), spent: num(await card("Gastos pagados del cajón").innerText()) };
+  await page.getByTestId("caja-gastos-link").click();
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.getByLabel("Descripción").fill("Bolsas de hielo V2-23");
+  await page.getByLabel("Monto (S/)").fill("5.00");
+  await page.getByRole("button", { name: "Registrar gasto" }).click();
+  await expect(page.getByText("Gasto registrado")).toBeVisible();
+  await page.goto("/cash-register?vista=resumen");
+  expect(num(await card("Gastos pagados del cajón").innerText()) - before.spent).toBeCloseTo(5, 2);
+  expect(before.exp - num(await card("Efectivo esperado").innerText())).toBeCloseTo(5, 2);
+  await page.goto("/cash-register");
+  await expect(page.getByText("Registrar gasto")).toHaveCount(0);
 });
 
 test("recepción cobra desde Caja; los retiros de efectivo siguen siendo solo del administrador", async ({ page }) => {

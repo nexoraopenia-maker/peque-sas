@@ -9,7 +9,7 @@ import { CATEGORIES, SOURCES, type ExpenseCategory, type ExpenseSource } from "@
 import { done, doneOk } from "@/lib/utils/flow";
 import { audit } from "@/lib/audit";
 
-const safeBack = (v: FormDataEntryValue | null) => (v === "/cash-register" || v === "/cash-register?vista=resumen" ? v : "/expenses");
+const safeBack = (v: FormDataEntryValue | null) => (v === "/cash-register" ? "/cash-register" : "/expenses");
 
 // Registrar: OWNER/ADMIN/RECEPTION (expenses:record). Lo que puede registrar cada rol lo decide `checkExpenseRules` en el servidor.
 export async function createExpenseAction(form: FormData) {
