@@ -12,6 +12,7 @@ import { ErrorBanner, OkBanner } from "@/components/dashboard/banner";
 import { getTimeSettings, settingsReady } from "@/lib/playground/settings";
 import { saveTimeSettingsAction } from "@/actions/playground";
 import { Input } from "@/components/ui/input";
+import { TimeRulesFields } from "@/components/playground/time-rules-fields";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
@@ -55,11 +56,10 @@ export default async function PlaygroundPage({ searchParams }: { searchParams: P
               <h3 className="font-semibold">Alertas y tolerancia de tiempo</h3>
               {!settingsOk && <p className="text-sm text-warning-fg">Falta aplicar la migración <b>0025</b>: mientras tanto rigen los valores de siempre (aviso a los 5 min, sin margen de gracia) y estos ajustes no se pueden guardar.</p>}
               <form action={saveTimeSettingsAction} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-4">
-                <Field label="Avisar cuando falten (min)"><Input name="warningMinutes" type="number" min="1" max="60" required defaultValue={timeSettings.warningMinutes} /></Field>
-                <Field label="Margen de gracia (min)"><Input name="graceMinutes" type="number" min="0" max="60" required defaultValue={timeSettings.graceMinutes} /></Field>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="soundEnabled" defaultChecked={timeSettings.soundEnabled} /> Sonido de alerta en recepción</label>
-                <Button disabled={!settingsOk}>Guardar</Button>
-                <p className="text-xs text-muted-foreground sm:col-span-4">El margen de gracia son los minutos pasados del tiempo contratado que NO se cobran como excedente; después se cobra solo lo que supere el margen (sin saltos). Con 0 se cobra cada minuto iniciado, como siempre.</p>
+                <div className="grid gap-4 sm:col-span-4 lg:grid-cols-2"><TimeRulesFields warningMinutes={timeSettings.warningMinutes} graceMinutes={timeSettings.graceMinutes} /></div>
+                <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="size-5" name="soundEnabled" defaultChecked={timeSettings.soundEnabled} /> Sonido de alerta en recepción</label>
+                <Button disabled={!settingsOk} className="h-11" data-testid="time-settings-save">Guardar</Button>
+                <p className="text-xs text-muted-foreground sm:col-span-4">Los cambios rigen de inmediato para el panel en vivo, el dashboard, las alertas y el cobro de todos los niños dentro. Los tickets ya emitidos conservan las condiciones con las que se entregaron; los nuevos usan estos valores.</p>
               </form>
             </section>
             <section className="space-y-2">
