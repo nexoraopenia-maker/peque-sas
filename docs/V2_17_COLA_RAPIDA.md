@@ -77,6 +77,19 @@ El worktree `../peque-sas-v2-7` (rama `v2-16-altas-reales`, cambios **sin commit
 de la página y aplicar ese cambio. Además, si `KITCHEN` pasa a ser opcional, `/pos` sigue enlazando «Pantalla de cocina»: habría que ocultarlo sin el módulo.
 `dispatchOrderAction` exige el módulo `POS` como el resto de acciones de comandas.
 
+## Pendientes y avisos para integrar (Ventana 7, 19/12/2026)
+
+1. **Choque de `app/(dashboard)/kitchen/page.tsx` con `v2-16-altas-reales`** (worktree `../peque-sas-v2-7`, cambios sin commit). Esa rama cambia una sola línea,
+   `requireModule("POS")` → `requireModule("KITCHEN")`; esta rama reescribe la página (cola de 2 listas, sin «en preparación» ni «listo»). Al fusionar habrá conflicto en ese archivo:
+   **conservar la versión de esta rama y volver a aplicar esa línea**. Si `KITCHEN` pasa a ser opcional, ocultar el enlace «Pantalla de cocina» de `/pos` cuando falte el módulo.
+   `dispatchOrderAction` sigue exigiendo el módulo `POS`. No se ha fusionado ni probado la integración de ambas ramas.
+2. **«Cupón 5D» sobre una reserva/evento: no implementado.** El cobro de reservas no admite cupones en el motor actual y `actions/accounts.ts` lo edita otra sesión.
+   La interfaz lo indica; no se simula. Requiere decisión del propietario y coordinar con esa sesión antes de tocar el motor de cobro de reservas.
+3. **Cancelación de comandas en cola.** Hoy una comanda en cola la cancela quien tenga `pos:use`, con motivo, y el inventario vuelve (la regla solo exige administrador si la comanda
+   está «en preparación» o «lista», estados por los que la cola ya no pasa). Si el propietario quiere exigir autorización a **toda** comanda en cola: cambio de una línea en
+   `cancelNeedsAuthorization` (`lib/pos/orders-pure.ts`). **Pendiente de su decisión.**
+4. Verificación en iPad físico con Safari y barra inferior del móvil en navegador: ver «Cierre» al final.
+
 ## Pruebas (estado real al cierre)
 
 - **Unidad:** 819 pasan (incluye `tests/queue-coupon-pure.test.ts`). Tipos (`tsc`) y lint de lo mío, limpios.
