@@ -193,3 +193,32 @@ test("sin desbordes en celular, tablet y escritorio (cobrar y resumen)", async (
   await page.getByTestId("caja-settle-submit").click();       // deja la mesa disponible
   await expect(page.getByText("Mesa CJ2 cobrada.")).toBeVisible();
 });
+
+test("integración V2-16 + V2-22: ?pedido= (para llevar en el selector de mesas) y ?cuenta= (cuenta por cobrar resaltada) conviven en la misma Caja y no duplican al menor", async ({ page }) => {
+  await login(page, S().ev);
+  await page.goto("/pos?nuevo=TAKEAWAY");
+  await add(page, "Gaseosa E2E", 1);
+  await page.getByTestId("send-order").click();                                              // «Enviar pedido»: la cuenta del pedido queda abierta (para llevar)
+  await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
+  await page.goto("/cash-register");
+  // cada menor con sesión aparece UNA vez: la tarjeta de la cuenta lleva su semáforo y su estimado (sin lista aparte)
+  const nico = page.getByTestId("caja-session").filter({ hasText: "Nico Caja E2E" });
+  await expect(nico).toHaveCount(1);
+  await expect(nico).toContainText("Pulsera CJ-N1");
+  await expect(nico.getByTestId("caja-session-charge")).toHaveAttribute("href", /\/playground\/live\?q=CJ-N1/);
+  const accountId = (await page.getByTestId("cash-account").filter({ hasText: "Nico Caja E2E" }).getAttribute("id"))!.replace("cuenta-", "");
+  const href = (await page.getByTestId("caja-loose").filter({ hasText: "Para llevar" }).last().getAttribute("href"))!;
+  const pedido = new URL(href, "http://x").searchParams.get("pedido")!;
+  expect(pedido).toBeTruthy();
+  // los dos parámetros a la vez
+  await page.goto(`/cash-register?pedido=${pedido}&cuenta=${accountId}`);
+  await expect(page.getByTestId("caja-checkout")).toHaveAttribute("data-account", pedido);   // el cobro del pedido para llevar
+  await expect(page.getByTestId("caja-checkout-title")).toContainText("Para llevar");
+  await expect(page.locator(`#cuenta-${accountId}`)).toHaveClass(/ring-2/);                    // la cuenta por cobrar resaltada
+  await expect(page.getByTestId("cash-account").filter({ hasText: "Nico Caja E2E" })).toHaveCount(1);
+  // se cobra el pedido una sola vez (deja Caja limpia para el resto de la suite)
+  await page.getByTestId("caja-settle-submit").click();
+  await expect(page).toHaveURL(/\/cash-register\?/);
+  await page.goto(`/cash-register?pedido=${pedido}`);
+  await expect(page.getByTestId("caja-checkout")).toHaveCount(0);                              // ya cerrada: no se puede cobrar de nuevo
+});
