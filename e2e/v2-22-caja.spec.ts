@@ -22,11 +22,11 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 const cajaTable = (page: Page, name: string) => page.getByTestId("caja-table").filter({ has: page.getByText(`Mesa ${name}`, { exact: true }) });
 const posCard = (page: Page, name: string) => page.getByTestId("table-card").filter({ hasText: name });
 const add = async (page: Page, product: string, times = 1) => { for (let i = 0; i < times; i++) await page.getByRole("button", { name: `Agregar ${product}`, exact: true }).click(); };
-/** Abre cuenta en una mesa desde Cafetería con N gaseosas (S/ 3,50 c/u) y devuelve la URL de la cuenta. */
+/** Abre cuenta en una mesa desde Cafetería (cajón de pedido) con N gaseosas (S/ 3,50 c/u) y devuelve la URL de la cuenta. */
 async function orderOn(page: Page, table: string, sodas: number) {
   await page.goto("/pos"); await posCard(page, table).click();
   await add(page, "Gaseosa E2E", sodas);
-  await page.getByRole("button", { name: /Abrir cuenta y enviar a cocina|Agregar comanda a la cuenta/ }).click();
+  await page.getByTestId("send-to-cashier").click();                              // V2-17/V2-21: en mesa, «Enviar a caja» crea la comanda y abre la cuenta (no cobra)
   await expect(page.getByText(/Comanda #\d+ enviada a cocina/)).toBeVisible();
   return page.url();
 }
