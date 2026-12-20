@@ -382,3 +382,17 @@ export async function issueCode(tenantId: string, dni: string) {
   c.close();
   return code;
 }
+
+/** V2-22: un menor con sesión abierta (hace 10 min) en «Eventos», para probar que Caja lo lista y que una cuenta de mesa se puede cargar a su sesión. */
+export async function seedCajaSession(tag: string, childName: string, bracelet: string) {
+  const c = client(), at = now();
+  const one = async (sql: string, args: string[]) => { const r = (await c.execute({ sql, args })).rows[0]; return r ? String(r.id) : null; };
+  const tenantId = (await one(`SELECT "id" FROM "Tenant" WHERE "name" = ?`, [`${tag} Eventos`]))!, owner = (await one(`SELECT "id" FROM "User" WHERE "email" = ?`, [`${tag}-ev@example.test`]))!;
+  const rate = (await one(`SELECT "id" FROM "PlaygroundRate" WHERE "tenantId" = ? AND "name" = ?`, [tenantId, "Hora E2E"]))!;
+  const child = randomUUID();
+  await c.batch([
+    { sql: `INSERT INTO "Child" ("id","tenantId","fullName","updatedAt") VALUES (?,?,?,?)`, args: [child, tenantId, childName, at] },
+    { sql: `INSERT INTO "PlaygroundSession" ("id","tenantId","childId","rateId","braceletCode","status","checkInAt","contractedMinutes","basePriceCents","extraMinuteCents","checkedInById") VALUES (?,?,?,?,?,'OPEN',?,60,2000,50,?)`, args: [randomUUID(), tenantId, child, rate, bracelet, new Date(Date.now() - 10 * 60_000).toISOString(), owner] },
+  ], "write");
+  c.close();
+}

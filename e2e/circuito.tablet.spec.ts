@@ -152,7 +152,7 @@ test("Establecimiento SOLO con ludoteca (sin Cafetería ni Cocina): Cuentas y Ca
   await page.goto("/cash-register");
   const row = page.getByTestId("cash-account").filter({ hasText: "Niño Solo Ludoteca E2E" });
   await expect(row.getByTestId("cash-consumption")).toHaveText(/S\/\s*5\.00/);
-  await expect(row.getByTestId("cash-go-live")).toBeVisible();
+  await expect(row.getByTestId("caja-session-charge")).toBeVisible();
   await expect(page.getByRole("link", { name: /Cocina|Cafetería/ })).toHaveCount(0);        // lo no contratado no se ofrece
   expect((await page.goto("/pos"))?.status()).toBe(403);
   expect((await page.goto("/kitchen"))?.status()).toBe(403);

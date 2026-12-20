@@ -113,7 +113,7 @@ test("ludoteca: familia → tarifa → turno de caja → ingreso → cobro y sal
   await expect(page.getByText(/^Total\s*S\/\s*10\.00/)).toBeVisible();
 
   // Cierre de caja con confirmación: «Revisar cierre» no cierra; solo «Confirmar cierre» lo hace
-  await page.goto("/cash-register");
+  await page.goto("/cash-register?vista=resumen");
   await page.getByLabel("Efectivo contado en caja (S/)").fill("10.00");
   await page.getByRole("button", { name: "Revisar cierre" }).click();
   const dlg = page.getByRole("dialog");

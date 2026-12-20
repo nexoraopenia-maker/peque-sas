@@ -56,7 +56,7 @@ test("comanda en la mesa T1: va directo a la cola, la cocina la ve en «en cola�
   await login(page, S().ev);
   await page.goto("/pos");
   await expect(card(page, "T1")).toHaveAttribute("data-state", "FREE");
-  await expect(page.getByTestId("table-legend").getByText(/Libre|Ocupada|Pide la cuenta/)).toHaveCount(3);        // leyenda reducida
+  await expect(page.getByTestId("table-legend").getByText(/Disponible|Ocupada|Pide la cuenta/)).toHaveCount(3);        // leyenda reducida
   await card(page, "T1").click();
   await expect(page.getByTestId("table-panel")).toContainText("Mesa T1");                                          // el cajón abre directo en productos
   await add(page, "Gaseosa E2E", 2);
@@ -166,7 +166,7 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await expect(page.getByTestId("methods-table")).toContainText("Yape");
   await expect(page.getByTestId("methods-table")).not.toContainText("Yape/Plin");              // por separado
   // caja del turno
-  await page.goto("/cash-register");
+  await page.goto("/cash-register?vista=resumen");
   await expect(page.getByTestId("session-areas")).toContainText("Cafetería");
   const expectedBefore = await page.getByText("Efectivo esperado").locator("xpath=following-sibling::p").first().innerText();
   const f = page.getByTestId("cash-movement-form");
@@ -185,7 +185,8 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await page.getByRole("button", { name: "Revisar cierre" }).click();
   await expect(page.getByText("± Ingresos y retiros de efectivo")).toBeVisible();
   await page.keyboard.press("Escape");
-  // devolución: última venta (cobrada con Yape), solo con el medio con que se cobró
+  // devolución: última venta (cobrada con Yape), solo con el medio con que se cobró. «Últimas ventas» está en la vista Cobrar (V2-22)
+  await page.goto("/cash-register");
   await page.getByRole("link", { name: /Venta ·/ }).first().click();
   await page.getByText("Devolver dinero de esta venta").click();
   const r = page.getByTestId("refund-form");
@@ -205,7 +206,7 @@ test("caja por áreas y medios, retiro de efectivo y devolución con registro ap
   await expect(page.getByTestId("sum-Devoluciones")).toHaveText("S/ 3.50");
   // recepción no ve el formulario de retiros ni puede devolver
   await login(page, S().evRecep);
-  await page.goto("/cash-register"); await expect(page.getByTestId("cash-movement-form")).toHaveCount(0);
+  await page.goto("/cash-register?vista=resumen"); await expect(page.getByTestId("cash-movement-form")).toHaveCount(0);
 });
 
 test("para llevar y mostrador: pedido con nombre del cliente; «Cobrar ahora» desde la cola; el pedido pagado sigue en cocina hasta despacharlo", async ({ page }) => {
