@@ -28,7 +28,7 @@ Pantalla `/menu/import` (botón «Importar carta» en `/menu`). Permiso: módulo
 | `MENU_IMPORT_AI_PER_HOUR` / `MENU_IMPORT_AI_PER_DAY` | no | Límites por establecimiento (10 / 30). `0` desactiva la foto. |
 
 ## Dependencia nueva
-`xlsx` (SheetJS CE 0.20.3) desde el CDN oficial de SheetJS (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`): la versión de npm (0.18.5) está abandonada y tiene vulnerabilidades conocidas (prototype pollution y ReDoS). Solo se usa **en el servidor** (el navegador no lo carga). Requiere aprobación del propietario.
+`xlsx` (SheetJS CE 0.20.3) vendorizado en `vendor/xlsx-0.20.3.tgz` (`"xlsx": "file:vendor/xlsx-0.20.3.tgz"`, descargado del CDN oficial de SheetJS `https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` y fijado por sha512 en el lockfile; el build no depende del CDN): la versión de npm (0.18.5) está abandonada y tiene vulnerabilidades conocidas (prototype pollution y ReDoS). Solo se usa **en el servidor** (el navegador no lo carga). Aprobada por el propietario el 20/12/2026.
 
 ## Archivos
 Nuevos: `lib/menu/import-pure.ts`, `import-file.ts`, `import-ai.ts`, `import-service.ts`, `actions/menu-import.ts`, `app/(dashboard)/menu/import/page.tsx`, `app/(dashboard)/menu/import/plantilla/route.ts`, `components/menu/admin/menu-importer.tsx`, `tests/menu-import-{pure,file,ai}.test.ts`, `tests/remote.menu-import.test.ts`, `e2e/menu-import.spec.ts`, este documento.
