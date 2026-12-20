@@ -4,13 +4,10 @@ import { expectedCash, formatSoles } from "@/lib/billing/money";
 import { sessionTotals } from "@/lib/billing/service";
 import { cashMovementAction } from "@/actions/pos";
 import { movementsNet, movementsOf, movementsReady } from "@/lib/pos/drawer";
-import { sessionAreas } from "@/lib/pos/report";
 import { differenceLabel } from "@/lib/pos/payments-pure";
 import { userCan } from "@/lib/rbac";
-import { getCashierLimit } from "@/lib/expenses/service";
 import { db } from "@/lib/db";
 import { CloseCashForm } from "@/components/dashboard/close-cash-form";
-import { ExpenseForm } from "@/components/dashboard/expense-form";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { formatLima } from "./format";
@@ -19,16 +16,16 @@ type Open = NonNullable<Awaited<ReturnType<typeof import("@/lib/billing/service"
 const sel = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
 /**
- * «Resumen y cierre» (V2-22): todo lo analítico y de arqueo que antes saturaba la pantalla de Caja — indicadores del turno, ventas por área, ingresos/retiros, gastos,
- * cierre con arqueo y turnos cerrados. El contenido y los cálculos son los de siempre (`expectedCash`, `CloseCashForm`, `closeCashSession`); solo cambió el lugar.
+ * «Cierre de turno» (V2-23): SOLO el cuadre del efectivo del cajón — sencillo inicial, efectivo cobrado, gastos pagados con el cajón, ingresos/retiros, efectivo esperado — y el arqueo
+ * (contado, diferencia y cierre). Sin indicadores de ventas ni desgloses por medio o por área: eso es de Reportes y de «Caja por áreas». Los gastos NO se registran aquí sino en su módulo
+ * (Gastos); aquí solo se ve cuánto sumaron del cajón, porque entran en el efectivo esperado. El cierre sigue guardando en el servidor todos los totales del turno (`closeCashSession`).
  */
-export async function ShiftSummary({ user, tenantId, open }: { user: Parameters<typeof userCan>[0]; tenantId: string; open: Open | null }) {
-  const [totals, history, users, mv, areas, mvReady] = await Promise.all([
+export async function ShiftClose({ user, tenantId, open }: { user: Parameters<typeof userCan>[0]; tenantId: string; open: Open | null }) {
+  const [totals, history, users, mv, mvReady] = await Promise.all([
     open ? sessionTotals(tenantId, open.id) : null,
     db.cashRegisterSession.findMany({ where: { tenantId, status: "CLOSED" }, orderBy: { closedAt: "desc" }, take: 10 }),
     db.user.findMany({ where: { tenantId }, select: { id: true, name: true } }),
     open ? movementsNet(db, tenantId, open.id) : null,
-    open ? sessionAreas(tenantId, open.id) : [],
     movementsReady(),
   ]);
   const movements = open && mvReady ? await movementsOf(db, tenantId, open.id) : null;
@@ -53,25 +50,21 @@ export async function ShiftSummary({ user, tenantId, open }: { user: Parameters<
 
       {open && totals && (
         <>
-          <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Turno abierto", `${formatLima(open.openedAt)} · ${who.get(open.openedById) ?? ""}`],
-              ["Sencillo inicial", formatSoles(open.openingBalanceCents)],
-              ["Efectivo esperado", formatSoles(expected)],
-              ["Ventas del turno", `${totals.count} · ${formatSoles(totals.total)}`],
-              ["Efectivo", formatSoles(totals.cash)], ["Gastos del cajón", formatSoles(open.cashExpensesCents)], ...(mvReady ? [["Ingresos / retiros del cajón", `${formatSoles(mv?.depositsCents ?? 0)} / ${formatSoles(mv?.withdrawalsCents ?? 0)}`]] : []), ["Yape/Plin", formatSoles(totals.yapePlin)],
-              ["Tarjeta", formatSoles(totals.card)], ["Transferencia", formatSoles(totals.transfer)],
-            ].map(([k, v]) => (
-              <div key={k} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>
-            ))}
+          <section className="space-y-2" aria-label="Cuadre del efectivo">
+            <h2 className="font-semibold">Cuadre del efectivo <span className="text-xs font-normal text-muted-foreground">· turno abierto desde {formatLima(open.openedAt)} · {who.get(open.openedById) ?? ""}</span></h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Sencillo inicial", formatSoles(open.openingBalanceCents)],
+                ["Efectivo cobrado", formatSoles(totals.cash)],
+                ["Gastos pagados del cajón", formatSoles(open.cashExpensesCents)],
+                ...(mvReady ? [["Ingresos / retiros del cajón", `${formatSoles(mv?.depositsCents ?? 0)} / ${formatSoles(mv?.withdrawalsCents ?? 0)}`]] : []),
+                ["Efectivo esperado", formatSoles(expected)],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>
+              ))}
+            </div>
+            {userCan(user, "expenses:record") && <p className="text-sm text-muted-foreground">Los gastos se registran en <Link href="/expenses" className="underline" data-testid="caja-gastos-link">Gastos</Link>; los pagados con el efectivo del cajón entran en el esperado.</p>}
           </section>
-
-          {areas.length > 0 && (
-            <section className="space-y-1" aria-label="Ventas del turno por área" data-testid="session-areas">
-              <h2 className="font-semibold">Ventas del turno por área <Link href="/cash-register/areas" className="text-xs font-normal underline">Ver periodos</Link></h2>
-              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{areas.map((a) => <li key={a.key} className="rounded-lg border border-border bg-card p-3"><p className="text-xs text-muted-foreground">{a.label}</p><p className="text-lg font-bold">{formatSoles(a.cents)}</p></li>)}</ul>
-            </section>
-          )}
 
           {mvReady && canAuthorize && (
             <section className="space-y-2" aria-label="Ingresos y retiros de efectivo">
@@ -91,29 +84,21 @@ export async function ShiftSummary({ user, tenantId, open }: { user: Parameters<
             </section>
           )}
 
-          {userCan(user, "expenses:record") && (
-            <section className="space-y-2">
-              <h2 className="font-semibold">Gasto del turno</h2>
-              <ExpenseForm canManage={userCan(user, "expenses:manage")} back="/cash-register?vista=resumen" limitCents={await getCashierLimit(tenantId)} />
-            </section>
-          )}
-
-          <CloseCashForm s={{ openingCents: open.openingBalanceCents, cashSalesCents: totals.cash, refundsCents: open.cashRefundsCents, expensesCents: open.cashExpensesCents, movementsNetCents: net, expectedCents: expected, yapePlinCents: totals.yapePlin, cardCents: totals.card, transferCents: totals.transfer, salesCount: totals.count, totalCents: totals.total }} />
+          <CloseCashForm s={{ openingCents: open.openingBalanceCents, cashSalesCents: totals.cash, refundsCents: open.cashRefundsCents, expensesCents: open.cashExpensesCents, movementsNetCents: net, expectedCents: expected }} />
         </>
       )}
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Turnos cerrados</h2>
+        <h2 className="font-semibold">Cierres anteriores</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground"><tr><th className="p-2">Cierre</th><th>Responsable</th><th>Esperado</th><th>Declarado</th><th>Diferencia</th><th>Efectivo</th><th>Yape/Plin</th><th>Tarjeta</th><th>Transf.</th></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="p-2">Cierre</th><th>Responsable</th><th>Esperado</th><th>Declarado</th><th>Diferencia</th></tr></thead>
             <tbody>
               {history.map((h) => (
                 <tr key={h.id} className="border-t border-border">
                   <td className="p-2">{formatLima(h.closedAt)}</td><td>{who.get(h.closedById ?? "") ?? "—"}</td>
                   <td>{formatSoles(h.expectedCashCents ?? 0)}</td><td>{formatSoles(h.declaredCashCents ?? 0)}</td>
                   <td className={(h.differenceCents ?? 0) !== 0 ? "font-bold text-warning-fg" : ""}>{formatSoles(h.differenceCents ?? 0)} <span className="text-xs font-normal">{differenceLabel(h.differenceCents ?? 0).label}</span></td>
-                  <td>{formatSoles(h.cashSalesCents ?? 0)}</td><td>{formatSoles(h.yapePlinSalesCents ?? 0)}</td><td>{formatSoles(h.cardSalesCents ?? 0)}</td><td>{formatSoles(h.transferSalesCents ?? 0)}</td>
                 </tr>
               ))}
               {history.length === 0 && <tr><td className="p-2 text-muted-foreground">Sin cierres.</td></tr>}

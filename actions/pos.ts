@@ -27,7 +27,7 @@ import { tenantHasModule } from "@/lib/plans/modules";
 
 const text = (f: FormData, k: string, max = 300) => String(f.get(k) ?? "").trim().slice(0, max);
 const id = (f: FormData, k: string) => text(f, k, 64).replace(/[^\w-]/g, "");
-const POS = "/pos", KITCHEN = "/kitchen", CASH = "/cash-register", CASH_SUMMARY = "/cash-register?vista=resumen";   // V2-22: ingresos y retiros viven en «Resumen y cierre»
+const POS = "/pos", KITCHEN = "/kitchen", CASH = "/cash-register", CASH_SUMMARY = "/cash-register?vista=resumen";   // V2-22: ingresos y retiros viven en «Cierre de turno»
 const tabUrl = (accountId: string) => `${POS}/tab/${accountId}`;
 /** Ruta de retorno del formulario: solo rutas internas (nunca «//otro-sitio» ni esquemas externos). */
 const safeBack = (raw: string, fallback: string) => (/^\/(?!\/)[\w\-/.?=&%]*$/.test(raw) ? raw : fallback);

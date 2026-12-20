@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-export type CloseSummary = { openingCents: number; cashSalesCents: number; refundsCents: number; expensesCents: number; /** ingresos − retiros de efectivo del turno (V2-3) */ movementsNetCents?: number; expectedCents: number; yapePlinCents: number; cardCents: number; transferCents: number; salesCount: number; totalCents: number };
+export type CloseSummary = { openingCents: number; cashSalesCents: number; refundsCents: number; expensesCents: number; /** ingresos − retiros de efectivo del turno (V2-3) */ movementsNetCents?: number; expectedCents: number };
 const ALERT_CENTS = 500; // diferencias mayores a S/ 5.00 avisan al propietario
 
 /**
@@ -52,7 +52,6 @@ export function CloseCashForm({ s }: { s: CloseSummary }) {
               <div className="flex justify-between font-medium"><dt>Efectivo contado</dt><dd>{cents === null ? "—" : formatSoles(cents)}</dd></div>
               <div className={`flex justify-between border-t border-border pt-1.5 text-base font-bold ${diff === 0 ? "text-success-fg" : "text-warning-fg"}`}><dt>Diferencia</dt><dd data-testid="close-diff">{diff === null ? "—" : formatSoles(diff)}</dd></div>
             </dl>
-            <p className="mt-3 text-xs text-muted-foreground">Otros medios del turno (no suman al efectivo): Yape/Plin {formatSoles(s.yapePlinCents)} · Tarjeta {formatSoles(s.cardCents)} · Transferencia {formatSoles(s.transferCents)} · {s.salesCount} ventas, {formatSoles(s.totalCents)} en total.</p>
             {diff !== null && Math.abs(diff) > ALERT_CENTS && <Alert tone="warning" className="mt-3">La diferencia supera S/ 5.00: se avisará al propietario por WhatsApp si está configurado. Vuelve a contar antes de confirmar.</Alert>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Dialog.Close render={<Button type="button" variant="outline" />}>Volver y contar de nuevo</Dialog.Close>

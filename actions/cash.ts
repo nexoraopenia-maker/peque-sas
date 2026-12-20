@@ -17,7 +17,7 @@ import { audit } from "@/lib/audit";
 import { notifyCashAlert } from "@/lib/whatsapp/notify";
 
 const BACK = "/cash-register";
-const SUMMARY = "/cash-register?vista=resumen";   // V2-22: el cierre y el arqueo viven en «Resumen y cierre»
+const SUMMARY = "/cash-register?vista=resumen";   // V2-22: el cierre y el arqueo viven en «Cierre de turno»
 
 export async function openCashAction(form: FormData) {
   const { user, tenantId } = await requirePermission("cash:use");
