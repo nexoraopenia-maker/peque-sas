@@ -15,6 +15,8 @@ La base local queda en 35/35 migraciones (0001–0035).
 | 5 | `v2-18-qr-sin-friccion` (6171a86) | Limpio; `lib/menu/service.ts` revisado |
 | 6 | `v2-17-carta-cola-rapida` (c8f4123) | **7 archivos en conflicto** |
 | 7 | `v2-21-barra-cobro` (e0415f7) | **4 archivos en conflicto** |
+| 8 | `v2-22-caja-simplificada` (afb0f7d) | **1 archivo en conflicto** (`cash-register/page.tsx`) |
+| 9 | `v2-23-caja-limpia` (0c905a7) | Limpio (apilada sobre v2-22) |
 
 ## Conflictos y conciliaciones
 
@@ -68,3 +70,27 @@ La base local queda en 35/35 migraciones (0001–0035).
 | Migraciones | `git diff main -- prisma` vacío; base local 35/35; **0036 ni existe ni se ejecutó** |
 
 Notas honestas: la última pasada se hizo con otra sesión corriendo Playwright en `../peque-sas-caja` (carga alta); no hubo fallos de tiempo. La prueba en iPad **físico** sigue pendiente: ver `docs/CHECKLIST_IPAD_STAGING.md`. Las pruebas de integración se ejecutaron antes del último ajuste de la barra (solo interfaz, sin cambios de servidor).
+
+---
+
+# Segunda ronda: pila de Caja (v2-22 + v2-23)
+
+## Conciliación
+- **`cash-register/page.tsx`**: base = vista «Cobrar» de v2-22 (pestañas «Cobrar» / «Cierre de turno»). La sección «Cuentas y estadías por cobrar» de v2-16 pasó a la vista «Cobrar» **fundida con «Sesiones y tiempo de uso»** de v2-22 en una sola lista: cada menor con sesión aparece UNA vez, con su semáforo, minutos restantes y estimado (`caja-session`) dentro de la tarjeta de la cuenta (`cash-account`: estadía, consumos, total, pedidos sin entregar, «Cargar consumo», cobro). Las sesiones sin tarjeta de cuenta (migración de cuentas sin aplicar) caen en la lista simple de v2-22.
+- **Parámetros de URL**: `?pedido=<cuenta>` (para llevar / mostrador, selector de mesas de v2-22) y `?cuenta=<cuenta>` (resalta la cuenta por cobrar, enlace «Ir a cobrar en Caja» de Cuentas) conviven; probado con ambos a la vez (`e2e/v2-22-caja.spec.ts`, último test).
+- **`SIMPLE_TABLE_LABEL.FREE` → «Disponible»** (antes «Libre» de v2-17); la leyenda del mapa de Cafetería y el selector de Caja dicen lo mismo. Prueba de `pos.spec.ts` actualizada.
+- **Conservado**: «Cobrar ahora» en para llevar/mostrador y «Enviar a caja» en mesa/cuenta (`OrderBar`, incluido el pegado al borde del cajón `inSheet`); permiso `cash:use` (NO existe `cash:close`; ingresos/retiros siguen en `cash:authorize`); los 3 guardas `assertRealAccount` de `lib/sunat/config.ts`; sin cambios en `prisma/` (0036 no existe ni se ejecutó).
+- **v2-23** (Cierre de turno solo con el cuadre de efectivo; gastos fuera de Caja, se registran en `/expenses`) se integró tal cual: `ShiftSummary` → `ShiftClose`.
+- Pruebas adaptadas: `v2-22-caja.spec.ts` (`orderOn` usa «Enviar a caja» del cajón de v2-17/v2-21 en vez de «Abrir cuenta y enviar a cocina»), `circuito.tablet.spec.ts` (el enlace de salida de ludoteca en Caja es `caja-session-charge`).
+
+## Origen y empaquetado de `xlsx` (para aprobar o bloquear)
+| Dato | Valor |
+|---|---|
+| Qué es | SheetJS Community Edition `xlsx` **0.20.3**, licencia Apache-2.0, sin dependencias propias |
+| De dónde viene | `"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"` (`package.json`); el lockfile lo fija en esa misma URL con integridad `sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==` |
+| Por qué no el paquete de npm | el registro de npm sigue publicando `latest = 0.18.5` (verificado con `npm view`): versión abandonada con vulnerabilidades conocidas (por mis datos: CVE-2023-30533 prototype pollution y CVE-2024-22363 ReDoS, corregidas en 0.19.3 y 0.20.2; **no las he vuelto a verificar contra una base de avisos**) |
+| Verificación hecha | Descargué el tarball del CDN a un directorio aparte (2 409 319 bytes) y su sha512 **coincide con el lockfile**. Sin scripts de ciclo de vida (`preinstall`/`install`/`postinstall`/`prepare`) → instalarlo no ejecuta código |
+| Dónde se usa | solo `lib/menu/import-file.ts` (`import "server-only"`), para leer la hoja de «Importar carta». Opciones restrictivas: `cellFormula:false, cellHTML:false, cellStyles:false, bookVBA:false`, máx. 900 KB y `MAX_ROWS+101` filas, tipo decidido por los bytes (ZIP/OLE), solo valores. En el build **no está en los chunks de cliente** (el único chunk que contiene «xlsx» es el texto `accept=".xlsx,.xls,.csv"` del selector de archivo) |
+| Riesgo que queda | (1) **instalación/despliegue dependen de que `cdn.sheetjs.com` esté disponible** (un tercero fuera de npm); la integridad del lockfile impide que el contenido cambie sin aviso, pero no que el CDN caiga; (2) se parsean archivos subidos por usuarios con una librería de formato binario complejo (ahí está el riesgo histórico de la librería) |
+| Mitigaciones posibles (no aplicadas) | a) **vendorizar** el `.tgz` en el repo (`vendor/xlsx-0.20.3.tgz`, `"xlsx": "file:vendor/xlsx-0.20.3.tgz"`, ~2,4 MB): elimina la dependencia del CDN; b) restringir la importación a CSV y retirar `xlsx` (pierde Excel/.xls); c) dejarlo como está |
+| Recomendación | **aprobar con la mitigación (a)**; si no se acepta un binario en el repo, aprobar tal cual sabiendo que el despliegue necesita el CDN, o bloquear y quedarse con CSV |
